@@ -131,6 +131,12 @@ failure_policy:
   malformed_pairing: exclude the malformed matchup with a diagnostic
   player_on_multiple_fantasy_teams: fail closed
   missing_or_ambiguous_player_game: keep explicit NonGameAssociations / unknown evidence
+  confirmed_no_fantasy_matchup: >-
+    A validated current-week source row with explicit null matchup ID establishes
+    expected non-participation (e.g. eliminated playoff team). Retain its players
+    in NonGameAssociations with Kind and Reason no-fantasy-matchup, exclude them
+    from UnknownAssociationCount and all matchup impact. An absent row or malformed
+    pairing is not evidence of non-participation and remains diagnostic.
   missing_current_refresh: preserve previous generated FantasyGameContext instead of overwriting with guesses
   decision_window_week_mismatch: preserve previous generated FantasyGameContext
 

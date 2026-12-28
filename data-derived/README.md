@@ -52,6 +52,15 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 | `best-teams` | `.ai-context/manual/best-teams.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 <!-- derived-products:end -->
 
+### PlayerPerformance (internal candidate, not published)
+
+ADR-125 / #2065: the candidate format and scratch-only producer are described in
+`.ai-context/manual/player-performance.yaml`. The planned path is
+`data-derived/player-performance/<CanonicalLeagueID>/v1/<SettingsHashHex>/<NFLSeason>/`.
+The catalogue records dynamic league-profile demand; the reader isolates scoring identities and
+uses the central qualified performance core. It is intentionally not an inventory row until the
+bounded writer integration and restore validation are complete. Existing consumers are unchanged.
+
 ## NFL Injury report trajectories
 
 `data-derived/nfl-injuries/<season>.json` is the global, league-independent

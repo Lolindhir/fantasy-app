@@ -4050,3 +4050,30 @@ decisions:
         - Player honors and rings are neutral data for App, Fantasy Management and chat analyses.
       negative:
         - Weeks with a weekly-awards evidence gap are disclosed in coverage and may lower Player of the Season certainty.
+
+  - id: ADR-125
+    title: One shared fantasy performance foundation for PlayerValuation and Draft Analytics
+    status: accepted
+    context: >-
+      Issue #2065, Robert confirmed the target architecture on 2026-12-27 and explicitly requested documentation only before approving an implementation plan.
+      ADR-055 centralizes valuation models and ADR-122 shares Draft arithmetic, but their performance inputs diverge: PlayerValuation v3 uses fantasy-relevant games (ADR-076 / #1236), while DraftReview-v1 counts NFL participation.
+      The read-only audit found rate-pair differences in 8/161, 26/185 and 22/232 complete comparable annual pick facts for 2024, 2025 and 2026 respectively, including real game-denominator differences and rounding.
+      ADR-123 additionally used season-total starter cutpoints and mistakenly required season-frozen roster partitions for active-season weeks.
+    decision: >-
+      Establish PlayerPerformance as the logical, consumer-neutral Shared Derived performance owner, defined in architecture.yaml sharedPerformance.targetPlayerPerformance.
+      Reuse canonical scoring and the existing fantasy_participation.py predicate; retain NFL appearance separately from fantasy-relevant games and potential scheduled opportunities.
+      Persist or expose one qualified set of per-player weekly/season facts with explicit league, scoring profile, historical season, window, contract version, denominators, precision, coverage and provenance, including seasons before league inception.
+      Expose Fantasy Games, NFL Roster Opportunity Games and Season Window Games independently, with the corresponding point rates. Roster opportunities include rostered absences (injury reserve, PUP, inactive), exclude byes, cancellations and evidenced practice-squad-only/no-roster weeks, and remain unknown when evidence is ambiguous. A documented 0:0 is zero score, not a defined per-game rate; pre-career is not a negative performance sample.
+      Retain the equal-weight baseline and disclose small samples without introducing minimum games or shrinkage. Compare both opportunity and season-window denominators in a historical shadow replay before choosing the productive denominator. Season totals and rate-based views support different roster strategies; positional demand and league-wide replacement context are separate from draft-local Steal/Bust, and actual team contribution or counterfactual lineup impact is supplemental. Reuse existing optimizer semantics for team context rather than inventing a second performance metric; criticality research does not activate a salary change.
+      Performance Score is the equal-weight combination of the two numeric point rates; positional Combined Ranking is the existing equal-weight combination of competition ranks for an explicitly defined population, not a second performance calculation.
+      PlayerValuation remains responsible for selected salary, grading and ranking models; consume common facts and preserve current Salary/SalaryProjected and model parameters unless an intentional delta is separately approved.
+      Draft Review and Analytics shall consume the same facts; Robert classifies the DraftReview-v1 participation mismatch as a bug to correct, with explicit old/new contract and replay evidence and unchanged pick identity. Starter/elite uses qualified league-wide Combined_Pos ranks against actual historical starter demand; total production remains separately available.
+      Distinguish REG WeekFinal / final scoring evidence from source seasonal freeze, including 2026 provisional windows. No new Source or league-rule semantics.
+      The original documentation approval accepted only the target architecture. On 2026-12-28 Robert separately authorized bounded PP3 internal candidate delivery; the dedicated player-performance.yaml contract defines its versioned scratch layout and dynamic profile demand. No active consumer changes: ADR-055, ADR-122 and ADR-123 runtime contracts remain active until their scoped migration. Only the two existing writer prefix additions described in Issue #2065 may be activated after replay, restore and independent review. The migration and approval boundaries remain tracked in Issue #2065.
+    consequences:
+      positive:
+        - A single qualified performance foundation prevents denominator and rounding drift between Salary, Draft Review, Analytics and later consumers.
+        - Shared inputs support reproducible rankings, alternative salary models and historical analysis without duplicating sport-performance arithmetic.
+      negative:
+        - Legacy historical window, bye/cancellation, inactive-player and rounding semantics must be reconciled or explicitly isolated before cutover, with exact salary parity or approved deltas.
+        - Physical storage and writer ordering require existing-first evaluation, bounded current refresh and weekly historical replay, provenance, no-op/restore tests and an explicit rollback boundary before activation.

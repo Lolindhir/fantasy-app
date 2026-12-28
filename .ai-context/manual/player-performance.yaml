@@ -1,0 +1,86 @@
+schemaVersion: 1
+status: internal-candidate-v1-not-published
+trackingIssue: 2065
+architectureDecision: ADR-125
+purpose: >
+  Consumer-neutral qualified NFL regular-season fantasy performance under one
+  explicitly selected league scoring profile. PlayerValuation remains responsible
+  for salary, ranking and grading; Draft Review remains responsible for pick
+  evaluation. Neither consumes this candidate yet.
+
+storage:
+  logicalLayer: Shared Derived Data
+  proposedRoot: data-derived/player-performance/<CanonicalLeagueID>/v1
+  profileCatalogue: profiles.json
+  seasonDirectory: <SettingsHashHex>/<NFLSeason>
+  index: index.json
+  weeklyPartition: weeks/<NN>.json
+  viewBundle: views.json
+  state: scratch-only
+  encoding: deterministic compact UTF-8 JSON with sorted object keys and final newline
+  catalogue:
+    identity: [Product, ContractVersion, CanonicalLeagueID, FingerprintVersion, CurrentLeagueSeason]
+    profiles: ProfileSeason, SettingsHash, LastLeagueWeek, FinalScoredWeek, Windows
+    windows: NFLSeason and LeagueThroughWeek
+    demandRules:
+      - Discover configured league seasons from canonical manifest; use each season's own ScoringSettings fingerprint and week-finality owner.
+      - Current league window ends at StatsFinalWeek; three previous NFL seasons use the requesting profile year's LastLeagueWeek, consistent with Salary and PreDraft history.
+      - Equal SettingsHash values share physical NFL-season partitions; league-year cuts remain independent.
+      - Catalogue describes demand, not readiness. Absent partitions, mismatched hashes and cutoffs beyond available final data fail closed.
+      - Current scope builds only the current profile and current NFL season; all includes the union of demanded historical NFL seasons. No hardcoded league or years.
+  weekly:
+    header: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, Week, SourceHash, Columns, Rows]
+    columns: [CanonicalPlayerID, Position, EvidenceFinal, Points, OffenseSnaps, KickAttempts, NFLPlayed, RosterOpportunity, FantasyRelevant, Reason, Team, GameID]
+    rules:
+      - REG only, contiguous source-final prefix; no provisional game data.
+      - One sorted row per canonical player/week, position from same-week roster then stats then snaps. A proven bye can inherit same-team prior-week roster position. No latest-position fallback.
+      - Ambiguous/missing positions are omitted and counted in materializer coverage; a missing player row is unknown, never known zero.
+      - EvidenceFinal false suppresses numeric and boolean evidence for contradictory/ambiguous inputs. Other unknowns remain independent null values.
+      - Reason describes qualification, missing availability, partial or contradictory evidence, or ambiguous scoring; actual scores are never replaced with legacy salary inputs.
+  indexContract:
+    fields: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, LastRegularWeek, ThroughWeek, Weeks, Views]
+    views: Hash (SHA-256 of exact bundle bytes), Cutoffs, UnavailableCutoffs
+    weeks: Week, Hash (SHA-256 of exact partition bytes), Rows
+    rules:
+      - Contiguous prefix including only NFL games-and-stats-final weeks; reader validates exact identity, schema, row count and hash.
+      - Only requested as-of shards are read; later week contents cannot leak into a historical observation.
+      - Arbitrary cutoffs remain readable from qualified weekly shards; the compact reader validates the bundle checksum and returns only the exact requested materialized cutoff.
+  viewContract:
+    header: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, Columns, Windows]
+    window: [ThroughWeek, SeasonComplete, Rows]
+    columns: [CanonicalPlayerID, Position, Coverage, KnownPoints, KnownRelevantPoints, TotalPoints, RelevantPoints, FantasyGames, NFLGames, RosterOpportunityGames, MissingPointsWeeks, UnknownFantasyWeeks, UnknownNFLWeeks, UnknownOpportunityWeeks, NonRelevantScoringWeeks, PointsPerGame, PointsPerPotentialGame, PerformanceScore]
+    rules:
+      - One bounded bundle per physical identity; deduplicated configured league cutoffs and latest contiguous NFL-final cutoff. Unavailable demanded cuts are explicit, not clamped.
+      - Only identities evidenced by the requested weeks enter a view. No future population or present-day position. A cross-position player remains visible with position-ambiguous coverage and null metrics.
+      - All metrics use the same aggregate core as the weekly reader; no separate score formula. No inferred season-window denominator. Week zero has no rows.
+      - A compact read checks the index receipt without opening weekly shards. Source freshness and complete physical shard verification remain separate publication/cutover gates; no independent consumer activation yet.
+
+calculation:
+  owner: tools/derived_data_lib/player_performance.py
+  qualification: tools/derived_data_lib/player_performance_evidence.py
+  sourceAdapter: tools/player_performance_sources.py
+  productReader: tools/derived_data_lib/player_performance_product.py
+  catalogueAndScratch: tools/player_performance_profiles.py
+  evidence:
+    - Canonical scoring owner tools/players_league_scoring.py and historical_fantasy_scoring.score_record.
+    - Canonical weekly player-stats, snaps, special-teams-fumble-events, weekly rosters, NFL schedule and week finality.
+    - Existing nfl-player-availability-v3 with population witness; no new participation owner.
+  metrics:
+    - Raw total points and fantasy-qualified points are separate; NFL played, fantasy-relevant and roster-opportunity games are separate.
+    - Non-K fantasy games require offense snaps or nonzero league-scored points; K requires kick attempts.
+    - NFL roster opportunity includes applicable scheduled games on documented active, inactive, reserve or PUP roster; explicit bye/cancellation and excluded roster status do not count.
+    - PPG and points per roster opportunity are calculated centrally; PerformanceScore is their equal-weight combination. Known zero exposure and zero points have zero score but undefined rates remain null.
+    - A separate season-window reference may be supplied explicitly; none is inferred from older valuation outputs.
+    - No averaging rounded season rates; cumulative aggregation requires homogeneous scoring identity and complete preceding windows. Unknowns propagate.
+    - Pre-career/no-team exclusion requires explicit evidence; absence of evidence is not a zero or an adverse sample. Explicit pre-career qualification remains to be validated.
+  invalidation:
+    - Weekly source fingerprints contain exact routed stats/snap/roster/fumble partition hashes and week-specific schedule, availability and relevant previous-bye position projection.
+    - Index references exact weekly bytes; scratch writer is deterministic, index last, atomic per-file replacement and rejects stale extra shards.
+    - Profile catalogue is reread during scratch materialization. Source-only availability restore, complete source revision reread, exact freshness gate, race-safe production publication and measured incremental performance remain mandatory before publication.
+
+authorization:
+  currentState: Internal code and scratch only; no generated repository data and no active consumer or workflow changes.
+  approvedTarget: Only a new candidate prefix in existing update-players.yml and update-history.yml, after PP3 replay and independent architecture review.
+  forbidden: Salary/Ranking/Mark changes, public/data delivery, new writer, scheduler, permission, source repair or PP4/5 activation.
+  rollback: Revert isolated candidate code; future production rollback must remove only the candidate publication scope without changing legacy consumers.
+

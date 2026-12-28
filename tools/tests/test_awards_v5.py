@@ -133,3 +133,44 @@ class PersistedParity(unittest.TestCase):
             self.assertEqual({r["DefinitionID"] for r in fresh["Results"]} - set(old_results), set(catalog.V5_DEFINITIONS))
             checked += 1
         self.assertGreaterEqual(checked + 1, 1)  # after publication the persisted files are v5 and nothing is compared
+
+
+class PlayerDisplayAttachTests(unittest.TestCase):
+    def test_player_subjects_get_display_from_refs_and_other_rows_stay(self):
+        import sys
+        from pathlib import Path
+        from unittest import mock
+        sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+        import league_standings_app_publish as app
+
+        class Index:
+            def lookup(self, canonical, season):
+                return {"PlayerID": f"s{season}", "Name": "N", "Picture": "p"}
+
+            def profile(self, canonical):
+                return {"Position": "WR"}
+
+        player = {"Kind": "player", "CanonicalPlayerID": "c1", "PlayerID": None}
+        team = {"Kind": "team", "TeamID": 1}
+        standings = [{"Season": "AllTime", "PlayerHonors": [{"Subject": dict(player)}]},
+                     {"Season": "2025", "SeasonHonors": [{"Subject": dict(player), "Period": {"Season": 2025}},
+                                                         {"Subject": dict(team), "Period": {"Season": 2025}}]}]
+        with mock.patch("derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo", return_value=Index()):
+            out = app.attach_player_display(standings, Path("."), "x", 2026)
+        self.assertEqual({"Kind": "player", "CanonicalPlayerID": "c1", "PlayerID": "s2026", "Name": "N", "Picture": "p", "Position": "WR"},
+                         out[0]["PlayerHonors"][0]["Subject"])
+        self.assertEqual("s2025", out[1]["SeasonHonors"][0]["Subject"]["PlayerID"])
+        self.assertEqual(team, out[1]["SeasonHonors"][1]["Subject"])
+
+
+class RingPoints(unittest.TestCase):
+    def test_series_and_season_points_split_total_and_starter(self):
+        from derived_data_lib.league_awards.season_extras import ring_points
+        rows = [
+            {"Week": 15, "CanonicalLeagueRosterID": "C", "CanonicalPlayerID": "p1", "Role": "started", "Points": 10.0},
+            {"Week": 16, "CanonicalLeagueRosterID": "C", "CanonicalPlayerID": "p1", "Role": "nonstarter", "Points": 4.5},
+            {"Week": 17, "CanonicalLeagueRosterID": "C", "CanonicalPlayerID": "p1", "Role": "started", "Points": 7.25},
+            {"Week": 17, "CanonicalLeagueRosterID": "X", "CanonicalPlayerID": "p1", "Role": "started", "Points": 99.0},
+        ]
+        got = ring_points(rows, "C", [16, 17])["p1"]
+        self.assertEqual(got, {"SeriesTotal": 11.75, "SeriesStarter": 7.25, "SeasonTotal": 21.75, "SeasonStarter": 17.25})
