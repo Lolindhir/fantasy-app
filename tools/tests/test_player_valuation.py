@@ -659,6 +659,22 @@ class PlayerPerformanceProductTests(unittest.TestCase):
             write.assert_not_called()
             self.assertFalse(out.exists())
 
+    def test_candidate_redirect_only_change_rekeys_frozen_partition_and_invalidates_receipt(self):
+        from unittest.mock import patch
+        from player_performance_sources import _read_partition, week_positions
+        path = self.root / "frozen.json"
+        raw = json.dumps({"Season": 2024, "Week": 1, "Records": [
+            {"CanonicalPlayerID": "retired", "Position": "WR"}]}).encode()
+        path.write_bytes(raw)
+        with patch("player_performance_sources.routing.week_partition_read_path", return_value=path):
+            before, receipt_a = _read_partition(self.root, "fixture", 2024, 1, redirects={})
+            after, receipt_b = _read_partition(self.root, "fixture", 2024, 1,
+                                               redirects={"retired": "live"})
+        self.assertEqual(raw, path.read_bytes())
+        self.assertNotEqual(receipt_a, receipt_b)
+        self.assertEqual("retired", before[0]["CanonicalPlayerID"])
+        self.assertEqual({"live": "WR"}, week_positions(after, [], [], {}, [])[0])
+
     def test_candidate_incremental_reuse_and_source_revision(self):
         from collections import Counter
         from dataclasses import replace
