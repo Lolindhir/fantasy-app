@@ -341,13 +341,15 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
             WeekEvidence(3, True, 0, 0, 0, False, False),  # bye/cancelled
             WeekEvidence(4, True, -2, 0, 0, True, True),  # score-bearing ST
             WeekEvidence(5, True, 0, 10, 0, True, True),
-            WeekEvidence(6, True, 99, 50, 0, True, True),  # future
+            WeekEvidence(6, True, float("nan"), 50, 0, True, True),  # ignored future
         ])
         self.assertAlmostEqual(6.4, facts.total_points)
         self.assertEqual((3, 4, 4), (facts.fantasy_games, facts.nfl_games, facts.potential_games))
         self.assertAlmostEqual(6.4 / 3, facts.points_per_game)
         self.assertAlmostEqual(6.4 / 4, facts.points_per_potential_game)
         self.assertAlmostEqual((6.4 / 3 + 6.4 / 4) / 2, facts.performance_score)
+        self.assertEqual("complete", facts.coverage)
+        self.assertFalse(facts.window.season_complete)
 
     def test_missing_and_provisional_are_not_known_zero_or_no_game(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
@@ -363,12 +365,15 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
         self.assertIsNone(facts.potential_games)
         self.assertIsNone(facts.performance_score)
         self.assertEqual(2, facts.missing_points_weeks)
+        self.assertEqual("partial", facts.coverage)
         no_games = aggregate(Window("test-league", "sha256:test", 2030, 1, "p2", "RB"),
                              [WeekEvidence(1, True, 0, 0, 0, False, True)])
         self.assertEqual(0, no_games.total_points)
         self.assertEqual(0, no_games.fantasy_games)
         self.assertIsNone(no_games.points_per_game)
         self.assertEqual(0, no_games.points_per_potential_game)
+        absent = aggregate(window, [])
+        self.assertEqual("unavailable", absent.coverage)
 
     def test_kicker_attempts_and_non_relevant_scoring_are_distinct(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
