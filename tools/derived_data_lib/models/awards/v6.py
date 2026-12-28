@@ -1,4 +1,4 @@
-"""awards-v6: awards-v5 plus the grundregel "an award has exactly one winner" (Issue #1919 P2, ADR-125).
+"""awards-v6: awards-v5 plus the grundregel "an award has exactly one winner" (Issue #1919 P2, ADR-126).
 
 Records may share a rank, awards may not. Every single-winner season award of awards-v5 keeps its criteria and its counting; v6 only
 adds a chain of tiebreakers behind them so that exactly one subject wins whenever anybody qualifies:

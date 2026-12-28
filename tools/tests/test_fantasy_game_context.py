@@ -245,6 +245,43 @@ class CurrentFactsTests(unittest.TestCase):
         ghost = next(a for a in context["NonGameAssociations"] if a["PlayerID"] == "ghost")
         self.assertEqual("missing-weekly-player-scoring-fact", ghost["Reason"])
 
+    def test_explicit_no_matchup_is_not_an_unknown_association(self):
+        rows = sleeper_rows() + [
+            {"roster_id": 3, "matchup_id": None},
+            {"roster_id": 4, "matchup_id": 10, "players": ["malformed"]},
+        ]
+        facts = fgc.current_matchup_facts("2026", 1, rows)
+        no_matchup = fgc._explicit_no_matchup_team_ids(rows)
+        self.assertEqual(frozenset({"3"}), no_matchup)
+        decision = decision_facts()
+        decision["PlayerLockFacts"].extend([
+            lock("3", "eliminated-bench", "g-a", False),
+            lock("3", "eliminated-starter", "g-a", True, "H"),
+            lock("4", "malformed", "g-a", False),
+            lock("5", "missing-row", "g-a", False),
+            lock("1", "missing-player-fact", "g-a", False),
+        ])
+        schedule = [{"gameID": "g-a", "gameStatus": "Final"}]
+        baseline = build(facts, schedule, True)
+        context = build(facts, schedule, True, decision, no_matchup_team_ids=no_matchup)
+        game = context["Games"][0]
+        self.assertEqual(3, game["Relevance"]["UnknownAssociationCount"])
+        self.assertEqual(baseline["Games"][0]["Impact"], game["Impact"])
+        self.assertEqual(baseline["Games"][0]["FantasyTeams"], game["FantasyTeams"])
+        non_game = {a["PlayerID"]: a for a in context["NonGameAssociations"]}
+        for player in ("eliminated-bench", "eliminated-starter"):
+            self.assertEqual("no-fantasy-matchup", non_game[player]["Kind"])
+            self.assertEqual("no-fantasy-matchup", non_game[player]["Reason"])
+        for player in ("malformed", "missing-row"):
+            self.assertEqual("unknown", non_game[player]["Kind"])
+            self.assertEqual("missing-fantasy-matchup", non_game[player]["Reason"])
+        self.assertEqual("missing-weekly-player-scoring-fact", non_game["missing-player-fact"]["Reason"])
+
+        decision["PlayerLockFacts"] = [a for a in decision["PlayerLockFacts"]
+                                       if a["PlayerID"] not in {"malformed", "missing-row", "missing-player-fact"}]
+        clean = build(facts, schedule, True, decision, no_matchup_team_ids=no_matchup)
+        self.assertEqual(0, clean["Games"][0]["Relevance"]["UnknownAssociationCount"])
+
     def test_unknown_game_is_a_non_game_association(self):
         facts = fgc.current_matchup_facts("2026", 1, sleeper_rows())
         decision = decision_facts()

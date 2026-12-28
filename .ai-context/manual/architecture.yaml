@@ -24,8 +24,41 @@ architecture:
     until separately migrated.
 
 sharedPerformance:
+  targetPlayerPerformance:
+    decision: ADR-125
+    state: approved-internal-candidate-scratch-only
+    logicalOwner: PlayerPerformance (Shared Derived Data)
+    contract: .ai-context/manual/player-performance.yaml (internal candidate; no production consumer activated)
+    existingOwners:
+      scoring: tools/historical_fantasy_scoring.py and tools/players_league_scoring.py
+      fantasyRelevantGame: tools/derived_data_lib/fantasy_participation.py
+      valuation: tools/derived_data_lib/player_valuation.py
+      ranking: tools/derived_data_lib/ranking.py
+    identity:
+      - CanonicalLeagueID, ScoringSettingsHash, NFL season, explicit observation window and performance contract version
+      - CanonicalPlayerID and season-correct position evidence; no current-profile fallback for historical seasons
+    facts:
+      - Final weekly league-scored points, NFL participation, fantasy-relevant game evidence and potential-game opportunity are distinct observations.
+      - Season facts expose total points and three distinct counters: Fantasy Games (qualified participation), NFL Roster Opportunity Games, and Season Window Games (an explicit full-season/window reference independent of a player's roster exposure). Expose corresponding rates, evidence counts and complete/provisional/unavailable state.
+      - Reuse the existing fantasy-relevant game predicate (non-K offensive snaps or nonzero league-scored points; K kick attempts). NFL participation remains independent and must not substitute for this denominator.
+      - NFL Roster Opportunity Games count applicable scheduled REG games during documented NFL roster exposure (including injured reserve, PUP and gameday inactive); bye, cancellation, documented absence from an NFL roster and practice-squad-only status do not count. Actual game participation overrides a contradictory weekly practice-squad snapshot; missing or ambiguous evidence (including elevation without observed participation) remains unknown. Use season/week-correct team evidence, not the latest team. Season Window Games are a separately identified reference; compare both denominator interpretations against legacy outputs before selecting a production contract.
+      - Cumulative windows aggregate qualified underlying points and game denominators before division, not means of rounded annual rates. Known zero points and zero exposure yield a zero score; an undefined rate retains null, and missing evidence never becomes zero. Pre-career windows are not adverse performance samples. No new minimum-game threshold or shrinkage; expose small sample sizes.
+    interpretations:
+      - Performance Score combines the two qualified point rates with equal weights, consistent with salary-v1; positional Combined Ranking uses the existing competition-rank algorithm and equal rank weights, not the numerical score.
+      - The universe, cutoff, scoring profile and position of a rank must be explicit. Draft-local ranking and league-wide ranking differ in comparison population, not performance arithmetic.
+      - PlayerValuation consumes these facts for Salary, SalaryProjected, ranking and grading. Draft Review, Draft Analytics and Fantasy Management consume the same qualified facts. Salary curve, floor, ramp-in, league rules and models remain separate, unchanged in this migration unless separately approved.
+      - Preserve season totals, both rate perspectives and exposure counts for strategic comparison; a Steal/Bust performance classification is draft-local and not a measure of a particular manager's roster contribution. League-wide positional demand, replacement and scarcity are distinct contextual analytics, more relevant to general pick valuation than an individual team context.
+      - Team-specific realized contribution and contextual replacement/lineup impact are supplementary interpretations, not performance inputs. Reuse the existing injury-impact-v1 / weekly_lineup_optimizer approach where applicable (projected counterfactual, not additive actual lost points). League-level marginal criticality remains separately governed research, not an active salary input.
+      - PlayerSeasonPoints remains the owner of actual lineup/roster contribution, and PlayerAvailability owns NFL participation; neither is a replacement fantasy-performance denominator.
+    lifecycle:
+      - Use canonical REG week finality and final scoring evidence for an as-of completed week; seasonal Source Finalized is a freeze flag, not game finality. Source revisions remain auditable.
+      - Discover seasons and cutoffs dynamically, including pre-league historical baselines under the explicit applicable scoring profile. No future-week data in an as-of view.
+      - Proposed current-path bounded refresh and weekly historical rederivation with source-revision checks, deterministic no-op and provenance; frozen Source repair remains separately authorized.
+      - Physical packaging, materialization owner, writer order, read scope, invalidation dependencies, delivery footprint and rollback must be resolved and approved before activation; no new writer, output path or consumer is authorized by this documentation.
+      - Existing productive contracts remain authoritative until versioned migration and replay. DraftReview-v1 participation mismatch is an explicitly identified defect to correct in the approved implementation, with old/new evidence, not a silent historical rewrite.
   draftPerformance:
     decision: ADR-122
+    state: active-transitional-until-ADR-125-migration
     owner: tools/derived_data_lib/draft_performance.py
     contract: .ai-context/manual/league-draft-review.yaml
     rules:

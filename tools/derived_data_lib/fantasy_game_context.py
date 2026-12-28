@@ -161,6 +161,14 @@ def current_matchup_facts(season: str, week: int, matchup_rows: list[dict[str, A
     return paired_matchup_facts(season, week, rows)
 
 
+def _explicit_no_matchup_team_ids(rows: list[dict[str, Any]]) -> frozenset[str]:
+    """Only explicit null pairings in the validated current-week source establish non-participation."""
+    return frozenset(
+        str(row["roster_id"]) for row in rows
+        if "matchup_id" in row and row["matchup_id"] is None
+    )
+
+
 def outcome_state(left: float, right: float) -> str:
     if left > right:
         return "left"
@@ -182,6 +190,7 @@ def _base_context(
     schedule: list[dict[str, Any]],
     week_is_final: bool,
     team_key: Callable[[Any], str | None],
+    no_matchup_team_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     matchup_by_team: dict[str, dict[str, Any]] = {}
     team_fact_by_id: dict[str, dict[str, Any]] = {}
@@ -233,7 +242,10 @@ def _base_context(
         }
         if _s(lock.get("Kind")) != "scheduled" or _s(lock.get("GameID")).strip() == "" or matchup is None or player_fact is None:
             if matchup is None:
-                kind, reason = "unknown", "missing-fantasy-matchup"
+                if team_id in no_matchup_team_ids:
+                    kind, reason = "no-fantasy-matchup", "no-fantasy-matchup"
+                else:
+                    kind, reason = "unknown", "missing-fantasy-matchup"
             elif player_fact is None:
                 kind, reason = _s(lock.get("Kind")), "missing-weekly-player-scoring-fact"
             else:
@@ -281,7 +293,8 @@ def _base_context(
         unknown_for_game = sum(
             1
             for a in non_game
-            if not _blank(a["NFLTeamID"]) and team_key(a["NFLTeamID"]) in (away_key, home_key)
+            if a["Kind"] != "no-fantasy-matchup"
+            and not _blank(a["NFLTeamID"]) and team_key(a["NFLTeamID"]) in (away_key, home_key)
         )
         has_points = any(a["HasPoints"] for a in associations)
         is_final_game = FINAL_STATUS.match(_s(meta["Status"])) is not None
@@ -820,9 +833,11 @@ def build_fantasy_game_context(
     team_key: Callable[[Any], str | None],
     parse_instant: Callable[[str], Any],
     nfl_game_derived: Any = _UNSET,
+    *,
+    no_matchup_team_ids: frozenset[str] = frozenset(),
 ) -> dict[str, Any]:
     """The FantasyGameContext of one week; ``nfl_game_derived`` omitted keeps the historical schema without market values."""
-    context = _base_context(league_id, season, week, decision_facts, matchups, schedule, week_is_final, team_key)
+    context = _base_context(league_id, season, week, decision_facts, matchups, schedule, week_is_final, team_key, no_matchup_team_ids)
     context = add_relevance_context(context, decision_facts, parse_instant)
     context = add_preview_context(context, decision_facts, parse_instant)
     context = add_score_context(context, schedule)
@@ -1113,6 +1128,7 @@ def resolve_current_context(repo_root: Path, league_id: str, season: int, at_utc
         make_team_key(NflTeamRegistry.load(repo_root)),
         parse_instant_text,
         derived,
+        no_matchup_team_ids=_explicit_no_matchup_team_ids(rows),
     )
     return {**context, **identity}
 

@@ -909,6 +909,22 @@ sharedDerivedData:
         publicationRule: week mismatch between the two inputs skips publication and keeps the existing file
         backtest: tools/historical_team_range_backtest.py
 
+  playerPerformanceCandidate:
+    architectureDecision: ADR-125
+    contract: .ai-context/manual/player-performance.yaml
+    state: internal-candidate-scratch-only
+    outputPattern: data-derived/player-performance/<CanonicalLeagueID>/v1/<SettingsHashHex>/<NFLSeason>/weeks/<NN>.json
+    catalogue: data-derived/player-performance/<CanonicalLeagueID>/v1/profiles.json
+    materializer: tools/player_performance_profiles.py (isolated scratch only)
+    inputs:
+      - canonical manifest, league-profile ScoringSettings and week-finality owner
+      - canonical NFL weekly rosters, stats, snaps, special-teams fumbles and REG schedule
+      - existing NFL Player Availability v3 with population witness
+    note: >
+      Shared scoring and qualified evidence core; no App, PlayerValuation or Draft Review delivery input.
+      Equal profile hashes deduplicate physical season demand; exact league cutoffs stay distinct.
+      No active publication or consumer migration until the remaining PP3/PP4/PP5 gates in #2065.
+
   playerValuation:
     architectureDecision: ADR-055
     contract: .ai-context/manual/player-valuation.yaml

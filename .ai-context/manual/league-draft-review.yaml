@@ -10,7 +10,7 @@ purpose: >
   than his pick position. A factual comparison, no grade and no winner (Robert, 2026-12-25).
 
 architecture:
-  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115, ADR-122]
+  decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115, ADR-122, ADR-125]
   logicalLayer: Shared Derived Data
   physicalStorage: data-derived/league-draft-review/<CanonicalLeagueID>.json
   models: .ai-context/manual/derived-models.yaml (draft-review-v1)
@@ -55,6 +55,15 @@ rules:
   output:
     - Points are rounded half up to two digits at the output only. Drafts are ordered by season and draft key, picks by OverallPick.
     - SchemaVersion 1; AsOf carries ThroughWeek and the LeagueScoredWeek per season.
+
+performanceMigration:
+  status: accepted-target-not-active
+  owner: architecture.yaml sharedPerformance.targetPlayerPerformance (ADR-125, Issue #2065)
+  rules:
+    - The v1 basisA above is the existing contract, not the canonical target. Correct its NFL appearance denominator through a versioned migration with old/new replay, preserving pick identity.
+    - Expose Fantasy Games, NFL Roster Opportunity Games and Season Window Games, season totals, point rates, sample size and evidence state from the common performance foundation. No additional minimum-games filter or salary change introduced by this decision.
+    - Draft-local Steal/Bust remains a comparison of the picks in the same position; season-total and rate perspectives can be offered independently. League-wide starter demand, positional scarcity and replacement belong to Draft Analytics; individual drafting-team contribution and contextual lineup impact are supplemental, not inputs to Steal/Bust.
+    - Existing v1 output, active denominator and marks remain unchanged until scoped activation. Compare the candidate denominators, Salary/Ranking and Review effects before activation.
 
 validation:
   - tools/tests/test_draft_review.py (Fast, constructed data, no real player or league value is hard-wired)

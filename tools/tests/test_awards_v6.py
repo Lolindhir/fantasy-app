@@ -1,4 +1,4 @@
-"""awards-v6 (Issue #1919 P2, ADR-125): every award has exactly one winner; constructed data only."""
+"""awards-v6 (Issue #1919 P2, ADR-126): every award has exactly one winner; constructed data only."""
 from __future__ import annotations
 
 import sys
