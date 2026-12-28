@@ -56,6 +56,7 @@ identity:
       - awards-v3
       - awards-v4
       - awards-v5
+      - awards-v6
       - lifecycle-v1
       - lifecycle-v2
       - repairability-v1
@@ -282,6 +283,17 @@ models:
       final that is not final is open, missing roster evidence unavailable. All other results equal awards-v4. Winner subjects of player awards are player subjects of the season team.
     contract: .ai-context/manual/league-awards.yaml
     approval: 'Robert 2026-12-27 (Issue #1919, all released): all seasons choose awards-v5 in data-meta by hand. Read-only extra inputs weekly-awards, player-season-points, matchup-context; no new write prefix, workflow or permission. Rollback: set Awards back to awards-v4 and regenerate.'
+  awards-v6:
+    status: introduced-in-1919-p2
+    behaviour: >-
+      awards-v5 plus the basic rule "an award has exactly one winner" (ADR-125). The single-winner season awards get a tiebreaker chain ending in a unique key.
+      Manager of the Season: weeks won, season potential points, better regular-season place, lowest roster ID. Coach of the Season: weeks won, season efficiency,
+      better place, lowest roster ID. Giant Slayer: underdog wins, upset wins, lowest mean pregame chance of the underdog wins, lowest single chance, better place,
+      lowest team ID (threshold and chances from season-statistics, places from league-standings, nothing in code). Player of the Season: Week MVPs, regular-season
+      starter points, lowest CanonicalPlayerID. Legacy awards already resolve exact ties by table order; Championship Rings stay one entry per player (achievement).
+      Records are not affected and may share a rank. All other results equal awards-v5.
+    contract: .ai-context/manual/league-awards.yaml
+    approval: 'Robert 2026-12-28 (Issue #1919): awards always have exactly one winner, tiebreakers for all awards. All seasons choose awards-v6 in data-meta by hand. No new input, write prefix, workflow or permission. Rollback: set Awards back to awards-v5 and regenerate.'
   player-honor-history-v1:
     status: introduced-in-1919-p2
     behaviour: Fixed reducer for player honors in the season history (Player of the Season, rings as starter and as roster); counts per CanonicalPlayerID, unattributed occurrences are skipped.

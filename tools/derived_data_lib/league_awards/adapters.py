@@ -66,7 +66,7 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
     scope = witnesses.scope
     _scope(document, scope, "league-standings")
     rule = document["Models"]["Awards"]
-    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5"}:
+    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6"}:
         raise ValueError("Unsupported season award model")
     if statistics is not None:
         _scope(statistics, scope, "season-statistics")

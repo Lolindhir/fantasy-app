@@ -4050,3 +4050,20 @@ decisions:
         - Player honors and rings are neutral data for App, Fantasy Management and chat analyses.
       negative:
         - Weeks with a weekly-awards evidence gap are disclosed in coverage and may lower Player of the Season certainty.
+
+  - id: ADR-125
+    title: Awards always have exactly one winner (awards-v6)
+    status: accepted
+    amends: [ADR-112, ADR-124]
+    context: >-
+      Manager and Coach of the Season, Giant Slayer and Player of the Season could be shared on equality (2025 Giant Slayer was shared by three teams).
+    decision: >-
+      Robert decided on 2026-12-28 (Issue #1919): awards need tiebreakers so that exactly one subject wins; records may keep ties. The immutable model awards-v6 keeps
+      the criteria and counting of awards-v5 and appends a chain of tiebreakers ending in a unique key (see league-awards.yaml singleWinnerAwards), using only data
+      already read (season-statistics chances and thresholds, league-standings places). Legacy awards resolved ties by table order before and are unchanged. All seasons
+      choose awards-v6 in data-meta by hand. No new input, write prefix, workflow or permission. Rollback: data-meta back to awards-v5 and regenerate.
+    consequences:
+      positive:
+        - One unambiguous winner per award for the UI and history counts.
+      negative:
+        - The last-resort keys (ID) are arbitrary but deterministic; they are reached only when every substantive criterion is equal.

@@ -123,7 +123,7 @@ class CatalogueTests(unittest.TestCase):
     def test_rule_correct_descriptions_and_text_template(self):
         defs = {row["DefinitionID"]: row for row in catalog.definitions()}
         over = defs["overperformer"]["RulePresentations"]
-        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5"], [row["RuleID"] for row in over])
+        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6"], [row["RuleID"] for row in over])
         # awards-v4 keeps the awards-v3 selection rule, so its description equals awards-v3.
         self.assertEqual(3, len({row["Description"] for row in over}))
         self.assertEqual("1 Award", catalog.render_text("league-legacy-award-collector", "league-legacy-v1",
