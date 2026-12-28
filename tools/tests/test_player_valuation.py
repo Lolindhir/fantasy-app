@@ -522,6 +522,35 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         from derived_data_lib.player_performance_product import Reader
         return Reader(self.root, self.identity, week)
 
+    def test_candidate_week_positions_use_only_week_evidence(self):
+        from player_performance_sources import week_positions
+        def row(pid, pos, team="AAA"):
+            return {"CanonicalPlayerID": pid, "Position": pos, "Team": team}
+        roster = [row("roster", "WR"), row("conflict", "RB"), row("conflict", "WR")]
+        stats = [row("roster", "RB"), row("stats", "QB")]
+        snaps = [row("snaps", "TE"), row("defense", "CB")]
+        availability = {"bye": {"Team": "AAA", "Participation": {"Evidence": "bye"}},
+                        "unknown": {"Team": "BBB", "Participation": {"Evidence": "bye"}}}
+        prior = [row("bye", "RB"), row("unknown", "WR"), row("future", "WR")]
+        positions, coverage = week_positions(roster, stats, snaps, availability, prior)
+        self.assertEqual({"roster": "WR", "stats": "QB", "snaps": "TE", "bye": "RB"}, positions)
+        self.assertEqual(1, coverage["ambiguous-position"])
+        self.assertEqual(1, coverage["missing-position"])
+
+    def test_candidate_evidence_is_not_a_legacy_zero_fallback(self):
+        from player_performance_sources import _qualified_rows
+        schedule = {"g": {"Week": 1, "HomeTeam": "AAA", "AwayTeam": "BBB"}}
+        av = {"Team": "AAA", "GameID": "g", "State": "not-on-active-roster",
+              "Played": False, "Roster": {"Status": "DEV"}, "Participation": {"Evidence": "snap-counts"}}
+        rows, counts = _qualified_rows(1, {"dev": "WR", "missing": "WR", "ambiguous": "WR"},
+                                      {"dev": av}, schedule, True, {}, {"ambiguous"})
+        by_id = {r.player_id: r for r in rows}
+        self.assertEqual(0, by_id["dev"].evidence.points)
+        self.assertIs(by_id["dev"].evidence.opportunity, False)
+        self.assertIsNone(by_id["missing"].evidence.points)
+        self.assertFalse(by_id["ambiguous"].evidence.final)
+        self.assertEqual({"qualified": 1, "missing-availability": 1, "ambiguous-scoring": 1}, counts)
+
     def test_roundtrip_cutoff_and_distinct_denominators(self):
         weeks = {1: self.encoded(1, self.row(1, 40, 20, True, True)),
                  2: self.encoded(2, self.row(2, opportunity=True)),
@@ -698,6 +727,27 @@ class MaterializerIntegrationTests(unittest.TestCase):
 
     def season_files(self) -> list[Path]:
         return sorted((self.out_root / "player-valuation" / self.league_id / str(self.season)).glob("week-*.json"))
+
+    def test_candidate_source_season_and_profile_are_independent(self):
+        from player_performance_sources import build_season, write_scratch
+        from derived_data_lib.player_performance_product import Reader
+
+        # Real pre-league NFL season under the initial configured scoring profile.
+        first_profile = min(sources.manifest_seasons(self.manifest))
+        nfl_season = first_profile - 1
+        candidate = build_season(REPO_ROOT, self.league_id, first_profile, nfl_season)
+        self.assertEqual(nfl_season, candidate.identity.nfl_season)
+        self.assertGreater(candidate.through_week, 0)
+        self.assertGreater(candidate.coverage.get("qualified", 0), 0)
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            first = write_scratch(REPO_ROOT, out, candidate)
+            second = write_scratch(REPO_ROOT, out, candidate)
+            self.assertEqual(len(candidate.files), first["Written"])
+            self.assertEqual(0, second["Written"])
+            reader = Reader(out, candidate.identity, 1)
+            row = next(r for r in reader.weeks[1].values() if r.evidence.points is not None)
+            self.assertEqual(row.evidence.points, reader.facts(row.player_id, row.position).total_points)
 
     def test_one_snapshot_per_as_of_week_from_zero_to_the_final_scored_week(self) -> None:
         summary = self.first["Seasons"][0]
