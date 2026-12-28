@@ -298,6 +298,7 @@ CONTRACT_ROUTES: dict[str, tuple[frozenset[str], frozenset[str]]] = {
     "player-season-points.yaml": (frozenset(), frozenset()),
     "best-teams.yaml": (frozenset(), frozenset()),
     "player-valuation.yaml": (frozenset(), frozenset()),
+    "player-performance.yaml": (frozenset({"league-pwf-twp", "consumer-restore"}), frozenset()),
     "player-week-fantasy.yaml": (frozenset(), frozenset()),
     "players-read-model.yaml": (frozenset(), frozenset()),
     "provider-join-invariants.yaml": (frozenset(), frozenset()),
