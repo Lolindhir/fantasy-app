@@ -11,12 +11,13 @@ import json
 import os
 from pathlib import Path
 import tempfile
+from time import perf_counter
 
 import players_league_scoring as scoring
 from league_standings_sources import manifest as league_manifest, manifest_seasons, current_season
 from player_week_fantasy import build_scoring_profile_identity, SCORING_FINGERPRINT_VERSION
 from derived_data_lib.player_performance_product import (
-    CONTRACT_VERSION, PRODUCT, Identity, Reader, profile_directory, _json,
+    CONTRACT_VERSION, PRODUCT, Identity, Reader, read_view, profile_directory, _json,
 )
 from player_performance_sources import build_season, write_scratch
 
@@ -76,6 +77,13 @@ class Catalogue:
                 result.setdefault(key, profile.season)
         return result
 
+    def cutoffs(self, identity: Identity) -> tuple[int, ...]:
+        if identity.league_id != self.league_id:
+            raise ValueError("Cutoff league identity mismatch")
+        return tuple(sorted({self.windows(p)[identity.nfl_season] for p in self.profiles
+                             if p.settings_hash == identity.settings_hash
+                             and identity.nfl_season in self.windows(p)}))
+
     def bytes(self) -> bytes:
         return _json({"Product": PRODUCT, "ContractVersion": CONTRACT_VERSION,
                       "CanonicalLeagueID": self.league_id, "CurrentLeagueSeason": self.current_season,
@@ -117,14 +125,8 @@ def read_catalogue(derived_root: Path, league_id: str) -> Catalogue:
     return catalog
 
 
-def open_league_window(derived_root: Path, league_id: str, profile_season: int, nfl_season: int,
-                       *, expected_settings_hash: str) -> Reader:
-    """Open the configured league cutoff, never substitute latest or adjacent profile.
-
-    Caller supplies the independently resolved expected scoring hash. Exact
-    source revision/freshness checks are a separate publication/cutover gate.
-    NFL-final arbitrary cuts use the explicit Identity Reader directly.
-    """
+def _resolve_window(derived_root: Path, league_id: str, profile_season: int, nfl_season: int,
+                    expected_settings_hash: str) -> tuple[Identity, int]:
     catalogue = read_catalogue(derived_root, league_id)
     profile = catalogue.profile(profile_season)
     if profile.settings_hash != expected_settings_hash:
@@ -132,7 +134,23 @@ def open_league_window(derived_root: Path, league_id: str, profile_season: int, 
     demand = catalogue.windows(profile)
     if type(nfl_season) is not int or nfl_season not in demand:
         raise ValueError("NFL season outside configured profile demand")
-    return Reader(derived_root, Identity(league_id, expected_settings_hash, nfl_season), demand[nfl_season])
+    return Identity(league_id, expected_settings_hash, nfl_season), demand[nfl_season]
+
+
+def open_league_window(derived_root: Path, league_id: str, profile_season: int, nfl_season: int,
+                       *, expected_settings_hash: str) -> Reader:
+    """Open exact configured cutoff via verified weekly shards."""
+    identity, cutoff = _resolve_window(derived_root, league_id, profile_season, nfl_season,
+                                       expected_settings_hash)
+    return Reader(derived_root, identity, cutoff)
+
+
+def open_league_view(derived_root: Path, league_id: str, profile_season: int, nfl_season: int,
+                     *, expected_settings_hash: str) -> dict:
+    """Open exact configured compact view; no arbitrary or nearest-cut fallback."""
+    identity, cutoff = _resolve_window(derived_root, league_id, profile_season, nfl_season,
+                                       expected_settings_hash)
+    return read_view(derived_root, identity, cutoff)
 
 
 def materialize_scratch(repo_root: Path, out_root: Path, league_id: str, scope: str, *,
@@ -148,18 +166,22 @@ def materialize_scratch(repo_root: Path, out_root: Path, league_id: str, scope: 
     # source is never substituted by an old candidate. No production writer.
     candidates = []
     for identity, profile_season in catalogue.requests(scope).items():
+        start = perf_counter()
         candidate = build_season(repo, league_id, profile_season, identity.nfl_season,
-                                 availability_root=availability_root)
+                                 availability_root=availability_root, view_cutoffs=catalogue.cutoffs(identity))
         if candidate.identity != identity:
             raise ValueError("Scoring profile changed during candidate build")
-        candidates.append(candidate)
+        candidates.append((candidate, perf_counter() - start))
     if discover(repo, league_id).bytes() != catalogue.bytes():
         raise ValueError("League profile or window demand changed during candidate build")
     result = []
-    for candidate in candidates:
+    for candidate, build_seconds in candidates:
+        start = perf_counter()
         summary = write_scratch(repo, out, candidate)
         result.append({"SettingsHash": candidate.identity.settings_hash,
-                       "NFLSeason": candidate.identity.nfl_season, **summary})
+                       "NFLSeason": candidate.identity.nfl_season,
+                       "BuildSeconds": round(build_seconds, 3),
+                       "WriteAndVerifySeconds": round(perf_counter() - start, 3), **summary})
     raw = catalogue.bytes()
     changed = not path.is_file() or path.read_bytes() != raw
     if changed:
@@ -191,3 +213,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+
