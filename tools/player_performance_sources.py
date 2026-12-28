@@ -26,6 +26,7 @@ from derived_data_lib.player_performance_product import (
     Identity, PlayerWeek, POSITIONS, Reader, read_view, season_files, week_bytes, _read_index, _decode_week, _hash,
 )
 from historical_fantasy_scoring import read_json
+from nfl_source_data_lib.identity_redirect import cached_redirect_map, load_redirect_map, resolve_payload
 from player_week_fantasy import scoring_settings_fingerprint
 
 
@@ -76,17 +77,20 @@ def week_positions(rosters, stats, snaps, availability, prior_rosters):
     return positions, counts
 
 
-def _read_partition(repo_root, dataset, season, week, *, required=False):
+def _read_partition(repo_root, dataset, season, week, *, required=False, redirects=None):
     path = routing.week_partition_read_path(repo_root, dataset, season, week)
     if not path.is_file():
         if required:
             raise FileNotFoundError(path)
         return [], None
     raw = path.read_bytes()
-    doc = json.loads(raw)
+    original = json.loads(raw)
+    doc = resolve_payload(original, redirects if redirects is not None else load_redirect_map(repo_root))
     if doc.get("Season") != season or doc.get("Week") != week or not isinstance(doc.get("Records"), list):
         raise ValueError(f"Canonical partition identity mismatch: {path}")
-    return doc["Records"], _digest(raw)
+    # Frozen bytes may refer to retired aliases. The effective resolved
+    # evidence must participate in the receipt even when raw bytes did not change.
+    return doc["Records"], _semantic_hash({"Raw": _digest(raw), "Resolved": doc}) if doc != original else _digest(raw)
 
 
 def _regular(records, field):
@@ -130,7 +134,7 @@ def evidence_revision() -> str:
     root = Path(__file__).resolve().parent
     paths = ("player_performance_sources.py", "players_league_scoring.py", "historical_fantasy_scoring.py",
              "derived_data_lib/player_performance_evidence.py", "derived_data_lib/fantasy_participation.py",
-             "derived_data_lib/player_performance.py")
+             "derived_data_lib/player_performance.py", "nfl_source_data_lib/identity_redirect.py")
     return _semantic_hash({"Version": EVIDENCE_REVISION,
                            "Implementation": {p: _digest((root / p).read_bytes()) for p in paths}})
 
@@ -200,15 +204,18 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
     snap_covered = {r["Week"] for r in availability_doc["Quality"]["WeekCoverage"]
                     if r["Games"] > 0 and r["Games"] == r["FinalGames"] == r["GamesWithSnapCounts"]}
 
+    redirects = load_redirect_map(repo_root)
+    if redirects != cached_redirect_map(repo_root):
+        raise ValueError("Canonical identity redirect revision changed during candidate build")
     implementation = evidence_revision()
     positions, duplicate_stats, source_hashes = {}, {}, {}
     counts = Counter()
     prior_rosters = []
     for week in sorted(final_prefix):
-        rosters, rh = _read_partition(repo_root, routing.ROSTER_DATASET, nfl_season, week)
-        stats, th = _read_partition(repo_root, routing.STATS_DATASET, nfl_season, week, required=True)
-        snaps, sh = _read_partition(repo_root, routing.SNAP_DATASET, nfl_season, week)
-        _, fh = _read_partition(repo_root, routing.FUMBLE_DATASET, nfl_season, week)
+        rosters, rh = _read_partition(repo_root, routing.ROSTER_DATASET, nfl_season, week, redirects=redirects)
+        stats, th = _read_partition(repo_root, routing.STATS_DATASET, nfl_season, week, required=True, redirects=redirects)
+        snaps, sh = _read_partition(repo_root, routing.SNAP_DATASET, nfl_season, week, redirects=redirects)
+        _, fh = _read_partition(repo_root, routing.FUMBLE_DATASET, nfl_season, week, redirects=redirects)
         rosters, stats, snaps = (_regular(rosters, "GameType"), _regular(stats, "SeasonType"),
                                  _regular(snaps, "GameType"))
         positions[week], quality = week_positions(rosters, stats, snaps, avail[week], prior_rosters)
