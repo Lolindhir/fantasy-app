@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-28T04:22:52.987851Z",
-  "input_fingerprint": "291e8152e176f5a687acdd7333ea59189fa486667affa83ae5bf3e25ba37a300",
+  "input_fingerprint": "e7c391cfee4df9fabe62389a3796c9ea6dd7d81a98ecd426e666c57ad0e9e2c6",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -31,7 +31,7 @@
     {
       "id": "league_player_population_product",
       "path": "data-derived/league-player-population/nfl-reise/2026.json",
-      "content_sha256": "0275f02ed4cdc8b7de80a372c502fc4218e40d80fab5f9cc1a29c0924e94823c",
+      "content_sha256": "045b8b41e7b1be6b2c21d705719bb33bfc79d46ae4de89b8e8445ce78a9cf0f5",
       "source_timestamp": null
     },
     {
@@ -43,7 +43,7 @@
     {
       "id": "canonical_sleeper_players",
       "path": "data-canonical/nfl/platform/sleeper/players.json",
-      "content_sha256": "75580b27da36805e7256531367fd4236391826b13c14cd2cb0fc72329355b5e8",
+      "content_sha256": "aeaa02331ef6435c269d9b99058e5c697001e787e6a62cb421a2f41a591420d3",
       "source_timestamp": null
     },
     {
@@ -3352,13 +3352,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Hamstring",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -3516,9 +3516,10 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "routine",
+        "injury_priority": "high",
         "role_opportunity_priority": "routine",
         "reasons": [
+          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -6979,7 +6980,7 @@
     "coverage": {
       "managed_roster_ids": 36,
       "resolved_players": 36,
-      "players_with_current_injury_signal": 9,
+      "players_with_current_injury_signal": 10,
       "primary_adp_applicable": 0,
       "primary_adp_listed": 0,
       "sources": {

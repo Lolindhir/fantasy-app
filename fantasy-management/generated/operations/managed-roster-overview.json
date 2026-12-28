@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-28T04:22:52.987851Z",
-  "input_fingerprint": "377e36c3b4688f3e87e1c8cbd3a8b1cee4b4144c32fe42432a3ed5c4215675b7",
+  "input_fingerprint": "c2bd19a4694b51308d103367b1a919096d0ebc1d1270badda059e8aaed28d69d",
   "sources": [
     {
       "id": "league_teams_product",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "79713095a7ce19b644f46f7dd7161cb02861beebb049db099c468e758e742be8"
+      "content_sha256": "93fb900f09fa15af45b8c66009999e76f7ab6a289db72ba70813d7dcaf57579c"
     },
     {
       "id": "roster_evaluation_state",
@@ -1722,13 +1722,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Hamstring",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
