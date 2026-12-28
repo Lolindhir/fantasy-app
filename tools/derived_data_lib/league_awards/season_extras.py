@@ -135,8 +135,8 @@ def _state(selection: Mapping[str, Any]) -> tuple[str, str]:
         state, "final")
 
 
-def results(witness: TeamWitnesses, model: Any, prepared: Mapping[str, Any], statistics: dict | None, finality: Mapping[str, Any]
-            ) -> list[dict[str, Any]]:
+def results(witness: TeamWitnesses, model: Any, prepared: Mapping[str, Any], statistics: dict | None, finality: Mapping[str, Any],
+            places: Mapping[int, int] | None = None) -> list[dict[str, Any]]:
     scope = witness.scope
     regular = prepared["RegularWeeks"]
     scored = finality["LeagueScoredWeek"]
@@ -146,7 +146,9 @@ def results(witness: TeamWitnesses, model: Any, prepared: Mapping[str, Any], sta
     stat_ref = {"Product": "season-statistics", "CanonicalLeagueID": scope.league, "Season": scope.season, "RegularWeeks": regular}
     selection = model.select_giant_slayer(
         None if statistics is None else statistics["Teams"], regular_weeks=regular, scored_week=scored,
-        completed_weeks=None if statistics is None else statistics["AsOf"]["CompletedWeeks"])
+        completed_weeks=None if statistics is None else statistics["AsOf"]["CompletedWeeks"],
+        **({"places": places or {}, "underdog_threshold": None if statistics is None else statistics["Thresholds"]["UnderdogWinProbability"]}
+           if getattr(model, "SINGLE_WINNER", False) else {}))
     if statistics is not None:
         stat_ref["Thresholds"] = dict(statistics["Thresholds"])
     state, finality_state = _state(selection)

@@ -142,6 +142,22 @@ honorAwards:
   inputs: read-only weekly-awards, player-season-points and matchup-context playoffs; no new write prefix.
   delivery: Additive SeasonHonors group in the season rendering and additive SeasonHonors/PlayerHonors rows in the history rendering; catalogue entries have English titles and descriptions without changeable numbers.
 
+singleWinnerAwards:
+  issue: 1919 P2
+  decision: ADR-126
+  decidedBy: Robert 2026-12-28
+  model: awards-v6 (all seasons, data-meta Models.Awards by hand)
+  rule: >-
+    Awards always have exactly one winner; only records may share a rank. Every single-winner season award carries a tiebreaker chain that ends in a unique key
+    (roster, team or player ID). Supersedes the shared-on-equality clause of aggregateAwardPrinciple for awards-v6 (counting by weekly wins stays).
+  chains:
+    manager-of-the-season: weeks won, season potential points, better regular-season place, roster ID
+    coach-of-the-season: weeks won, season efficiency, better regular-season place, roster ID
+    giant-slayer: underdog wins, upset wins, lowest mean pregame chance of the underdog wins, lowest single chance, better regular-season place, team ID
+    player-of-the-season: Week MVPs, regular-season starter points, CanonicalPlayerID
+  notAffected: Legacy awards (resolve exact ties by table order already), weekly awards, Championship Rings (achievement per player), records.
+  inputs: season-statistics (GameLog chances, thresholds) and league-standings places, both already read; receipts cover them. No new write prefix.
+
 managerAwards:
   issue: 1959 C5 P4
   decision: ADR-112

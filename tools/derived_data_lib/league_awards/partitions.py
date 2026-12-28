@@ -93,7 +93,13 @@ def _statistics_projection(statistics: dict | None, model: str) -> dict | None:
     if catalog.model_has(model, "HAS_V3_METRICS"):
         for row, team in zip(rows, statistics["Teams"]):
             row["GameLog"] = _projection(team.get("GameLog") or [], ("ProjectionDelta", "OpponentTiming", "Result"))
-    return {"Models": statistics["Models"], "AsOf": statistics["AsOf"], "Teams": rows}
+    extra = {}
+    if catalog.model_has(model, "SINGLE_WINNER"):
+        # The Giant Slayer tiebreak chain reads the pregame chances of the underdog wins and the underdog threshold (awards-v6).
+        for row, team in zip(rows, statistics["Teams"]):
+            row["GameLog"] = _projection(team.get("GameLog") or [], ("ProjectionDelta", "OpponentTiming", "Result", "PregameWinProbability"))
+        extra["Thresholds"] = dict(statistics["Thresholds"])
+    return {"Models": statistics["Models"], "AsOf": statistics["AsOf"], "Teams": rows, **extra}
 
 
 def _twp_results(scope: Scope, witness: TeamWitnesses, week: int,
@@ -415,9 +421,12 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     if aggregate:
         _require(team_weeks is not None, "Aggregate season awards need the weekly team facts")
         rules = registry.get_model(standings["Models"]["Awards"], "awards", selection=registry.SELECTABLE)
+        tiebreak = {}
+        if catalog.model_has(rules.MODEL_ID, "SINGLE_WINNER"):
+            tiebreak = {"places": {witness.team(r["TeamID"])["CanonicalLeagueRosterID"]: r["Place"] for r in standings["RegularSeason"]}}
         selection = rules.select_manager_awards(
             {w: _team_week_view(team_weeks.get(w)) for w in aggregate_regular}, aggregate_regular,
-            finality["LeagueScoredWeek"])
+            finality["LeagueScoredWeek"], **tiebreak)
         results.extend(adapters.aggregate_season_awards(
             selection, witness, rule=rules.MODEL_ID, regular_weeks=aggregate_regular,
             source={"Product": "team-week-performance", "CanonicalLeagueID": scope.league, "Season": scope.season}))
@@ -427,7 +436,8 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
         _require(extras is not None, "awards-v5 needs the weekly, player-points and playoff documents (or their explicit absence)")
         extras_prepared = season_extras.prepare(witness, finality, extras.get("weekly"), extras.get("points"), extras.get("playoffs"))
         results.extend(season_extras.results(witness, registry.get_model(selected_award_model, "awards", selection=registry.SELECTABLE),
-                                             extras_prepared, statistics, finality))
+                                             extras_prepared, statistics, finality,
+                                             {r["TeamID"]: r["Place"] for r in standings["RegularSeason"]}))
     results.extend(adapters.placement_achievements(
         standings, witness, regular_final=finality["LeagueScoredWeek"] >= playoff - 1,
         playoffs_final=standings["IsCompleted"] and finality["LeagueScoredWeek"] >= finality["LastLeagueWeek"]))

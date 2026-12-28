@@ -15,9 +15,9 @@ from typing import Any
 SCHEMA_VERSION = 1
 _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _HEX = re.compile(r"[0-9A-F]{1,6}")
-_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5")
+_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6")
 # Aggregate season awards that exist only from this model on (ADR-112); they are selected from the weekly team awards.
-AGGREGATE_MODELS = ("awards-v4", "awards-v5")  # documentation only; code asks model_has() for the capability markers
+AGGREGATE_MODELS = ("awards-v4", "awards-v5", "awards-v6")  # documentation only; code asks model_has() for the capability markers
 
 
 def model_has(model_id: str, marker: str) -> bool:
@@ -147,6 +147,8 @@ def definitions() -> list[dict[str, Any]]:
                   ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
             _rule("awards-v5", "Highest mean points above pregame projection, adjusted by the league mean.",
                   ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
+            _rule("awards-v6", "Highest mean points above pregame projection, adjusted by the league mean.",
+                  ("projection-delta", "projection-games", "league-adjusted-projection-delta")),
         ]),
         _definition("brick-wall", "Brick Wall", "🧱", regular, 4, rules=[
             _rule("awards-v1", "Highest legacy Iron Will score.", ("iron-will-score",)),
@@ -157,6 +159,8 @@ def definitions() -> list[dict[str, Any]]:
             _rule("awards-v4", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
                   ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
             _rule("awards-v5", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+                  ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
+            _rule("awards-v6", "Most wins against opponents scoring above their own season average; includes surplus withstood.",
                   ("above-average-opponent-wins", "above-average-opponents", "opponent-surplus-withstood")),
         ]),
         _definition("clutch-peaker", "Clutch Peaker", "🎯", special, 5,
@@ -169,6 +173,8 @@ def definitions() -> list[dict[str, Any]]:
                     rules=[_rule("awards-v4", "Most regular-season weeks won as Best Manager; ties by season potential points.",
                                  ("weeks-won", "weeks-counted", "potential-points")),
                            _rule("awards-v5", "Most regular-season weeks won as Best Manager; ties by season potential points.",
+                                 ("weeks-won", "weeks-counted", "potential-points")),
+                           _rule("awards-v6", "Most regular-season weeks won as Best Manager; ties by season potential points, then the better regular-season place.",
                                  ("weeks-won", "weeks-counted", "potential-points"))],
                     variants={"hall-of-fame": {"Name": "Season Manager"}}),
         _definition("coach-of-the-season", "Coach of the Season", "🎯", regular, 8,
@@ -176,19 +182,28 @@ def definitions() -> list[dict[str, Any]]:
                     rules=[_rule("awards-v4", "Most regular-season weeks won as Best Coach; ties by season efficiency.",
                                  ("weeks-won", "weeks-counted", "efficiency-percent", "actual-starter-points", "potential-points")),
                            _rule("awards-v5", "Most regular-season weeks won as Best Coach; ties by season efficiency.",
+                                 ("weeks-won", "weeks-counted", "efficiency-percent", "actual-starter-points", "potential-points")),
+                           _rule("awards-v6", "Most regular-season weeks won as Best Coach; ties by season efficiency, then the better regular-season place.",
                                  ("weeks-won", "weeks-counted", "efficiency-percent", "actual-starter-points", "potential-points"))],
                     variants={"hall-of-fame": {"Name": "Season Coach"}}),
         _definition("giant-slayer", "Giant Slayer", "🗡️", regular, 9,
                     description="Most regular-season wins as the underdog; ties by upset wins.",
                     rules=[_rule("awards-v5", "Most regular-season wins with a pregame win chance below the underdog threshold; ties by upset wins.",
+                                 ("underdog-wins", "upset-wins", "known-chance-games")),
+                    _rule("awards-v6", "Most regular-season wins with a pregame win chance below the underdog threshold; ties by upset wins, then the lowest mean underdog win chance, then the better regular-season place.",
                                  ("underdog-wins", "upset-wins", "known-chance-games"))]),
         _definition("player-of-the-season", "Player of the Season", "⭐", regular, 10, subject="player", plural="Players of the Season",
                     description="Most regular-season Week MVP awards; ties by regular-season starter points.",
                     rules=[_rule("awards-v5", "Most regular-season Week MVP awards; ties by regular-season starter points.",
+                                 ("week-mvps", "starter-points")),
+                    _rule("awards-v6", "Most regular-season Week MVP awards; ties by regular-season starter points, then the lowest player ID.",
                                  ("week-mvps", "starter-points"))]),
         _definition("championship-ring", "Championship Ring", "💍", achievement, 5, subject="player", plural="Championship Rings",
                     description="Every player on the champion's roster in any leg of the final series; starters are marked.",
                     rules=[_rule("awards-v5", "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",
+                                 ("weeks-started", "weeks-rostered", "series-total-points", "series-starter-points",
+                                  "season-total-points", "season-starter-points")),
+                    _rule("awards-v6", "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",
                                  ("weeks-started", "weeks-rostered", "series-total-points", "series-starter-points",
                                   "season-total-points", "season-starter-points"))]),
         _definition("best-manager", "Best Manager", "🏅", weekly_team, 1, period="week",
