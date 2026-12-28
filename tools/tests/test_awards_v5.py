@@ -161,3 +161,16 @@ class PlayerDisplayAttachTests(unittest.TestCase):
                          out[0]["PlayerHonors"][0]["Subject"])
         self.assertEqual("s2025", out[1]["SeasonHonors"][0]["Subject"]["PlayerID"])
         self.assertEqual(team, out[1]["SeasonHonors"][1]["Subject"])
+
+
+class RingPoints(unittest.TestCase):
+    def test_series_and_season_points_split_total_and_starter(self):
+        from derived_data_lib.league_awards.season_extras import ring_points
+        rows = [
+            {"Week": 15, "CanonicalLeagueRosterID": "C", "CanonicalPlayerID": "p1", "Role": "started", "Points": 10.0},
+            {"Week": 16, "CanonicalLeagueRosterID": "C", "CanonicalPlayerID": "p1", "Role": "nonstarter", "Points": 4.5},
+            {"Week": 17, "CanonicalLeagueRosterID": "C", "CanonicalPlayerID": "p1", "Role": "started", "Points": 7.25},
+            {"Week": 17, "CanonicalLeagueRosterID": "X", "CanonicalPlayerID": "p1", "Role": "started", "Points": 99.0},
+        ]
+        got = ring_points(rows, "C", [16, 17])["p1"]
+        self.assertEqual(got, {"SeriesTotal": 11.75, "SeriesStarter": 7.25, "SeasonTotal": 21.75, "SeasonStarter": 17.25})

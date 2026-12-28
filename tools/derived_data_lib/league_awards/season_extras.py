@@ -62,7 +62,7 @@ def prepare(witness: TeamWitnesses, finality: Mapping[str, Any], weekly: dict | 
             phase = entry["Phases"].get("regular")
             if phase is not None:
                 starter_points[entry["CanonicalPlayerID"]] = phase["ScoredPoints"]
-        rows = [{key: row[key] for key in ("Week", "CanonicalLeagueRosterID", "CanonicalPlayerID", "Role")}
+        rows = [{key: row[key] for key in ("Week", "CanonicalLeagueRosterID", "CanonicalPlayerID", "Role", "Points")}
                 for row in points["Rows"]]
     series_weeks = champion_roster = None
     final = False
@@ -94,8 +94,9 @@ def receipts(scope: Scope, prepared: Mapping[str, Any], weekly: dict | None, poi
     value_weekly = {"Mvp": prepared["Mvp"], "GapWeeks": prepared["MvpGapWeeks"],
                     "Teams": {k: sorted(map(list, v)) for k, v in sorted(prepared["MvpTeams"].items())}}
     value_points = {"StarterPoints": dict(sorted(prepared["StarterPoints"].items())),
-                    "Rows": sorted((r["Week"], r["CanonicalLeagueRosterID"], r["CanonicalPlayerID"], r["Role"]) for r in prepared["Rows"]
-                                   if r["Week"] in (prepared["SeriesWeeks"] or ()) and r["CanonicalLeagueRosterID"] == prepared["ChampionRoster"])}
+                    # The ring selection reads the final-series weeks; the ring points metrics read every week of the champion roster.
+                    "Rows": sorted((r["Week"], r["CanonicalLeagueRosterID"], r["CanonicalPlayerID"], r["Role"], r["Points"])
+                                   for r in prepared["Rows"] if r["CanonicalLeagueRosterID"] == prepared["ChampionRoster"])}
     value_playoffs = {"SeriesWeeks": prepared["SeriesWeeks"], "ChampionRoster": prepared["ChampionRoster"],
                       "Final": prepared["FinalSeries"]}
     return [
@@ -106,6 +107,26 @@ def receipts(scope: Scope, prepared: Mapping[str, Any], weekly: dict | None, poi
         input_receipt(PLAYOFFS_ROLE, f"{base}/matchup-context/{scope.league}/{scope.season}/playoffs.json", PROJECTION,
                       value_playoffs, present=playoffs is not None),
     ]
+
+
+def ring_points(rows: list[Mapping[str, Any]], roster: str, series_weeks: list[int]) -> dict[str, dict[str, float]]:
+    """Points a player delivered for the champion roster, exactly as the player-season-points rows state them.
+
+    ``series`` covers the legs of the final series, ``season`` every league-scored week the player stood on that roster
+    (regular season and playoffs). ``Total`` counts every week on the roster (started or not), ``Starter`` only the started weeks.
+    """
+    legs = set(series_weeks)
+    out: dict[str, dict[str, float]] = {}
+    for row in rows:
+        if row["CanonicalLeagueRosterID"] != roster:
+            continue
+        entry = out.setdefault(row["CanonicalPlayerID"], {"SeriesTotal": 0.0, "SeriesStarter": 0.0, "SeasonTotal": 0.0, "SeasonStarter": 0.0})
+        started = row["Role"] == "started"
+        for scope in ("Season", "Series") if row["Week"] in legs else ("Season",):
+            entry[scope + "Total"] += row["Points"]
+            if started:
+                entry[scope + "Starter"] += row["Points"]
+    return {player: {key: round(value, 2) for key, value in entry.items()} for player, entry in out.items()}
 
 
 def _state(selection: Mapping[str, Any]) -> tuple[str, str]:
@@ -169,8 +190,13 @@ def results(witness: TeamWitnesses, model: Any, prepared: Mapping[str, Any], sta
     if state == "awarded":
         roster = prepared["ChampionRoster"]
         team = next(t for t, row in witness.by_team.items() if row["CanonicalLeagueRosterID"] == roster)
+        points = ring_points(prepared["Rows"], roster, selection["Weeks"])
         winners = [winner(witness.player_by_canonical(team, p["CanonicalPlayerID"], roster, prepared["Sleeper"].get(p["CanonicalPlayerID"])), [
-            metric("weeks-started", p["WeeksStarted"], "weeks"), metric("weeks-rostered", p["WeeksRostered"], "weeks")], order,
+            metric("weeks-started", p["WeeksStarted"], "weeks"), metric("weeks-rostered", p["WeeksRostered"], "weeks"),
+            metric("series-total-points", points[p["CanonicalPlayerID"]]["SeriesTotal"], "points"),
+            metric("series-starter-points", points[p["CanonicalPlayerID"]]["SeriesStarter"], "points"),
+            metric("season-total-points", points[p["CanonicalPlayerID"]]["SeasonTotal"], "points"),
+            metric("season-starter-points", points[p["CanonicalPlayerID"]]["SeasonStarter"], "points")], order,
             stat_display=p["Role"]) for order, p in enumerate(selection["Players"])]
         out.append(make_result(scope, "championship-ring", model.MODEL_ID, ring_period, "awarded", "final", winners, source_ref=ring_ref))
     else:
