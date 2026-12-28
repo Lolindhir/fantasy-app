@@ -49,6 +49,7 @@ jobs:
           --path data-derived/league-core
           --path data-derived/league-trade-review
           --path data-derived/league-draft-review
+          --path data-derived/player-performance
           --path data-derived/league-schedule-outlook
           --path data-derived/matchup-context
           --path data-derived/weekly-recaps
@@ -101,6 +102,7 @@ jobs:
            { python3 tools/derived_data.py materialize --product league-trade-review > /dev/null &&
              python3 tools/trade_review_app_publish.py write ||
              echo "::warning title=league-trade-review not published::kept the last product and App file"; } &&
+           python3 tools/derived_data.py materialize --product player-performance --scope all --candidate-fail-soft &&
            { python3 tools/derived_data.py materialize --product league-draft-review > /dev/null &&
              python3 tools/draft_review_app_publish.py write ||
              echo "::warning title=league-draft-review not published::kept the last product and App file"; } &&
@@ -152,3 +154,4 @@ jobs:
                   changed = sum(season.get("Written", 0) for season in seasons)
                   print(f"| {product} | {result.get('CanonicalLeagueID')} | {len(seasons)} | {changed} | {'changed' if changed else 'unchanged'} |")
           PY
+
