@@ -83,6 +83,28 @@ def _serialized(payload: dict[str, Any]) -> str:
     return json.dumps(payload, indent=2, ensure_ascii=False, sort_keys=True) + "\n"
 
 
+PENDING_STATS_REASON = "Final player scoring or target-week roster evidence incomplete"
+
+
+def _defer_pending_tail(entries: list[dict[str, Any]]) -> None:
+    """Defer the newest weeks whose only gap is not-yet-final stats (ADR-071).
+
+    The provider scores a week before the nflverse stats cover every team. Such weeks form
+    the tail of a season; they stay unwritten and are retried by the next run. A blocked week
+    without an earlier ready week in its season, that is followed by a ready week (a gap) or has any other reason still blocks the batch.
+    """
+    last_ready: dict[tuple[str, int], int] = {}
+    for entry in entries:
+        if entry["Status"] == "ready":
+            key = (entry["CanonicalLeagueID"], entry["Season"])
+            last_ready[key] = max(last_ready.get(key, 0), entry["Week"])
+    for entry in entries:
+        key = (entry["CanonicalLeagueID"], entry["Season"])
+        if (entry["Status"] == "blocked" and entry.get("Reason") == PENDING_STATS_REASON
+                and key in last_ready and entry["Week"] > last_ready[key]):
+            entry["Status"] = "deferred"
+
+
 def materialize_historical(
     repo_root: Path, *,
     league_id: str | None = None,
@@ -123,6 +145,7 @@ def materialize_historical(
             staged.append((target, serialized, entry))
         except (ValueError, KeyError, OSError, TypeError) as error:
             entry.update(Status="blocked", Reason=str(error))
+    _defer_pending_tail(entries)
     blocked = sum(entry["Status"] == "blocked" for entry in entries)
     changed = sum(bool(entry["Changed"]) for entry in entries if entry["Status"] == "ready")
     if write and not blocked:
@@ -133,7 +156,8 @@ def materialize_historical(
     return {
         "Mode": "historical-pwf", "WriteRequested": write,
         "WriteAborted": bool(write and blocked), "TargetCount": len(targets),
-        "ReadyCount": len(targets) - blocked, "BlockedCount": blocked,
+        "ReadyCount": sum(entry["Status"] == "ready" for entry in entries),
+        "DeferredCount": sum(entry["Status"] == "deferred" for entry in entries), "BlockedCount": blocked,
         "ChangedCount" if write and not blocked else "WouldChangeCount": changed,
         "Weeks": entries,
     }
