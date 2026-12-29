@@ -26,7 +26,7 @@ architecture:
 sharedPerformance:
   targetPlayerPerformance:
     decision: ADR-125
-    state: approved-internal-candidate-scratch-only
+    state: approved-internal-candidate-delivery
     logicalOwner: PlayerPerformance (Shared Derived Data)
     contract: .ai-context/manual/player-performance.yaml (internal candidate; no production consumer activated)
     existingOwners:
@@ -53,8 +53,8 @@ sharedPerformance:
     lifecycle:
       - Use canonical REG week finality and final scoring evidence for an as-of completed week; seasonal Source Finalized is a freeze flag, not game finality. Source revisions remain auditable.
       - Discover seasons and cutoffs dynamically, including pre-league historical baselines under the explicit applicable scoring profile. No future-week data in an as-of view.
-      - Proposed current-path bounded refresh and weekly historical rederivation with source-revision checks, deterministic no-op and provenance; frozen Source repair remains separately authorized.
-      - Physical packaging, materialization owner, writer order, read scope, invalidation dependencies, delivery footprint and rollback must be resolved and approved before activation; no new writer, output path or consumer is authorized by this documentation.
+      - Bounded current refresh and weekly all-demand rederivation use verified source receipts, independently restored Availability evidence, deterministic no-op and provenance; frozen Source repair remains separately authorized.
+      - Physical packaging and bounded writer order are specified by the dedicated contract and scoped PP3 approval in #2065; independent review and integrated replay precede release. Only the two existing writer prefix additions are authorized; no active consumer or new writer.
       - Existing productive contracts remain authoritative until versioned migration and replay. DraftReview-v1 participation mismatch is an explicitly identified defect to correct in the approved implementation, with old/new evidence, not a silent historical rewrite.
   draftPerformance:
     decision: ADR-122

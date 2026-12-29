@@ -646,6 +646,97 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "checksum"):
             read_view(self.root, self.identity, 2)
 
+    def test_candidate_prewrite_failure_preserves_entire_batch(self):
+        from unittest.mock import patch
+        from player_performance_profiles import materialize_product
+        repo, out = self.root / "repo", self.root / "out"
+        repo.mkdir()
+        with patch("player_performance_profiles.prepare_league", side_effect=[object(), ValueError("missing source")]), \
+             patch("player_performance_profiles.write_candidate") as write:
+            result = materialize_product(repo, out, ["one", "two"], "all", allow_unready=True)
+            self.assertEqual(["one", "two"], [r["CanonicalLeagueID"] for r in result])
+            self.assertTrue(all(r["CandidateDeferred"] == "missing source" for r in result))
+            write.assert_not_called()
+            self.assertFalse(out.exists())
+
+    def test_candidate_upstream_mismatch_defers_without_replacing_bytes_and_write_error_propagates(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from player_performance_profiles import materialize_product
+        repo, out = self.root / "repo", self.root / "out"
+        repo.mkdir()
+        base = out / "fixture"
+        base.mkdir(parents=True)
+        existing = base / "index.json"
+        existing.write_bytes(b"accepted")
+        candidate = SimpleNamespace(identity=self.identity, files={"index.json": b"new"})
+        plan = SimpleNamespace(candidates=((candidate, 2024, 0.1),))
+        with patch("player_performance_profiles.prepare_league", return_value=plan), \
+             patch("player_performance_profiles.verify_prepared", side_effect=[None, ValueError("stale Availability")]), \
+             patch("player_performance_profiles.restore_availability") as restore, \
+             patch("player_performance_profiles.write_candidate") as write:
+            result = materialize_product(repo, out, ["test-league"], "current",
+                                         allow_unready=True, verify_upstream=True)
+            self.assertEqual("stale Availability", result[0]["CandidateDeferred"])
+            restore.assert_called_once()
+            write.assert_not_called()
+            self.assertEqual(b"accepted", existing.read_bytes())
+        with patch("player_performance_profiles.prepare_league", return_value=plan), \
+             patch("player_performance_profiles.verify_prepared"), \
+             patch("player_performance_profiles.validate_target", return_value=base), \
+             patch("player_performance_profiles.write_candidate", side_effect=OSError("write failed")):
+            with self.assertRaisesRegex(OSError, "write failed"):
+                materialize_product(repo, out, ["test-league"], "current", allow_unready=True)
+
+    def test_candidate_redirect_only_change_rekeys_frozen_partition_and_invalidates_receipt(self):
+        from unittest.mock import patch
+        from player_performance_sources import _read_partition, week_positions
+        path = self.root / "frozen.json"
+        raw = json.dumps({"Season": 2024, "Week": 1, "Records": [
+            {"CanonicalPlayerID": "retired", "Position": "WR"}]}).encode()
+        path.write_bytes(raw)
+        with patch("player_performance_sources.routing.week_partition_read_path", return_value=path):
+            before, receipt_a = _read_partition(self.root, "fixture", 2024, 1, redirects={})
+            after, receipt_b = _read_partition(self.root, "fixture", 2024, 1,
+                                               redirects={"retired": "live"})
+        self.assertEqual(raw, path.read_bytes())
+        self.assertNotEqual(receipt_a, receipt_b)
+        self.assertEqual("retired", before[0]["CanonicalPlayerID"])
+        self.assertEqual({"live": "WR"}, week_positions(after, [], [], {}, [])[0])
+
+    def test_candidate_incremental_reuse_and_source_revision(self):
+        from collections import Counter
+        from dataclasses import replace
+        from unittest.mock import patch
+        from player_performance_sources import SeasonInputs, build_season, verify_revision, reusable_weeks
+        inputs = SeasonInputs(self.identity, 3, 2, {}, {}, {1: {}, 2: {}}, set(),
+                              {1: {"p": "WR"}, 2: {"p": "WR"}}, {1: set(), 2: set()},
+                              {1: self.source, 2: self.source}, Counter())
+        self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2))})
+        self.assertEqual({1, 2}, set(reusable_weeks(self.root, inputs)))
+        with patch("player_performance_sources.collect_inputs", return_value=inputs), \
+             patch("player_performance_sources.scoring.build_weekly_scores") as score:
+            candidate = build_season(self.root, "test-league", 2024, 2024, reuse_root=self.root)
+            self.assertEqual((), candidate.scored_weeks)
+            score.assert_not_called()
+        changed = replace(inputs, source_hashes={1: self.source, 2: "sha256:" + "c" * 64})
+        self.assertEqual({1}, set(reusable_weeks(self.root, changed)))
+        with patch("player_performance_sources.collect_inputs", return_value=changed), \
+             patch("player_performance_sources.scoring.build_weekly_scores",
+                   return_value=({2024: {}}, Counter(), Counter())) as score:
+            revised = build_season(self.root, "test-league", 2024, 2024, reuse_root=self.root)
+            self.assertEqual((2,), revised.scored_weeks)
+            self.assertEqual({2}, score.call_args.args[3])
+            self.assertEqual(candidate.files["weeks/01.json"], revised.files["weeks/01.json"])
+            self.assertNotEqual(candidate.files["weeks/02.json"], revised.files["weeks/02.json"])
+            with self.assertRaisesRegex(ValueError, "source revision changed"):
+                verify_revision(self.root, candidate, 2024)
+        with self.assertRaisesRegex(ValueError, "regressed"):
+            reusable_weeks(self.root, replace(inputs, end=1))
+        (self.identity.path(self.root) / "weeks" / "01.json").write_bytes(b"bad")
+        with self.assertRaisesRegex(ValueError, "checksum"):
+            reusable_weeks(self.root, inputs)
+
     def test_missing_player_is_unknown_but_explicit_no_game_is_zero(self):
         self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2, pid="other"))})
         zero = self.reader(1).facts("p", "WR")
@@ -826,6 +917,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
             self.assertEqual(0, second["CatalogueWritten"])
             self.assertEqual(1, len(second["Seasons"]))
             self.assertEqual(0, second["Seasons"][0]["Written"])
+            self.assertEqual([], second["Seasons"][0]["ScoredWeeks"])
             profile = catalog.profile(self.season)
             reader = open_league_window(out, self.league_id, self.season, self.season,
                                         expected_settings_hash=profile.settings_hash)
@@ -890,6 +982,82 @@ class MaterializerIntegrationTests(unittest.TestCase):
                 "GzipBytes": sum(len(gzip.compress(raw, mtime=0)) for raw in sizes),
                 "MaxFileBytes": max(map(len, sizes)), "ColdSeconds": round(seconds, 3),
             }, sort_keys=True), flush=True)
+
+    def test_candidate_source_only_restore_and_noop(self):
+        from ci_tier import fast_tier
+        from time import perf_counter
+        from player_performance_profiles import discover, materialize_product, restore_availability
+
+        if fast_tier():
+            self.skipTest("Deep-only: canonical source-only rebuild with restored upstream evidence")
+        catalogue = discover(REPO_ROOT, self.league_id)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            baseline, restored, upstream = root / "baseline", root / "restored", root / "upstream"
+            start = perf_counter()
+            years = sorted({key.nfl_season for key in catalogue.requests("all")})
+            restore_availability(REPO_ROOT, upstream, set(years))
+            a = materialize_product(REPO_ROOT, baseline, [self.league_id], "all", reuse=False)[0]
+            b = materialize_product(REPO_ROOT, restored, [self.league_id], "all",
+                                    availability_root=upstream, reuse=False)[0]
+            def inventory(path):
+                return {p.relative_to(path).as_posix(): p.read_bytes() for p in path.rglob("*.json")}
+            self.assertEqual(inventory(baseline), inventory(restored),
+                             "Restored availability changes candidate evidence: investigate source freshness")
+            from derived_data_lib.player_performance_product import Identity, Reader
+            compared, unknown, absent, differences = 0, 0, 0, []
+            for profile in catalogue.profiles:
+                identity = Identity(self.league_id, profile.settings_hash, profile.season)
+                reader = Reader(restored, identity, profile.final_scored_week)
+                pwf = REPO_ROOT / "data-derived/player-week-fantasy" / self.league_id / str(profile.season)
+                for week, players in reader.weeks.items():
+                    doc = json.loads((pwf / f"{week:02d}.json").read_bytes())
+                    self.assertEqual((self.league_id, profile.season, week, profile.settings_hash),
+                                     (doc["CanonicalLeagueID"], doc["Season"], doc["Week"],
+                                      doc["ScoringProfile"]["SettingsHash"]))
+                    self.assertEqual(profile.season, doc["ScoringProfile"]["Season"])
+                    self.assertTrue(doc["Materialization"]["ActualScoringEvidenceFinalized"])
+                    week_compared = week_unknown = week_absent = 0
+                    for record in doc["Records"]:
+                        actual = record.get("Actual") or {}
+                        row = players.get(record["CanonicalPlayerID"])
+                        if actual.get("State") != "final" or actual.get("Points") is None:
+                            continue
+                        if row is None:
+                            week_absent += 1
+                            continue
+                        value = row.evidence.points
+                        if value is None:
+                            week_unknown += 1
+                            continue
+                        week_compared += 1
+                        if abs(value - actual["Points"]) > 0.05:
+                            differences.append((profile.season, week, row.player_id, value, actual["Points"]))
+                    self.assertGreater(week_compared, 0, f"No comparable PWF actuals in {profile.season}/W{week}")
+                    compared += week_compared
+                    unknown += week_unknown
+                    absent += week_absent
+                    print(f"PlayerPerformance PWF {profile.season}/W{week}: compared={week_compared} "
+                          f"unknown={week_unknown} absent={week_absent}", flush=True)
+            self.assertGreater(compared, 0)
+            self.assertEqual([], differences, f"Independent PWF Actual divergence: {differences[:10]}")
+            print(f"PlayerPerformance PWF Actual witness: {compared} rows; {unknown} qualified unknown; {absent} absent", flush=True)
+            before = inventory(restored)
+            noop_start = perf_counter()
+            c = materialize_product(REPO_ROOT, restored, [self.league_id], "all", availability_root=upstream)[0]
+            self.assertEqual(before, inventory(restored))
+            self.assertEqual(0, c["CatalogueWritten"])
+            self.assertTrue(all(not r["ScoredWeeks"] and r["Written"] == 0 for r in c["Seasons"]))
+            check = materialize_product(REPO_ROOT, restored, [self.league_id], "all",
+                                        availability_root=upstream, check_only=True)[0]
+            self.assertEqual(0, check["CatalogueWouldWrite"])
+            self.assertTrue(all(r["WouldWrite"] == 0 for r in check["Seasons"]))
+            print("PlayerPerformance canonical source-only restore:", json.dumps({
+                "NFLSeasons": years, "Files": len(before), "Bytes": sum(map(len, before.values())),
+                "TotalSeconds": round(perf_counter() - start, 3),
+                "NoopAndCheckSeconds": round(perf_counter() - noop_start, 3),
+                "ScoredWeeksNoop": sum(len(r["ScoredWeeks"]) for r in c["Seasons"]),
+            }), flush=True)
 
     def test_candidate_source_season_and_profile_are_independent(self):
         from player_performance_sources import build_season, write_scratch
@@ -1193,4 +1361,5 @@ class RetiredHoldSeedContractTests(unittest.TestCase):
             existing = derived_data.ExistingSnapshots(root, "test-league", 2030)
             self.assertEqual((inputs, 4), existing.lookup_for(5)("hold-9"))
             self.assertEqual((None, None), existing.lookup_for(5)("missing"))
+
 

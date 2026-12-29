@@ -60,6 +60,8 @@ from nfl_injuries_phase import plan_injury_phase
 from nfl_player_availability_materialize import discover_seasons as discover_availability_seasons, materialize as materialize_nfl_availability
 from team_week_performance_materialize import materialize_all_finalized
 
+from player_performance_profiles import materialize_product as materialize_player_performance
+PLAYER_PERFORMANCE = "player-performance"
 PLAYER_VALUATION = "player-valuation"
 PLAYER_WEEK_FANTASY = "player-week-fantasy"
 TEAM_WEEK_PERFORMANCE = "team-week-performance"
@@ -73,7 +75,7 @@ NFL_PLAYER_AVAILABILITY = "nfl-player-availability"
 # Build every upstream before its readers, exactly as in the productive-like variant.
 PRODUCTS = (
     PLAYER_VALUATION, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS,
-    PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY,
+    PLAYER_WEEK_FANTASY, TEAM_WEEK_PERFORMANCE, NFL_GAMES, NFL_INJURIES, NFL_PLAYER_AVAILABILITY, PLAYER_PERFORMANCE,
     LEAGUE_STANDINGS, SEASON_STATISTICS,
     LEAGUE_RECORDS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_CORE, SEASON_AWARDS, MATCHUP_CONTEXT, WEEKLY_AWARDS, WEEKLY_RECAPS,
     PLAYER_SEASON_POINTS, BEST_TEAMS,
@@ -221,6 +223,9 @@ def _build(unit: Unit, root: Path) -> tuple[int, int]:
     """Run the productive generator of one unit in `root`; return (writes, held rows)."""
     product, league = unit
     output = root / DATA_DERIVED_ROOT
+    if product == PLAYER_PERFORMANCE:
+        summary = materialize_player_performance(root, output, [league], "all")[0]
+        return _written(summary) + summary["CatalogueWritten"], 0
     if product == PLAYER_VALUATION:
         summary = materialize_player_valuation(root, output, league, None, False)
         return _written(summary), _held(summary)
@@ -858,3 +863,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

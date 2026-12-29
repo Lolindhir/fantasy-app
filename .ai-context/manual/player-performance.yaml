@@ -1,5 +1,5 @@
 schemaVersion: 1
-status: internal-candidate-v1-not-published
+status: internal-candidate-v1
 trackingIssue: 2065
 architectureDecision: ADR-125
 purpose: >
@@ -16,7 +16,7 @@ storage:
   index: index.json
   weeklyPartition: weeks/<NN>.json
   viewBundle: views.json
-  state: scratch-only
+  state: internal-candidate-only-no-active-consumer
   encoding: deterministic compact UTF-8 JSON with sorted object keys and final newline
   catalogue:
     identity: [Product, ContractVersion, CanonicalLeagueID, FingerprintVersion, CurrentLeagueSeason]
@@ -74,13 +74,14 @@ calculation:
     - No averaging rounded season rates; cumulative aggregation requires homogeneous scoring identity and complete preceding windows. Unknowns propagate.
     - Pre-career/no-team exclusion requires explicit evidence; absence of evidence is not a zero or an adverse sample. Explicit pre-career qualification remains to be validated.
   invalidation:
-    - Weekly source fingerprints contain exact routed stats/snap/roster/fumble partition hashes and week-specific schedule, availability and relevant previous-bye position projection.
-    - Index references exact weekly bytes; scratch writer is deterministic, index last, atomic per-file replacement and rejects stale extra shards.
-    - Profile catalogue is reread during scratch materialization. Source-only availability restore, complete source revision reread, exact freshness gate, race-safe production publication and measured incremental performance remain mandatory before publication.
+    - Weekly source fingerprints contain exact routed stats/snap/roster/fumble partition hashes and week-specific schedule, availability and relevant previous-bye position projection plus effective canonical identity redirection and implementation receipts for scoring and qualification. Reuse only verified matching receipts; score changed weeks only. A regressed final prefix or unexpected stale shard fails closed.
+    - Index references exact weekly bytes; writer is deterministic, index last, atomic per-file replacement and rejects stale extra shards. The profile catalogue is written last. Batch preparation and revision checks precede any write; a later write error aborts the git transaction.
+    - Profile catalogue and weekly source revisions are reread before output. The scheduled candidate verifies accepted weekly source evidence against an independently restored Availability and injury product in scratch using their existing source owners; no upstream publication. A mismatch defers the entire candidate batch, never substitutes stale evidence.
 
 authorization:
-  currentState: Internal code and scratch only; no generated repository data and no active consumer or workflow changes.
-  approvedTarget: Only a new candidate prefix in existing update-players.yml and update-history.yml, after PP3 replay and independent architecture review.
+  currentState: Internal candidate; existing consumers must not adopt without PP4/5 acceptance. No App JSON delivery.
+  approvedTarget: Only a new candidate prefix in existing update-players.yml (current) and update-history.yml (all, before Draft Review), after PP3 replay and independent architecture review. Existing rebuild-and-retry helper reruns on branch races; expected pre-write input failure warns and defers the candidate, unexpected write failure aborts publication.
   forbidden: Salary/Ranking/Mark changes, public/data delivery, new writer, scheduler, permission, source repair or PP4/5 activation.
   rollback: Revert isolated candidate code; future production rollback must remove only the candidate publication scope without changing legacy consumers.
+
 

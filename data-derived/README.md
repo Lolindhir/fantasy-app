@@ -24,6 +24,7 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 | `nfl-player-availability` | `.ai-context/manual/nfl-player-availability.yaml` | `tools/nfl_player_availability_materialize.py` | `sync-nfl-source-data.yml` |
 | `player-week-fantasy` | `.ai-context/manual/player-week-fantasy.yaml` | `tools/player_week_fantasy_materialize.py` | `league-live.yml`, `update-standings.yml` |
 | `team-week-performance` | `.ai-context/manual/team-week-performance.yaml` | `tools/team_week_performance_materialize.py` | `league-live.yml`, `update-standings.yml` |
+| `player-performance` | `.ai-context/manual/player-performance.yaml` | `tools/derived_data.py` | `update-players.yml`, `update-history.yml` |
 | `player-valuation` | `.ai-context/manual/player-valuation.yaml` | `tools/derived_data.py` | `update-players.yml` |
 | `league-transactions` | `.ai-context/manual/league-history.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 | `league-drafts` | `.ai-context/manual/league-history.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
@@ -52,14 +53,13 @@ the read-only restore probe `tools/derived_clean_root_audit.py`.
 | `best-teams` | `.ai-context/manual/best-teams.yaml` | `tools/derived_data.py` | `league-live.yml`, `update-history.yml` |
 <!-- derived-products:end -->
 
-### PlayerPerformance (internal candidate, not published)
+### PlayerPerformance (internal candidate)
 
-ADR-125 / #2065: the candidate format and scratch-only producer are described in
-`.ai-context/manual/player-performance.yaml`. The planned path is
+ADR-125 / #2065: the candidate format and bounded producer are described in
+`.ai-context/manual/player-performance.yaml`. The path is
 `data-derived/player-performance/<CanonicalLeagueID>/v1/<SettingsHashHex>/<NFLSeason>/`.
 The catalogue records dynamic league-profile demand; the reader isolates scoring identities and
-uses the central qualified performance core. It is intentionally not an inventory row until the
-bounded writer integration and restore validation are complete. Existing consumers are unchanged.
+uses the central qualified performance core. Current refreshes reuse matching verified week receipts; the weekly history writer covers all configured profile demands. Source-only upstream reconstruction validates freshness before writes. The restore inventory rebuilds it after Availability. Existing consumers are unchanged.
 
 ## NFL Injury report trajectories
 
@@ -286,3 +286,4 @@ This was a pre-activation result, not the current partition inventory.
 Issue #471 was closed after actual historical publication and subsequent
 successful no-op runs on 2026-10-31. No new App publisher, extra cron,
 fingerprint engine or source-diff scheduler feed was activated.
+

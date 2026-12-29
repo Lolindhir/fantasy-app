@@ -83,7 +83,9 @@ LEAGUE_LIFECYCLE_FACTS = league_lifecycle_facts.PRODUCT
 LEAGUE_ROSTERS = league_rosters.PRODUCT
 LEAGUE_CORE = league_core.PRODUCT
 LEAGUE_PLAYER_POPULATION = league_player_population.PRODUCT
-PRODUCTS = (sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_CORE, LEAGUE_PLAYER_POPULATION, LEAGUE_TRADE_REVIEW, LEAGUE_DRAFT_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
+from player_performance_profiles import materialize_product as materialize_player_performance
+PLAYER_PERFORMANCE = "player-performance"
+PRODUCTS = (PLAYER_PERFORMANCE, sources.PRODUCT, LEAGUE_TRANSACTIONS, LEAGUE_DRAFTS, LEAGUE_STANDINGS, SEASON_STATISTICS, LEAGUE_RIVALRY, LEAGUE_TEAMS, LEAGUE_PLAYER_REFS, PLAYER_ID_BRIDGE, LEAGUE_LIFECYCLE_FACTS, LEAGUE_ROSTERS, LEAGUE_CORE, LEAGUE_PLAYER_POPULATION, LEAGUE_TRADE_REVIEW, LEAGUE_DRAFT_REVIEW, PLAYER_SEASON_POINTS, BEST_TEAMS)
 EXIT_CHANGED = 3  # --check found a snapshot that differs from disk
 
 
@@ -673,6 +675,7 @@ def parse_args() -> argparse.Namespace:
     mat.add_argument("--scope", choices=("current", "history", "all"), help="season selection by lifecycle: current season, completed earlier seasons or both (exclusive with --season; league-rivalry, league-teams, league-player-refs and league-trade-review and league-draft-review cover all seasons and ignore it)")
     mat.add_argument("--out-root", type=Path, help="derived data root (default: the repository's derived root)")
     mat.add_argument("--check", action="store_true", help="write nothing; exit 3 when any snapshot would change")
+    mat.add_argument("--candidate-fail-soft", action="store_true", help="PlayerPerformance only: defer an invalid input batch before any output writes")
     return parser.parse_args()
 
 
@@ -690,6 +693,21 @@ def main() -> int:
     out_root = args.out_root or data_derived_dir(args.repo_root)
     try:
         leagues = [args.league] if args.league else list_league_ids(data_meta_root(args.repo_root))
+        if args.candidate_fail_soft and args.product != PLAYER_PERFORMANCE:
+            raise ValueError("--candidate-fail-soft is PlayerPerformance only")
+        if args.product == PLAYER_PERFORMANCE:
+            if args.season or args.scope == "history":
+                raise ValueError("PlayerPerformance uses configured profile demand; choose current or all")
+            results = materialize_player_performance(
+                args.repo_root, out_root, leagues, args.scope or "all",
+                check_only=args.check, allow_unready=args.candidate_fail_soft, verify_upstream=True)
+            for result in results:
+                if result.get("CandidateDeferred"):
+                    print(f"::warning title=PlayerPerformance candidate deferred::{result['CanonicalLeagueID']}: "
+                          f"{result['CandidateDeferred']}", file=sys.stderr)
+            print(json.dumps(results, indent=2, sort_keys=True))
+            return EXIT_CHANGED if args.check and any(r["CatalogueWouldWrite"] or
+                any(s["WouldWrite"] for s in r["Seasons"]) for r in results) else 0
         if args.product == LEAGUE_PLAYER_POPULATION and args.scope in ("history", "all"):
             raise ValueError("league-player-population is based on the current Sleeper snapshot and covers the current season only")
         if args.scope and args.season:
@@ -800,3 +818,4 @@ def main() -> int:
 
 if __name__ == "__main__":
     raise SystemExit(main())
+

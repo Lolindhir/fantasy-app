@@ -68,6 +68,17 @@ class CleanRootProbeTests(unittest.TestCase):
         written = emit(target, self.body("player-valuation", root, existing))
         return {"Seasons": [{"Written": written, "HeldRowsAcrossSnapshots": 0}]}
 
+    def fake_performance(self, root, out_root, leagues, scope):
+        self.check_isolation(root)
+        self.assertEqual("all", scope)
+        league, = leagues
+        self.calls.append(("player-performance", league))
+        self.assertTrue((out_root / "nfl-player-availability/2024.json").is_file())
+        target = out_root / "player-performance" / league / "v1/profiles.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("player-performance", root, existing))
+        return [{"CatalogueWritten": written, "Seasons": []}]
+
     def fake_history(self, root, out_root, league, product, seasons, check_only):
         self.check_isolation(root)
         self.calls.append((product, league))
@@ -240,6 +251,7 @@ class CleanRootProbeTests(unittest.TestCase):
         with ExitStack() as stack:
             for name, fake in (
                 ("materialize_player_valuation", self.fake_valuation),
+                ("materialize_player_performance", self.fake_performance),
                 ("materialize_league_history", self.fake_history),
                 ("materialize_league_standings", self.fake_standings),
                 ("materialize_season_statistics", self.fake_season_statistics),
@@ -272,7 +284,7 @@ class CleanRootProbeTests(unittest.TestCase):
 
     def publish_all_stable(self):
         for relative in (
-            f"player-valuation/{LEAGUE}/2024/week-00.json", f"league-transactions/{LEAGUE}/2024.json",
+            f"player-valuation/{LEAGUE}/2024/week-00.json", f"player-performance/{LEAGUE}/v1/profiles.json", f"league-transactions/{LEAGUE}/2024.json",
             f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-player-refs/{LEAGUE}.json", f"player-id-bridge/{LEAGUE}.json", f"league-lifecycle-facts/{LEAGUE}/2024.json", f"league-rosters/{LEAGUE}/2024.json", f"league-core/{LEAGUE}/2024.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"player-season-points/{LEAGUE}/2024.json", f"best-teams/{LEAGUE}/2024.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
             f"team-week-performance/{LEAGUE}/2024/01.json", f"season-awards/{LEAGUE}/2024.json", f"weekly-awards/{LEAGUE}/2024.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
         ):
@@ -283,6 +295,7 @@ class CleanRootProbeTests(unittest.TestCase):
         order = list(probe.PRODUCTS)
         # awards-v2/v3 now run only in season-awards, which reads statistics
         # and standings facts. Standings itself has no statistics dependency.
+        self.assertLess(order.index(probe.NFL_PLAYER_AVAILABILITY), order.index(probe.PLAYER_PERFORMANCE))
         self.assertLess(order.index(probe.PLAYER_WEEK_FANTASY), order.index(probe.SEASON_STATISTICS))
         # The playoff replay reads the real seeds from the persisted standings product.
         self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_STATISTICS))
@@ -808,3 +821,4 @@ class ScheduleOutlookCandidateRestoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
