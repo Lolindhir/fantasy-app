@@ -57,6 +57,7 @@ identity:
       - awards-v4
       - awards-v5
       - awards-v6
+      - awards-v7
       - lifecycle-v1
       - lifecycle-v2
       - repairability-v1
@@ -148,6 +149,10 @@ identity:
       module: tools/derived_data_lib/models/team_range/v1.py
       produces: Team projection (ProjectedFinalScore, StandardDeviation, 50/80/90 percent Ranges) from the starters' PlayerWeekFantasy projections (computed, not persisted, ADR-075)
 
+seasonUniformity:
+  rule: Analytical models are selected in one productive version for every season of a league (ADR-127, Issue #2099). Only kinds listed in SEASON_VARIABLE_MODEL_KINDS (tools/league_metadata.py, currently Lifecycle, ADR-103) may differ, because they describe provider or league process state and not analysis. Historical facts and actually applied league rules stay.
+  newVersion: A new analytical version is activated for all seasons together, only after a complete cutoff-safe historical rebuild with restore and semantic no-op evidence; domain deltas of historical products are reported before activation.
+  enforcement: fail-closed validation in tools/league_metadata.py and LeagueMetadataUtils.psm1 plus tools/tests/test_league_source_metadata.py.
 immutability:
   rule: >
     A model is mutable only until its first productive use (first committed
@@ -294,6 +299,15 @@ models:
       Records are not affected and may share a rank. All other results equal awards-v5.
     contract: .ai-context/manual/league-awards.yaml
     approval: 'Robert 2026-12-28 (Issue #1919): awards always have exactly one winner, tiebreakers for all awards. All seasons choose awards-v6 in data-meta by hand. No new input, write prefix, workflow or permission. Rollback: set Awards back to awards-v5 and regenerate.'
+  awards-v7:
+    status: introduced-in-2101
+    behaviour: >-
+      awards-v6 plus one manager award per lineup position: Quarterback Whisperer (QB), Backfield Architect (RB), Receiver Specialist (WR) and Tight End Guru (TE); no kicker
+      award. Weekly value is the position's share of the optimal all-roster lineup (FLEX included) of team-week-performance (PositionPotential, PositionWinnerRosterIDs). Most regular-season
+      weeks won, then season position points, then better regular-season place, then lowest roster ID. Open while the regular season runs, unavailable while a week or its position
+      facts are missing. All other results equal awards-v6.
+    contract: .ai-context/manual/league-awards.yaml (positionAwards)
+    approval: 'Robert 2026-12-29 (Issue #2101): formula, no kicker award, backend and Hall of Fame. All seasons switch together in data-meta by hand once every published team-week-performance partition carries the position facts. No new write prefix, workflow or permission. Rollback: set Awards back to awards-v6 and regenerate.'
   player-honor-history-v1:
     status: introduced-in-1919-p2
     behaviour: Fixed reducer for player honors in the season history (Player of the Season, rings as starter and as roster); counts per CanonicalPlayerID, unattributed occurrences are skipped.

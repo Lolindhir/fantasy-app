@@ -215,3 +215,13 @@ class V2RenderTests(unittest.TestCase):
         seasons = rendered["Positions"]["RB"][0]["Seasons"]
         self.assertEqual([7, 1], [s["Weeks"][0]["TeamID"] for s in seasons])
         self.assertEqual("Player One", rendered["Positions"]["RB"][0]["Name"])
+
+
+class RankAppearancesTests(unittest.TestCase):
+    def test_shared_places_and_top_ten_cut(self) -> None:
+        def entry(cid: str, appearances: int, points: float) -> dict:
+            return {"CanonicalPlayerID": cid, "Name": cid, "Appearances": appearances, "Points": points}
+        positions = {"RB": [entry("a", 3, 10), entry("b", 3, 10), entry("c", 3, 5)], "WR": [entry("d", 1, 1), entry("z", 0, 99)]}
+        ranked = app.rank_appearances(positions)
+        self.assertEqual([1, 1, 3, 4], [row["Place"] for row in ranked])
+        self.assertEqual(["a", "b", "c", "d"], [row["CanonicalPlayerID"] for row in ranked])

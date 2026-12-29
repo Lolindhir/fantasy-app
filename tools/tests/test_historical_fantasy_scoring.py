@@ -13,10 +13,42 @@ if str(TOOLS) not in sys.path:
 from historical_fantasy_scoring import (  # noqa: E402
     load_special_teams_fumble_events_for_player,
     score_record,
+    touchdown_points,
 )
 
 
 class HistoricalFantasyScoringTests(unittest.TestCase):
+    def test_touchdown_points_use_actual_individual_contributions(self) -> None:
+        record = {"Position": "WR", "Stats": {
+            "passing_tds": 1, "rushing_tds": 2, "receiving_tds": 1,
+            "fumble_recovery_tds": 1, "def_tds": 1, "special_teams_tds": 1,
+            "receptions": 3, "receiving_yards": 50, "receiving_2pt_conversions": 1,
+            "fumbles_lost_total": 1, "pat_made": 1,
+        }}
+        profile = {"pass_td": 3, "rush_td": 5, "rec_td": 7, "fum_rec_td": 8,
+                   "def_td": 9, "st_td": 10, "def_st_td": 99,
+                   "rec": 0.5, "rec_yd": 0.1, "rec_2pt": 2, "fum_lost": -2, "xpm": 1}
+        result = score_record(record, profile)
+        before = json.dumps(result, sort_keys=True)
+        self.assertEqual(touchdown_points(result), 47.0)
+        self.assertAlmostEqual(result["FantasyPoints"] - touchdown_points(result), 7.5)
+        self.assertEqual(json.dumps(result, sort_keys=True), before)
+        self.assertEqual(touchdown_points(score_record(record, {"rec_td": -4})), -4.0)
+
+    def test_touchdown_points_preserve_cancelling_and_zero_contributions(self) -> None:
+        result = score_record({"Position": "RB", "Stats": {
+            "rushing_tds": 1, "fumbles_lost_total": 3,
+        }}, {"rush_td": 6, "fum_lost": -2})
+        self.assertEqual(result["FantasyPoints"], 0.0)
+        self.assertEqual(touchdown_points(result), 6.0)
+        self.assertEqual(touchdown_points(score_record({"Stats": {}}, {})), 0.0)
+
+    def test_touchdown_points_fail_closed_for_unsupported_scoring(self) -> None:
+        result = score_record({"Position": "WR", "Stats": {"receiving_tds": 1}},
+                              {"rec_td": 6, "bonus_rec_td_50p": 2})
+        self.assertEqual(result["UnsupportedNonZeroSettings"], ["bonus_rec_td_50p"])
+        self.assertIsNone(touchdown_points(result))
+
     def test_skill_player_can_be_rescored_with_explicit_profile(self) -> None:
         record = {
             "Position": "WR",

@@ -1,13 +1,12 @@
 <section class="hof" *ngIf="highlights && highlights.length > 0" [attr.aria-label]="heading">
   <header class="hof__head">
-    <span class="hof__crest" aria-hidden="true">{{ crest }}</span>
+    <span class="hof__crest" aria-hidden="true"><app-glyph [glyph]="crest"></app-glyph></span>
     <h2 class="hof__title">{{ heading }}</h2>
   </header>
-  <p *ngIf="playerOpenError" role="status">Player details could not be loaded. Please try again.</p>
 
   <ul class="hof__grid" [class.hof__grid--compact]="compact">
     <li *ngFor="let item of highlights; trackBy: trackHighlight" class="hof__card" [class.hof__card--matchup]="!!item.upset">
-      <div class="hof__label" [matTooltip]="item.reason">
+      <div class="hof__label" [matTooltip]="item.reason" matTooltipPosition="above">
         <span class="hof__icon" aria-hidden="true"><app-glyph [glyph]="item.icon"></app-glyph></span>
         <span>{{ item.title }}</span>
       </div>
@@ -21,6 +20,8 @@
           <ng-container *ngTemplateOutlet="upsetSide; context: { $implicit: upset.winner, winner: true }"></ng-container>
           <ng-container *ngTemplateOutlet="upsetSide; context: { $implicit: upset.loser, winner: false }"></ng-container>
         </div>
+        <button *ngIf="item.detail" type="button" class="hof__detail-button" (click)="openDetail(item)"
+                [attr.aria-label]="'Show details and top list for ' + item.title">Details &amp; top list</button>
       </ng-container>
       <ng-template #normalRecord>
       <div class="hof__record">
@@ -35,9 +36,10 @@
               <details class="hof__more">
                 <summary>
                   <span class="hof__stack" aria-hidden="true">
-                    <ng-container *ngFor="let player of item.players; trackBy: trackPlayer">
+                    <ng-container *ngFor="let player of stackPlayers(item); trackBy: trackPlayer">
                       <ng-container *ngTemplateOutlet="playerPortrait; context: { $implicit: player }"></ng-container>
                     </ng-container>
+                    <span *ngIf="stackOverflow(item) > 0" class="hof__stack-more">+{{ stackOverflow(item) }}</span>
                   </span>
                   <span class="hof__tie-label">{{ item.players?.length }} {{ tieNoun }} tied</span>
                 </summary>
@@ -63,7 +65,9 @@
           <span *ngIf="valueCaption(item)">{{ valueCaption(item) }}</span>
         </div>
       </div>
-      <details *ngIf="item.ranking?.length" class="hof__ranking">
+      <button *ngIf="item.detail" type="button" class="hof__detail-button" (click)="openDetail(item)"
+              [attr.aria-label]="'Show details and top list for ' + item.title">Details &amp; top list</button>
+      <details *ngIf="item.ranking?.length && !item.detail" class="hof__ranking">
         <summary>Full ranking</summary>
         <ol class="hof__ranking-list">
           <li *ngFor="let row of item.ranking"><span class="hof__ranking-place">{{ row.place }}.</span>
@@ -76,19 +80,19 @@
 </section>
 
 <ng-template #playerIdentity let-player>
-  <button class="hof__identity" type="button" [disabled]="!player.interactive || openingPlayerId !== null"
-          [attr.aria-busy]="openingPlayerId === player.id ? 'true' : null" (click)="openPlayer(player)">
-    <ng-container *ngTemplateOutlet="playerPortrait; context: { $implicit: player }"></ng-container>
-    <span class="hof__owner">{{ player.name }}<span *ngIf="player.teamAbbr" class="hof__sr-only">, {{ player.teamAbbr }}</span></span>
-  </button>
+  <div class="hof__player">
+    <app-player-identity *ngIf="player.interactive; else staticPlayer" [reference]="reference(player)"></app-player-identity>
+    <ng-template #staticPlayer>
+      <span class="hof__static-player">
+        <app-player-portrait [picture]="player.picture" [position]="player.position" [nflLogo]="player.teamLogo" [size]="34"></app-player-portrait>
+        <span class="hof__owner">{{ player.name }}</span>
+      </span>
+    </ng-template>
+  </div>
 </ng-template>
 
 <ng-template #playerPortrait let-player>
-  <span class="hof__portrait" aria-hidden="true">
-    <img *ngIf="player.picture; else noPortrait" class="hof__photo" [src]="player.picture" alt="" loading="lazy" />
-    <ng-template #noPortrait><span class="hof__photo hof__photo--empty">{{ player.name.slice(0, 1) }}</span></ng-template>
-    <img *ngIf="player.teamLogo" class="hof__nfl-logo" [src]="player.teamLogo" alt="" loading="lazy" />
-  </span>
+  <app-player-portrait [picture]="player.picture" [position]="player.position" [nflLogo]="player.teamLogo" [size]="30"></app-player-portrait>
 </ng-template>
 
 <ng-template #upsetSide let-side let-winner="winner">

@@ -330,6 +330,20 @@
       </div>
     </mat-tab>
 
+    <mat-tab label="Rings" *ngIf="rings.length > 0 && !historicalAward">
+      <ul class="player-rings">
+        @for (ring of rings; track ring.season) {
+          <li>
+            <img [src]="ringSrc" alt="" width="28" height="28" />
+            <strong>{{ ring.season }}</strong>
+            @if (ring.teamLogo) { <img [src]="ring.teamLogo" alt="" width="20" height="20" /> }
+            <span>{{ ring.team }}</span>
+            <span class="player-rings__role">{{ ring.role }}</span>
+          </li>
+        }
+      </ul>
+    </mat-tab>
+
     <mat-tab label="Moves" *ngIf="!historicalAward">
       <div class="journey">
         @switch (journeyState) {

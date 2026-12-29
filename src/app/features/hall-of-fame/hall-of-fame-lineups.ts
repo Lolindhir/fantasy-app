@@ -1,5 +1,5 @@
 import { NgFor, NgIf } from '@angular/common';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, computed, inject, Input, signal } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { catchError, map, of, switchMap } from 'rxjs';
 
@@ -16,16 +16,16 @@ import { buildAllTimeLineup, buildTeamOfTheYear, teamOfTheYearSeasons } from '..
   standalone: true,
   imports: [NgIf, NgFor, PlayerLineupComponent],
   template: `
-    <section class="hofl" aria-label="All-Time Team of the League">
+    <section class="hofl" aria-label="All-Time Team of the League" *ngIf="!seasonMode">
       <header class="hofl__head"><span aria-hidden="true">🌟</span><h2>All-Time Team</h2></header>
       <p class="hofl__note">Most regular-season appearances in the Team of the Week. Ties are broken by starter points, then shared.</p>
       <app-player-lineup [rows]="allTime()" [nflLogos]="nflLogos()"></app-player-lineup>
     </section>
 
-    <section class="hofl" aria-label="Team of the Year">
+    <section class="hofl" aria-label="Team of the Year" *ngIf="seasonMode">
       <header class="hofl__head">
         <span aria-hidden="true">🏅</span><h2>Team of the Year</h2>
-        <label class="hofl__select" *ngIf="seasons().length > 0">
+        <label class="hofl__select" *ngIf="seasons().length > 0 && !externalSeason">
           <span>Season</span>
           <select aria-label="Season" (change)="season.set($any($event.target).value)">
             <option *ngFor="let item of seasons()" [value]="item" [selected]="item === selectedSeason()">{{ item }}</option>
@@ -48,6 +48,13 @@ import { buildAllTimeLineup, buildTeamOfTheYear, teamOfTheYearSeasons } from '..
 })
 export class HallOfFameLineupsComponent {
   private readonly dataService = inject(DataService);
+  /** Season mode shows the Team of the Year of the chosen season only; otherwise the All-Time Team. */
+  @Input() seasonMode = false;
+  externalSeason = false;
+  @Input() set chosenSeason(value: string | null) {
+    this.externalSeason = value !== null;
+    if (value !== null) this.season.set(value);
+  }
 
   /** undefined while loading; unavailable files give empty lineups and never block the page. */
   private readonly data = toSignal(

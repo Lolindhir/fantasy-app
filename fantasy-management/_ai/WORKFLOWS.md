@@ -206,6 +206,8 @@ Canonical architecture reference:
 fantasy-management/_ai/MONITORING_AND_WEEKLY_DECISIONS.md
 ```
 
+Before starting, apply the canonical rolling weekly handoff in `MONITORING_AND_WEEKLY_DECISIONS.md`: open or resume the new week's initial ex-ante context at the earlier of the previous postmortem and first new-week analysis; keep it provisional until evidence supports actual decisions. Manual persistence and dated append-only epochs follow that contract; no automation is implied.
+
 Target sequence:
 
 1. Load current league scoring, roster rules, managed roster and actual fantasy-free-agent population.

@@ -146,7 +146,7 @@ singleWinnerAwards:
   issue: 1919 P2
   decision: ADR-126
   decidedBy: Robert 2026-12-28
-  model: awards-v6 (all seasons, data-meta Models.Awards by hand)
+  model: awards-v6 (reused unchanged by awards-v7, which all seasons select)
   rule: >-
     Awards always have exactly one winner; only records may share a rank. Every single-winner season award carries a tiebreaker chain that ends in a unique key
     (roster, team or player ID). Supersedes the shared-on-equality clause of aggregateAwardPrinciple for awards-v6 (counting by weekly wins stays).
@@ -157,6 +157,21 @@ singleWinnerAwards:
     player-of-the-season: Week MVPs, regular-season starter points, CanonicalPlayerID
   notAffected: Legacy awards (resolve exact ties by table order already), weekly awards, Championship Rings (achievement per player), records.
   inputs: season-statistics (GameLog chances, thresholds) and league-standings places, both already read; receipts cover them. No new write prefix.
+
+positionAwards:
+  issue: 2101
+  decision: ADR-128
+  decidedBy: Robert 2026-12-29
+  model: awards-v7 (all seasons, data-meta Models.Awards by hand)
+  definitions: quarterback-whisperer (QB), backfield-architect (RB), receiver-specialist (WR), tight-end-guru (TE); aggregation position-award-history (owner). No kicker award.
+  rule: >-
+    Weekly value = points of the position's players inside the best legal all-roster lineup, FLEX spots included (IR and Taxi count as roster). Season award = most regular-season
+    weeks won (ADR-112), then season points of the position, then better regular-season place, then roster ID (ADR-126). Playoff weeks never count.
+  owner: team-week-performance owns the weekly values and weekly winners of every position (kickers included) as data; season-awards owns the season selection. Weekly position winners are no weekly award result.
+  states: Open (provisional) while the regular season runs; unavailable when a weekly partition or its position facts are missing. Never zero for missing evidence.
+  receipts: Weekly team receipts use the projection awards-aggregate-positions-v1 for this model; older models keep awards-aggregate-v1 unchanged. The season sibling receipt adds PositionOccurrences only for models with position awards.
+  aggregation: Fixed model manager-history-v1 groups the season awards by season roster OwnerID (position-award-history).
+  delivery: Additive PositionAwards group in the season Standings rendering and additive AllTime PositionAwards rows [{OwnerID, Subject, Count, Counts}]; no new file, prefix or workflow. Consumers select and count nothing.
 
 managerAwards:
   issue: 1959 C5 P4

@@ -4069,7 +4069,7 @@ decisions:
       PlayerValuation remains responsible for selected salary, grading and ranking models; consume common facts and preserve current Salary/SalaryProjected and model parameters unless an intentional delta is separately approved.
       Draft Review and Analytics shall consume the same facts; Robert classifies the DraftReview-v1 participation mismatch as a bug to correct, with explicit old/new contract and replay evidence and unchanged pick identity. Starter/elite uses qualified league-wide Combined_Pos ranks against actual historical starter demand; total production remains separately available.
       Distinguish REG WeekFinal / final scoring evidence from source seasonal freeze, including 2026 provisional windows. No new Source or league-rule semantics.
-      The original documentation approval accepted only the target architecture. On 2026-12-28 Robert separately authorized bounded PP3 internal candidate delivery; the dedicated player-performance.yaml contract defines its versioned scratch layout and dynamic profile demand. No active consumer changes: ADR-055, ADR-122 and ADR-123 runtime contracts remain active until their scoped migration. Only the two existing writer prefix additions described in Issue #2065 may be activated after replay, restore and independent review. The migration and approval boundaries remain tracked in Issue #2065.
+      The original documentation approval accepted only the target architecture. On 2026-12-28 Robert separately authorized bounded PP3 internal candidate delivery; the dedicated player-performance.yaml contract defines its versioned weekly and compact-view layout, dynamic profile demand, source-only freshness verification and deterministic incremental rebuild. No active consumer changes: ADR-055, ADR-122 and ADR-123 runtime contracts remain active until their scoped migration. Only the two existing writer prefix additions described in Issue #2065 may be activated after replay, restore and independent review. The migration and approval boundaries remain tracked in Issue #2065. On 2026-12-29 Robert authorized PP3.4: an additive V2 TD/NonTD decomposition of the same centrally scored points, all-demand rebuild before current publication, inactive V1 rollback retention, and scoped parity/restore/review gates. No changes in scoring semantics, qualification, PerformanceScore, Salary, Ranking, Draft evaluation, projection or rating; no consumer cutover.
     consequences:
       positive:
         - A single qualified performance foundation prevents denominator and rounding drift between Salary, Draft Review, Analytics and later consumers.
@@ -4094,3 +4094,44 @@ decisions:
         - One unambiguous winner per award for the UI and history counts.
       negative:
         - The last-resort keys (ID) are arbitrary but deterministic; they are reached only when every substantive criterion is equal.
+
+  - id: ADR-127
+    title: Analytical models run in one productive version across all seasons
+    status: accepted
+    amends: [ADR-093, ADR-099, ADR-104]
+    context: >-
+      win-prob-v2 and playoff-odds-v4 were selected only from season 2026 while 2024 and 2025 stayed on v1 and v2, so Hall of Fame, records and awards mixed analytical generations (Issue #2099).
+    decision: >-
+      Robert decided on 2026-12-29 (Issue #2099, P1 to P3): analytical models are selected in the same productive version for every season. Historical facts and actually applied league rules stay;
+      the development state of analytical models does not. Historical data products are recomputed with the current models. win-prob-v2 and playoff-odds-v4 are selected for 2024 and 2025 in data-meta.
+      The only documented season-variable kind is Lifecycle (ADR-103, provider process state). tools/league_metadata.py and LeagueMetadataUtils.psm1 fail closed when another kind differs between seasons;
+      new analytical versions are activated for all seasons together after a complete historical rebuild, restore and no-op evidence. The existing league-live, update-history and update-standings writers publish the regenerated products;
+      no new writer, prefix, workflow or permission. Rollback: data-meta back to win-prob-v1 and playoff-odds-v2 together with the exception list, then regenerate.
+    consequences:
+      positive:
+        - Hall of Fame, records and awards rest on one analytical basis; improved models apply to history reproducibly.
+      negative:
+        - Early historical cutoffs of 2024 and 2025 show playoff odds as unavailable (season-progress gate) and the neutral scenario shares replace strength-weighted Monte Carlo values.
+        - Final standings, qualifications, awards and records values are unchanged (verified); only provenance and schedule-outlook playoff odds change.
+
+  - id: ADR-128
+    title: Manager awards per position count the share of the best possible lineup (awards-v7)
+    status: accepted
+    amends: [ADR-126]
+    context: >-
+      Best Manager rewards the whole roster; Robert asked for awards that show who was strongest at one position (Issue #2101). The draft compared fixed slots only, the
+      share of the best lineup including FLEX and a separate lineup per position over 240 regular-season team-weeks of 2024 to 2026.
+    decision: >-
+      Robert decided on 2026-12-29: a position is worth the points its players contribute to the best legal all-roster lineup of the week, FLEX included. team-week-performance
+      publishes these values and the weekly winners for every lineup position as additive fields of contract version 1. The immutable model awards-v7 reuses every awards-v6
+      selection and adds four awards (Quarterback Whisperer, Backfield Architect, Receiver Specialist, Tight End Guru): most regular-season weeks won, then season points of
+      the position, then regular-season place, then roster ID. Kickers get no award because one missing week changes every season winner; their values stay in the product.
+      All seasons switch together in data-meta after the published weekly partitions carry the new fields (ADR-127). Existing writers and prefixes only; no new workflow or
+      permission and no dependency on PlayerPerformance (Issue #2065). Rollback: data-meta back to awards-v6 and regenerate; the additive weekly fields can stay.
+    consequences:
+      positive:
+        - The weekly position values are reusable by App, Fantasy Management and chat analyses without a second lineup optimizer.
+        - Fixed slot counts per season come from the canonical league settings, so format changes need no code change.
+      negative:
+        - A position with more FLEX eligible depth can win weeks through FLEX spots; this is intended.
+        - The weekly partitions grow by the position fields (about 1 KB each).

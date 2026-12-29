@@ -12,6 +12,7 @@ from unittest.mock import patch
 TOOLS = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(TOOLS))
 import derived_clean_root_audit as probe  # noqa: E402
+from derived_data_lib.player_performance_product import CONTRACT_VERSION  # noqa: E402
 
 LEAGUE = "league-a"
 STANDINGS_ERROR = "Draft order needs the transitional Standings input, but none is available."
@@ -35,6 +36,14 @@ class CleanRootProbeTests(unittest.TestCase):
         self.add_league(LEAGUE)
         self.calls: list[tuple] = []
         self.hooks: dict = {}
+
+    def test_player_performance_restore_excludes_only_inert_v1_rollback(self):
+        for version in ("v1", "v2", "unexpected"):
+            self.publish(f"player-performance/{LEAGUE}/{version}/profiles.json", version)
+        files = probe._files(self.root, (probe.PLAYER_PERFORMANCE, LEAGUE))
+        self.assertEqual({"v2/profiles.json", "unexpected/profiles.json"}, set(files))
+        self.assertEqual("v1", (self.root / "data-derived" / "player-performance" /
+                                LEAGUE / "v1" / "profiles.json").read_text())
 
     def add_league(self, league: str):
         meta = self.root / "data-meta" / league
@@ -67,6 +76,17 @@ class CleanRootProbeTests(unittest.TestCase):
         existing = target.read_text() if target.is_file() else None
         written = emit(target, self.body("player-valuation", root, existing))
         return {"Seasons": [{"Written": written, "HeldRowsAcrossSnapshots": 0}]}
+
+    def fake_performance(self, root, out_root, leagues, scope):
+        self.check_isolation(root)
+        self.assertEqual("all", scope)
+        league, = leagues
+        self.calls.append(("player-performance", league))
+        self.assertTrue((out_root / "nfl-player-availability/2024.json").is_file())
+        target = out_root / "player-performance" / league / f"v{CONTRACT_VERSION}/profiles.json"
+        existing = target.read_text() if target.is_file() else None
+        written = emit(target, self.body("player-performance", root, existing))
+        return [{"CatalogueWritten": written, "Seasons": []}]
 
     def fake_history(self, root, out_root, league, product, seasons, check_only):
         self.check_isolation(root)
@@ -240,6 +260,7 @@ class CleanRootProbeTests(unittest.TestCase):
         with ExitStack() as stack:
             for name, fake in (
                 ("materialize_player_valuation", self.fake_valuation),
+                ("materialize_player_performance", self.fake_performance),
                 ("materialize_league_history", self.fake_history),
                 ("materialize_league_standings", self.fake_standings),
                 ("materialize_season_statistics", self.fake_season_statistics),
@@ -272,7 +293,7 @@ class CleanRootProbeTests(unittest.TestCase):
 
     def publish_all_stable(self):
         for relative in (
-            f"player-valuation/{LEAGUE}/2024/week-00.json", f"league-transactions/{LEAGUE}/2024.json",
+            f"player-valuation/{LEAGUE}/2024/week-00.json", f"player-performance/{LEAGUE}/v{CONTRACT_VERSION}/profiles.json", f"league-transactions/{LEAGUE}/2024.json",
             f"league-drafts/{LEAGUE}/2024.json", f"league-standings/{LEAGUE}/2024.json", f"season-statistics/{LEAGUE}/2024.json", f"league-rivalry/{LEAGUE}.json", f"league-teams/{LEAGUE}.json", f"league-player-refs/{LEAGUE}.json", f"player-id-bridge/{LEAGUE}.json", f"league-lifecycle-facts/{LEAGUE}/2024.json", f"league-rosters/{LEAGUE}/2024.json", f"league-core/{LEAGUE}/2024.json", f"league-records/{LEAGUE}.json", f"matchup-context/{LEAGUE}/2024/matchups.json", f"player-season-points/{LEAGUE}/2024.json", f"best-teams/{LEAGUE}/2024.json", f"weekly-recaps/{LEAGUE}/2024.json", f"player-week-fantasy/{LEAGUE}/2024/01.json",
             f"team-week-performance/{LEAGUE}/2024/01.json", f"season-awards/{LEAGUE}/2024.json", f"weekly-awards/{LEAGUE}/2024.json", "nfl-games/2024.json", "nfl-injuries/2024.json", "nfl-player-availability/2024.json",
         ):
@@ -283,6 +304,7 @@ class CleanRootProbeTests(unittest.TestCase):
         order = list(probe.PRODUCTS)
         # awards-v2/v3 now run only in season-awards, which reads statistics
         # and standings facts. Standings itself has no statistics dependency.
+        self.assertLess(order.index(probe.NFL_PLAYER_AVAILABILITY), order.index(probe.PLAYER_PERFORMANCE))
         self.assertLess(order.index(probe.PLAYER_WEEK_FANTASY), order.index(probe.SEASON_STATISTICS))
         # The playoff replay reads the real seeds from the persisted standings product.
         self.assertLess(order.index(probe.LEAGUE_STANDINGS), order.index(probe.SEASON_STATISTICS))
@@ -808,3 +830,4 @@ class ScheduleOutlookCandidateRestoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

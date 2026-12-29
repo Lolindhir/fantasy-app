@@ -1,5 +1,5 @@
 schemaVersion: 1
-status: internal-candidate-v1-not-published
+status: internal-candidate-v2
 trackingIssue: 2065
 architectureDecision: ADR-125
 purpose: >
@@ -10,13 +10,14 @@ purpose: >
 
 storage:
   logicalLayer: Shared Derived Data
-  proposedRoot: data-derived/player-performance/<CanonicalLeagueID>/v1
+  proposedRoot: data-derived/player-performance/<CanonicalLeagueID>/v2
   profileCatalogue: profiles.json
   seasonDirectory: <SettingsHashHex>/<NFLSeason>
   index: index.json
   weeklyPartition: weeks/<NN>.json
   viewBundle: views.json
-  state: scratch-only
+  state: internal-candidate-only-no-active-consumer
+  inertRollbackVersion: v1 (retained; no reads, writes or restore comparison by V2)
   encoding: deterministic compact UTF-8 JSON with sorted object keys and final newline
   catalogue:
     identity: [Product, ContractVersion, CanonicalLeagueID, FingerprintVersion, CurrentLeagueSeason]
@@ -30,13 +31,14 @@ storage:
       - Current scope builds only the current profile and current NFL season; all includes the union of demanded historical NFL seasons. No hardcoded league or years.
   weekly:
     header: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, Week, SourceHash, Columns, Rows]
-    columns: [CanonicalPlayerID, Position, EvidenceFinal, Points, OffenseSnaps, KickAttempts, NFLPlayed, RosterOpportunity, FantasyRelevant, Reason, Team, GameID]
+    columns: [CanonicalPlayerID, Position, EvidenceFinal, Points, OffenseSnaps, KickAttempts, NFLPlayed, RosterOpportunity, FantasyRelevant, Reason, Team, GameID, TouchdownPoints]
     rules:
       - REG only, contiguous source-final prefix; no provisional game data.
       - One sorted row per canonical player/week, position from same-week roster then stats then snaps. A proven bye can inherit same-team prior-week roster position. No latest-position fallback.
       - Ambiguous/missing positions are omitted and counted in materializer coverage; a missing player row is unknown, never known zero.
       - EvidenceFinal false suppresses numeric and boolean evidence for contradictory/ambiguous inputs. Other unknowns remain independent null values.
       - Reason describes qualification, missing availability, partial or contradictory evidence, or ambiguous scoring; actual scores are never replaced with legacy salary inputs.
+      - TouchdownPoints stores the direct individual TD contribution sum; NonTouchdownPoints and TouchdownPointShare are available from the typed weekly evidence, not redundantly persisted. Null indicates unknown split; explicit no-game/zero-stat evidence yields zero. Contradictory net-zero no-game TD evidence suppresses the split without changing old qualification.
   indexContract:
     fields: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, LastRegularWeek, ThroughWeek, Weeks, Views]
     views: Hash (SHA-256 of exact bundle bytes), Cutoffs, UnavailableCutoffs
@@ -48,7 +50,7 @@ storage:
   viewContract:
     header: [Product, ContractVersion, CanonicalLeagueID, SettingsHash, NFLSeason, Columns, Windows]
     window: [ThroughWeek, SeasonComplete, Rows]
-    columns: [CanonicalPlayerID, Position, Coverage, KnownPoints, KnownRelevantPoints, TotalPoints, RelevantPoints, FantasyGames, NFLGames, RosterOpportunityGames, MissingPointsWeeks, UnknownFantasyWeeks, UnknownNFLWeeks, UnknownOpportunityWeeks, NonRelevantScoringWeeks, PointsPerGame, PointsPerPotentialGame, PerformanceScore]
+    columns: [CanonicalPlayerID, Position, Coverage, KnownPoints, KnownRelevantPoints, TotalPoints, RelevantPoints, FantasyGames, NFLGames, RosterOpportunityGames, MissingPointsWeeks, UnknownFantasyWeeks, UnknownNFLWeeks, UnknownOpportunityWeeks, NonRelevantScoringWeeks, PointsPerGame, PointsPerPotentialGame, PerformanceScore, TouchdownPoints, NonTouchdownPoints, RelevantTouchdownPoints, RelevantNonTouchdownPoints, TouchdownPointsPerGame, NonTouchdownPointsPerGame, TouchdownPointsPerPotentialGame, NonTouchdownPointsPerPotentialGame, TouchdownPointShare, UnknownTouchdownWeeks, UnknownRelevantTouchdownWeeks]
     rules:
       - One bounded bundle per physical identity; deduplicated configured league cutoffs and latest contiguous NFL-final cutoff. Unavailable demanded cuts are explicit, not clamped.
       - Only identities evidenced by the requested weeks enter a view. No future population or present-day position. A cross-position player remains visible with position-ambiguous coverage and null metrics.
@@ -70,17 +72,22 @@ calculation:
     - Non-K fantasy games require offense snaps or nonzero league-scored points; K requires kick attempts.
     - NFL roster opportunity includes applicable scheduled games on documented active, inactive, reserve or PUP roster; explicit bye/cancellation and excluded roster status do not count.
     - PPG and points per roster opportunity are calculated centrally; PerformanceScore is their equal-weight combination. Known zero exposure and zero points have zero score but undefined rates remain null.
+    - The existing historical scorer owns direct TD category classification and scores each record once; sum actual Contributions for pass_td, rush_td, rec_td, fum_rec_td, def_td, st_td and any future explicitly supported individual direct-TD bonus keys. Active unsupported player scoring fails closed; team-defense-only keys do not count. Receiving catches, yards, 2pt, kicking and other non-TD contributions remain NonTD. No fixed TD weight or alternate calculation.
+    - Raw TotalPoints = TouchdownPoints + NonTouchdownPoints; RelevantPoints = RelevantTouchdownPoints + RelevantNonTouchdownPoints. NonTD is the residual. Split per-game and per-potential-game rates are calculated using the existing qualified numerator and denominators, and are null when unavailable or denominator is zero. The existing PerformanceScore and all qualification counts remain unchanged.
+    - TouchdownPointShare = raw TouchdownPoints / TotalPoints only with complete finite split and positive total; null for zero, negative or unknown total. Do not clamp negative shares or shares above one caused by opposite-sign scoring contributions. Calculate cumulative shares/rates from homogeneous-profile numerator and denominator sums, not means of percentages; unknown raw and relevant split weeks are counted independently.
     - A separate season-window reference may be supplied explicitly; none is inferred from older valuation outputs.
     - No averaging rounded season rates; cumulative aggregation requires homogeneous scoring identity and complete preceding windows. Unknowns propagate.
     - Pre-career/no-team exclusion requires explicit evidence; absence of evidence is not a zero or an adverse sample. Explicit pre-career qualification remains to be validated.
   invalidation:
-    - Weekly source fingerprints contain exact routed stats/snap/roster/fumble partition hashes and week-specific schedule, availability and relevant previous-bye position projection.
-    - Index references exact weekly bytes; scratch writer is deterministic, index last, atomic per-file replacement and rejects stale extra shards.
-    - Profile catalogue is reread during scratch materialization. Source-only availability restore, complete source revision reread, exact freshness gate, race-safe production publication and measured incremental performance remain mandatory before publication.
+    - Weekly source fingerprints contain exact routed stats/snap/roster/fumble partition hashes and week-specific schedule, availability and relevant previous-bye position projection plus effective canonical identity redirection and implementation receipts for scoring and qualification. Reuse only verified matching receipts; score changed weeks only. A regressed final prefix or unexpected stale shard fails closed.
+    - V2 requires a full all-demand first publication in the production root before any current refresh. The existing V1 bytes remain inert and excluded specifically from active restore comparisons; unknown other versions remain within restore orphan checks. V2 reads only exact V2 receipts and cannot reuse V1 cache shards.
+    - Index references exact weekly bytes; writer is deterministic, index last, atomic per-file replacement and rejects stale extra shards. The profile catalogue is written last. Batch preparation and revision checks precede any write; a later write error aborts the git transaction.
+    - Profile catalogue and weekly source revisions are reread before output. The scheduled candidate verifies accepted weekly source evidence against an independently restored Availability and injury product in scratch using their existing source owners; no upstream publication. A mismatch defers the entire candidate batch, never substitutes stale evidence.
 
 authorization:
-  currentState: Internal code and scratch only; no generated repository data and no active consumer or workflow changes.
-  approvedTarget: Only a new candidate prefix in existing update-players.yml and update-history.yml, after PP3 replay and independent architecture review.
+  currentState: Internal candidate; existing consumers must not adopt without PP4/5 acceptance. No App JSON delivery.
+  approvedTarget: Only a new candidate prefix in existing update-players.yml (current) and update-history.yml (all, before Draft Review), after PP3 replay and independent architecture review. Existing rebuild-and-retry helper reruns on branch races; expected pre-write input failure warns and defers the candidate, unexpected write failure aborts publication.
   forbidden: Salary/Ranking/Mark changes, public/data delivery, new writer, scheduler, permission, source repair or PP4/5 activation.
-  rollback: Revert isolated candidate code; future production rollback must remove only the candidate publication scope without changing legacy consumers.
+  rollback: Revert the V2 candidate to the prior V1 implementation or disable only its two candidate publication calls; retain V1/V2 bytes without changing legacy consumers. Retirement/deletion is separately authorized.
+
 

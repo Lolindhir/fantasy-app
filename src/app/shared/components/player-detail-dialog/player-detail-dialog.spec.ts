@@ -7,6 +7,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import type { FantasyGameContextReadModel } from '../../../core/models/fantasy-game-context.models';
 import type { Player } from '../../../core/models/player.models';
+import type { LeagueSummary } from '../../../core/models/league.models';
 import type { PlayerAwardHistoryReadModel } from '../../../core/models/player-award-history.models';
 import { parseAwardCatalog } from '../../../core/models/award-catalog.models';
 import { DataService, type LeagueWithPlayers, type PlayerJourneySources } from '../../../core/services/data.service';
@@ -28,9 +29,10 @@ describe('PlayerDetailDialogComponent projection fallback', () => {
 
   function create(view: PlayerWeekProjectionView | null, gameHistory: unknown[] = []) {
     const data = jasmine.createSpyObj<DataService>('DataService', [
-      'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase',
+      'getLeagueSummary', 'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase',
       'getFantasyGameContext', 'getMatchupProjections', 'getPlayerWeekFantasy'
     ]);
+    data.getLeagueSummary.and.returnValue(of({ Standings: [] } as unknown as LeagueSummary));
     data.getPlayerAwardHistory.and.returnValue(of(null));
     data.getPlayerWeekProjections.and.returnValue(of(new Map(view ? [['p1', view]] : [])));
     data.getFantasyGameContextBase.and.returnValue(of(context()));
@@ -48,6 +50,7 @@ describe('PlayerDetailDialogComponent projection fallback', () => {
       Players: [{ PlayerID: 'p1', Name: 'Player', Position: 'QB', Total: 1,
         Counts: { 'extra-award': 1 }, Entries: [{ Season: 2026, Week: 3, Award: 'extra-award', Points: 0 }] }]
     };
+    data.getLeagueSummary.and.returnValue(of({ Standings: [] } as unknown as LeagueSummary));
     data.getPlayerAwardHistory.and.returnValue(of(history));
     data.getAwardCatalog.and.returnValue(of(parseAwardCatalog({
       SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
@@ -129,8 +132,9 @@ describe('PlayerDetailDialogComponent projection fallback', () => {
 describe('PlayerDetailDialogComponent reduced detail', () => {
   it('builds only the identity fields and loads the Moves timeline immediately', () => {
     const data = jasmine.createSpyObj<DataService>('DataService', [
-      'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase', 'getPlayerJourneySources', 'getDraftReview', 'getLeagueWithPlayers'
+      'getLeagueSummary', 'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase', 'getPlayerJourneySources', 'getDraftReview', 'getLeagueWithPlayers'
     ]);
+    data.getLeagueSummary.and.returnValue(of({ Standings: [] } as unknown as LeagueSummary));
     data.getPlayerAwardHistory.and.returnValue(of({
       SchemaVersion: 1, Awards: ['unknown-award'], Seasons: [],
       Players: [{ PlayerID: 'gone', Name: 'Former Player', Position: 'RB', Counts: { 'unknown-award': 1 }, Total: 1,
@@ -161,7 +165,7 @@ describe('PlayerDetailDialogComponent reduced detail', () => {
 describe('PlayerDetailDialogComponent scoped historical award', () => {
   it('renders only the witnessed award, never provider-ID-only history or current detail', async () => {
     const data = jasmine.createSpyObj<DataService>('DataService', [
-      'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase',
+      'getLeagueSummary', 'getPlayerAwardHistory', 'getAwardCatalog', 'getPlayerWeekProjections', 'getFantasyGameContextBase',
       'getPlayerJourneySources', 'getDraftReview', 'getLeagueWithPlayers', 'getPlayerInjuryHistory'
     ]);
     const reference: ReducedPlayerDetailData = {
@@ -209,7 +213,8 @@ describe('PlayerDetailDialogComponent scoped historical award', () => {
 
 describe('PlayerDetailDialogComponent journey team identity', () => {
   it('shows the season name and links earlier seasons for the same manager', () => {
-    const data = jasmine.createSpyObj<DataService>('DataService', ['getPlayerAwardHistory', 'getPlayerWeekProjections', 'getFantasyGameContextBase']);
+    const data = jasmine.createSpyObj<DataService>('DataService', ['getLeagueSummary', 'getPlayerAwardHistory', 'getPlayerWeekProjections', 'getFantasyGameContextBase']);
+    data.getLeagueSummary.and.returnValue(of({ Standings: [] } as unknown as LeagueSummary));
     data.getPlayerAwardHistory.and.returnValue(of(null));
     data.getPlayerWeekProjections.and.returnValue(of(new Map()));
     (data as unknown as { getPlayerJourneySources: jasmine.Spy; getLeagueWithPlayers: jasmine.Spy }).getPlayerJourneySources = jasmine.createSpy().and.returnValue(of({ transactions: [], drafts: [], teams: [] }));

@@ -18,6 +18,31 @@ export interface HallOfFamePlayerIdentity {
   teamLogo: string | null;
   teamAbbr: string | null;
   interactive: boolean;
+  /** Position shown instead of a missing picture (never a letter or a team logo). */
+  position?: string | null;
+}
+
+/** Published player display fields (publisher-provided, league-player-refs); the NFL logo is looked up by its team abbreviation. */
+export interface PlayerDisplaySubject {
+  CanonicalPlayerID?: string | null;
+  PlayerID?: string | null;
+  Name?: string | null;
+  Picture?: string | null;
+  Position?: string | null;
+  NflTeam?: string | null;
+}
+
+/** NFL team abbreviation to logo, built once from the NFL team list. */
+export type NflLogoLookup = ReadonlyMap<string, string>;
+
+/** Identity of a published player subject. Interactive only with a Sleeper player ID. */
+export function playerFromDisplay(subject: PlayerDisplaySubject, logos: NflLogoLookup): HallOfFamePlayerIdentity {
+  const id = subject.PlayerID ? String(subject.PlayerID) : '';
+  const abbr = subject.NflTeam || null;
+  return {
+    id: id || String(subject.CanonicalPlayerID ?? ''), name: subject.Name || 'Unknown player', picture: subject.Picture || null,
+    teamLogo: abbr ? logos.get(abbr) ?? null : null, teamAbbr: abbr, interactive: !!id, position: subject.Position ?? null
+  };
 }
 
 export interface HallOfFameUpsetSide {
@@ -34,13 +59,36 @@ export interface HallOfFameUpset {
   pregameProbability: number;
 }
 
+/** One row of the Top-N list in the tile dialog. Display only; places, values and context come from the published record. */
+export interface HallOfFameDetailRow {
+  place: number;
+  name: string;
+  subtitle: string | null;
+  value: string;
+  context: string;
+  scope: string;
+  logo: string | null;
+  team?: TeamIdentitySubject;
+  teamInteractive?: boolean;
+  player?: HallOfFamePlayerIdentity;
+}
+
+export interface HallOfFameDetail {
+  description: string | null;
+  rows: HallOfFameDetailRow[];
+}
+
 export interface HallOfFameHighlight extends LeagueLegacyHighlight {
+  /** Published award or fact ID this tile shows; pages select tiles by this ID, never by title or key text. */
+  definitionKey?: string;
+  /** Explanation and Top-N list opened from the tile. */
+  detail?: HallOfFameDetail;
   upset?: HallOfFameUpset;
   team?: TeamIdentitySubject;
   teamInteractive?: boolean;
   players?: HallOfFamePlayerIdentity[];
   /** Optional full ranking for the expandable detail (published counts, shared places). */
-  ranking?: { place: number; name: string; count: number }[];
+  ranking?: { picture?: string | null; place: number; name: string; count: number }[];
 }
 
 /** Record groups of the Hall of Fame page. Projection only, nothing is counted here. */
@@ -70,9 +118,9 @@ export function buildHallOfFameSections(
       const current = teamById.get(String(subject.TeamID));
       const interactive = !!identity && !!subject.OwnerID && lookup?.currentSeason === String(league.Season)
         && String(subject.Season) === String(league.Season) && current?.OwnerID === subject.OwnerID;
-      return { ...item, team: identity ?? undefined, teamInteractive: interactive };
+      return { ...item, definitionKey: item.key, team: identity ?? undefined, teamInteractive: interactive };
     }
-    return { ...item, teamInteractive: false };
+    return { ...item, definitionKey: item.key, teamInteractive: false };
   });
 
   const upsetFact = records?.Records?.BiggestUpset;
@@ -126,12 +174,14 @@ export function buildHallOfFameSections(
   const playerLegends = buildPlayerAwardHighlights(awards, catalog).map(({ leaders, ...item }) => {
     return {
       ...item,
+      definitionKey: item.definitionKey,
       players: leaders.map(leader => {
         const id = String(leader.PlayerID);
         const player = currentById.get(id) ?? null;
         const history = historyById.get(id);
         return { id, name: leader.Name, picture: player?.Picture || history?.Picture || null,
-          teamLogo: player?.TeamNFL?.Logo || null, teamAbbr: player?.TeamNFL?.Abv || null, interactive: !!player || !!history };
+          teamLogo: player?.TeamNFL?.Logo || null, teamAbbr: player?.TeamNFL?.Abv || null, interactive: !!player || !!history,
+          position: player?.Position ?? history?.Position ?? null };
       })
     };
   });

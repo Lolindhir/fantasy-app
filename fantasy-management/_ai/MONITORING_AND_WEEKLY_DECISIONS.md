@@ -477,6 +477,14 @@ Der spätere Workflow soll mindestens liefern:
 - Entscheidungskonfidenz;
 - zeitkritische nächste Aktion.
 
+### Fortlaufender Wochenübergang: Postmortem und Ex-ante-Akte der Folgewoche
+
+- Sobald das Postmortem der Vorwoche begonnen wird **oder** die erste Weekly-Lineup-Analyse der neuen relevanten Fantasy-Woche stattfindet (der frühere Auslöser zählt), den initialen Ex-ante-Stand der neuen Woche eröffnen; nicht bis zu einer konkreten Starterempfehlung oder bis zum endgültigen Abschluss des Postmortems warten. Nur eine Akte pro Season/Week unter `fantasy-management/analyses/<season>/weekly/<season>-week-<WW>-lineup-ex-ante-decisions.md`; vorhandene Akte fortführen, nicht duplizieren. Nach der letzten relevanten Fantasy-Woche keine künstliche Folgewochenakte anlegen.
+- Initialstatus: offen/vorläufig, Capture-Datum und Zeitzone, tatsächlicher Matchup-/Serienstand, Strategy Alignment, aktuelle bekannte Roster-/Availability-Risiken, belastbare bereits bekannte Evidenz samt Provenienz, offene Fragen und nächste Rechecks. Wenn noch keine konkrete Aufstellung empfohlen wurde, explizit so kennzeichnen; vorhandene importierte Starter sind keine Empfehlung. Keine noch nicht erhobenen Rankings, Projektionen, Locks, Ausführungen oder Siegchancen erfinden.
+- Danach datierte, additive Informationsepochen gemäß dem Week-Evidence-Vertrag führen. Nur tatsächlich neu gewonnene Evidenz und Änderungen seit dem letzten Stand als solche kennzeichnen; frühere Epochen nicht überschreiben. Stoned Lack, externe Quellen, Modell, Injuries, Usage, Entscheidungen und Ausführung getrennt halten. Erkenntnisse aus der Vorwoche sind für die Folgewoche legitime aktuelle Evidenz, nicht rückwirkende Pregame-Evidenz der Vorwoche.
+- Das Postmortem darf nach ausdrücklicher Nutzerfreigabe bereits vor vollständiger Finalisierung oder Vorliegen aller angekündigten Quellen als **vorläufiger datierter Reviewstand** gespeichert werden. Review-Reife (vorläufig/abgeschlossen) und Datenfinalität getrennt ausweisen; offene Evidenz-Gates, ausstehende Rückmeldungen/Podcastquellen und nächste Prüfschritte sichtbar halten. Ergänzungen datieren, frühere Befunde erhalten und Korrekturen mit belegtem Delta ausweisen. Erst nach fachlichem Recheck als abgeschlossen markieren; kein finales Modellbenchmark ohne dessen individuelle Finalitäts-Gates.
+- Der freigegebene manuelle Wochenübergang umfasst beim ausdrücklich freigegebenen Speichern des Wochenpostmortems auch die Eröffnung der noch fehlenden initialen Ex-ante-Akte. Beginnt die nächste Analyse vorher, initialen Stand in der aktuellen Antwort führen bzw. bei ausdrücklicher Persistierungsfreigabe in der Akte eröffnen. Weitere dauerhafte Nachträge behalten die bestehenden Freigabegrenzen. Keine automatische Persistenz, Scheduler, neuen Writer, automatischen Sleeper-Aktionen oder Änderung an versiegelten Decision Records.
+
 ### Week-Evidence-Vertrag: Pregame-Capture, Entscheidungszeitfenster, Usage und Finalität
 
 Dieser verbindliche Nachweisstandard gilt für **materielle Weekly Start/Sit-/FLEX-Grenzen** sowie deren späteres Postmortem. Er konkretisiert die vorhandenen Experten-, Usage-, Chronologie- und Scoring-Regeln, ohne einen zweiten Quellen- oder Entscheidungs-Speicher oder einen neuen automatisierten Writer einzuführen.
@@ -544,7 +552,7 @@ Verbindliche Leitplanken:
 
 Eine wiederholte Lücke in der Anwendung einer bestehenden Regel zuerst als Prozessproblem behandeln. Neue Regeln nur vorschlagen, wenn eine tatsächliche Regel-/Methodenlücke identifiziert ist; keine automatische Änderung von Regeln, Strategie, Knowledge oder State. Bestehende Persistierungsfreigaben bleiben gültig.
 
-Nach ausdrücklicher Persistierungsfreigabe werden solche abgeschlossenen Reviews als datierte Analyseartefakte unter fantasy-management/analyses/<season>/weekly/ abgelegt. Ein Weekly Postmortem ersetzt keinen gegebenenfalls separat existierenden sealed Decision Record oder Decision Set und darf dessen Ex-ante-Felder niemals umschreiben.
+Nach ausdrücklicher Persistierungsfreigabe werden vorläufige oder abgeschlossene Reviews gemäß dem fortlaufenden Wochenübergang als datierte Analyseartefakte unter fantasy-management/analyses/<season>/weekly/ abgelegt. Ein Weekly Postmortem ersetzt keinen gegebenenfalls separat existierenden sealed Decision Record oder Decision Set und darf dessen Ex-ante-Felder niemals umschreiben.
 
 ## 5. Kicker als Sonderfall im Weekly Workflow
 

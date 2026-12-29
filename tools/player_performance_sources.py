@@ -23,9 +23,10 @@ from derived_data_lib.nfl_player_availability import (
 from derived_data_lib.player_performance import relevant_game
 from derived_data_lib.player_performance_evidence import qualify_week
 from derived_data_lib.player_performance_product import (
-    Identity, PlayerWeek, POSITIONS, Reader, read_view, season_files, week_bytes,
+    Identity, PlayerWeek, POSITIONS, Reader, read_view, season_files, week_bytes, _read_index, _decode_week, _hash,
 )
 from historical_fantasy_scoring import read_json
+from nfl_source_data_lib.identity_redirect import cached_redirect_map, load_redirect_map, resolve_payload
 from player_week_fantasy import scoring_settings_fingerprint
 
 
@@ -76,17 +77,20 @@ def week_positions(rosters, stats, snaps, availability, prior_rosters):
     return positions, counts
 
 
-def _read_partition(repo_root, dataset, season, week, *, required=False):
+def _read_partition(repo_root, dataset, season, week, *, required=False, redirects=None):
     path = routing.week_partition_read_path(repo_root, dataset, season, week)
     if not path.is_file():
         if required:
             raise FileNotFoundError(path)
         return [], None
     raw = path.read_bytes()
-    doc = json.loads(raw)
+    original = json.loads(raw)
+    doc = resolve_payload(original, redirects if redirects is not None else load_redirect_map(repo_root))
     if doc.get("Season") != season or doc.get("Week") != week or not isinstance(doc.get("Records"), list):
         raise ValueError(f"Canonical partition identity mismatch: {path}")
-    return doc["Records"], _digest(raw)
+    # Frozen bytes may refer to retired aliases. The effective resolved
+    # evidence must participate in the receipt even when raw bytes did not change.
+    return doc["Records"], _semantic_hash({"Raw": _digest(raw), "Resolved": doc}) if doc != original else _digest(raw)
 
 
 def _regular(records, field):
@@ -107,7 +111,8 @@ def _qualified_rows(week, positions, availability, schedule, snap_covered, score
     counts = Counter()
     for pid, position in sorted(positions.items()):
         av = availability.get(pid)
-        evidence = qualify_week(week, True, scored.get(pid), av, schedule, snap_covered, pid in ambiguous)
+        evidence = qualify_week(week, True, scored.get(pid), av, schedule, snap_covered, pid in ambiguous,
+                                include_touchdown_points=True)
         if evidence.opportunity is False and (relevant_game(position, evidence) is True or evidence.nfl_played is True):
             # Contradictory inputs must not invalidate unrelated players.
             evidence = qualify_week(week, False, None, None, schedule, snap_covered)
@@ -121,6 +126,40 @@ def _qualified_rows(week, positions, availability, schedule, snap_covered, score
     return rows, counts
 
 
+# Explicit version plus implementation receipts: a changed scorer/qualification
+# cannot silently reuse previously scored weekly evidence even if inputs match.
+EVIDENCE_REVISION = 2
+
+
+def evidence_revision() -> str:
+    root = Path(__file__).resolve().parent
+    paths = ("player_performance_sources.py", "players_league_scoring.py", "historical_fantasy_scoring.py",
+             "derived_data_lib/player_performance_evidence.py", "derived_data_lib/fantasy_participation.py",
+             "derived_data_lib/player_performance.py", "nfl_source_data_lib/identity_redirect.py")
+    return _semantic_hash({"Version": EVIDENCE_REVISION,
+                           "Implementation": {p: _digest((root / p).read_bytes()) for p in paths}})
+
+
+@dataclass(frozen=True)
+class SeasonInputs:
+    identity: Identity
+    last: int
+    end: int
+    settings: dict
+    schedule: dict
+    availability: dict
+    snap_covered: set
+    positions: dict
+    duplicate_stats: dict
+    source_hashes: dict
+    counts: Counter
+
+    @property
+    def revision(self) -> str:
+        return _semantic_hash({"Identity": self.identity.header(), "Last": self.last, "End": self.end,
+                              "WeekSourceHashes": self.source_hashes, "Revision": EVIDENCE_REVISION})
+
+
 @dataclass(frozen=True)
 class CandidateSeason:
     identity: Identity
@@ -128,17 +167,13 @@ class CandidateSeason:
     last_regular_week: int
     files: dict[str, bytes]
     coverage: dict[str, int]
+    revision: str
+    scored_weeks: tuple[int, ...]
 
 
-def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_season: int,
-                 *, availability_root: Path | None = None,
-                 view_cutoffs: tuple[int, ...] = ()) -> CandidateSeason:
-    """Build deterministic in-memory partitions, using canonical scoring inputs.
-
-    The availability input is the existing Shared Derived owner (or a restored
-    equivalent explicitly supplied by the caller). No source repairs are done.
-    Freshness against rebuilt availability and replay are separate PP3 gates.
-    """
+def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_season: int,
+                   *, availability_root: Path | None = None) -> SeasonInputs:
+    """Read exact routed evidence; fingerprint only the accepted REG prefix."""
     settings = scoring.league_scoring_settings(repo_root, league_id, profile_season)
     identity = Identity(league_id, scoring_settings_fingerprint(settings), nfl_season)
     schedule_doc = read_json(routing.season_partition_path(repo_root, routing.SCHEDULE_DATASET, nfl_season))
@@ -155,7 +190,7 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
     end = next((w - 1 for w in range(1, last + 1) if w not in final_weeks), last)
     final_prefix = set(range(1, end + 1))
     if not final_prefix:
-        return CandidateSeason(identity, 0, last, season_files(identity, {}, last_regular_week=last, view_cutoffs=view_cutoffs), {})
+        return SeasonInputs(identity, last, 0, settings, schedule, {}, set(), {}, {}, {}, Counter())
 
     availability_doc = read_json((availability_root or data_derived_dir(repo_root)) /
                                  AVAILABILITY_PRODUCT / f"{nfl_season}.json")
@@ -170,14 +205,18 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
     snap_covered = {r["Week"] for r in availability_doc["Quality"]["WeekCoverage"]
                     if r["Games"] > 0 and r["Games"] == r["FinalGames"] == r["GamesWithSnapCounts"]}
 
+    redirects = load_redirect_map(repo_root)
+    if redirects != cached_redirect_map(repo_root):
+        raise ValueError("Canonical identity redirect revision changed during candidate build")
+    implementation = evidence_revision()
     positions, duplicate_stats, source_hashes = {}, {}, {}
     counts = Counter()
     prior_rosters = []
     for week in sorted(final_prefix):
-        rosters, rh = _read_partition(repo_root, routing.ROSTER_DATASET, nfl_season, week)
-        stats, th = _read_partition(repo_root, routing.STATS_DATASET, nfl_season, week, required=True)
-        snaps, sh = _read_partition(repo_root, routing.SNAP_DATASET, nfl_season, week)
-        _, fh = _read_partition(repo_root, routing.FUMBLE_DATASET, nfl_season, week)
+        rosters, rh = _read_partition(repo_root, routing.ROSTER_DATASET, nfl_season, week, redirects=redirects)
+        stats, th = _read_partition(repo_root, routing.STATS_DATASET, nfl_season, week, required=True, redirects=redirects)
+        snaps, sh = _read_partition(repo_root, routing.SNAP_DATASET, nfl_season, week, redirects=redirects)
+        _, fh = _read_partition(repo_root, routing.FUMBLE_DATASET, nfl_season, week, redirects=redirects)
         rosters, stats, snaps = (_regular(rosters, "GameType"), _regular(stats, "SeasonType"),
                                  _regular(snaps, "GameType"))
         positions[week], quality = week_positions(rosters, stats, snaps, avail[week], prior_rosters)
@@ -191,6 +230,7 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
                            for r in prior_rosters if r.get("CanonicalPlayerID") in bye_ids})
         source_hashes[week] = _semantic_hash({
             "ScoringHash": identity.settings_hash, "NFLSeason": nfl_season, "Week": week,
+            "EvidenceRevision": implementation,
             "Roster": rh, "Stats": th, "Snaps": sh, "Fumbles": fh,
             "PreviousRosterPosition": previous, "Availability": avail[week],
             "SnapCoverage": week in snap_covered,
@@ -199,23 +239,76 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
         })
         prior_rosters = rosters
 
-    wanted = set().union(*(p.keys() for p in positions.values()))
-    ambiguous = {}
-    weekly, unsupported, _ = scoring.build_weekly_scores(
-        repo_root, (nfl_season,), nfl_season, final_prefix, wanted, settings, ambiguous)
-    if unsupported:
-        raise ValueError(f"Unsupported candidate scoring: {unsupported}")
-    encoded = {}
-    for week in sorted(final_prefix):
-        scored = {pid: weeks[week] for pid, weeks in weekly[nfl_season].items() if week in weeks}
-        ambiguous_week = duplicate_stats[week] | {pid for pid, value in ambiguous.items()
-                                                 if (nfl_season, week) in value}
-        rows, quality = _qualified_rows(week, positions[week], avail[week], schedule,
-                                        week in snap_covered, scored, ambiguous_week)
-        counts.update(quality)
-        encoded[week] = week_bytes(identity, week, rows, source_hashes[week])
-    return CandidateSeason(identity, end, last, season_files(identity, encoded, last_regular_week=last, view_cutoffs=view_cutoffs),
-                           dict(sorted(counts.items())))
+    return SeasonInputs(identity, last, end, settings, schedule, avail, snap_covered,
+                        positions, duplicate_stats, source_hashes, counts)
+
+
+def reusable_weeks(derived_root: Path | None, inputs: SeasonInputs) -> dict[int, bytes]:
+    """Reuse only strictly decoded, checksum-bound accepted source receipts.
+
+    Never substitute a different hash, year, or stale week. A corrupt cache is
+    an integrity error, not a reason to silently trust a previous snapshot.
+    """
+    if derived_root is None:
+        return {}
+    base = inputs.identity.path(derived_root)
+    if not (base / "index.json").is_file():
+        return {}
+    index = _read_index(base, inputs.identity)
+    if index["ThroughWeek"] > inputs.end:
+        raise ValueError("Finality prefix regressed; explicit repair required")
+    result = {}
+    for entry in index["Weeks"]:
+        week = entry["Week"]
+        raw = (base / "weeks" / f"{week:02d}.json").read_bytes()
+        if _hash(raw) != entry["Hash"]:
+            raise ValueError("Cached weekly checksum mismatch")
+        if len(_decode_week(inputs.identity, week, raw)) != entry["Rows"]:
+            raise ValueError("Cached weekly row count mismatch")
+        if json.loads(raw)["SourceHash"] == inputs.source_hashes[week]:
+            result[week] = raw
+    return result
+
+
+def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_season: int,
+                 *, availability_root: Path | None = None, view_cutoffs: tuple[int, ...] = (),
+                 reuse_root: Path | None = None) -> CandidateSeason:
+    """Build changed weeks only; compact views always use the one aggregate core."""
+    inputs = collect_inputs(repo_root, league_id, profile_season, nfl_season,
+                            availability_root=availability_root)
+    encoded = reusable_weeks(reuse_root, inputs)
+    changed = set(inputs.source_hashes) - encoded.keys()
+    counts = inputs.counts.copy()
+    for week, raw in encoded.items():
+        counts.update(row.reason for row in _decode_week(inputs.identity, week, raw).values())
+    if changed:
+        wanted = set().union(*(inputs.positions[w].keys() for w in changed))
+        ambiguous = {}
+        weekly, unsupported, _ = scoring.build_weekly_scores(
+            repo_root, (nfl_season,), nfl_season, changed, wanted, inputs.settings, ambiguous,
+            include_touchdown_points=True)
+        if unsupported:
+            raise ValueError(f"Unsupported candidate scoring: {unsupported}")
+        for week in sorted(changed):
+            scored = {pid: weeks[week] for pid, weeks in weekly[nfl_season].items() if week in weeks}
+            ambiguous_week = inputs.duplicate_stats[week] | {pid for pid, value in ambiguous.items()
+                                                             if (nfl_season, week) in value}
+            rows, quality = _qualified_rows(week, inputs.positions[week], inputs.availability[week], inputs.schedule,
+                                            week in inputs.snap_covered, scored, ambiguous_week)
+            counts.update(quality)
+            encoded[week] = week_bytes(inputs.identity, week, rows, inputs.source_hashes[week])
+    return CandidateSeason(inputs.identity, inputs.end, inputs.last,
+                           season_files(inputs.identity, encoded, last_regular_week=inputs.last,
+                                        view_cutoffs=view_cutoffs),
+                           dict(sorted(counts.items())), inputs.revision, tuple(sorted(changed)))
+
+
+def verify_revision(repo_root: Path, candidate: CandidateSeason, profile_season: int,
+                    availability_root: Path | None = None) -> None:
+    inputs = collect_inputs(repo_root, candidate.identity.league_id, profile_season,
+                            candidate.identity.nfl_season, availability_root=availability_root)
+    if inputs.revision != candidate.revision:
+        raise ValueError("PlayerPerformance source revision changed during build")
 
 
 def write_scratch(repo_root: Path, out_root: Path, candidate: CandidateSeason) -> dict:
@@ -228,14 +321,27 @@ def write_scratch(repo_root: Path, out_root: Path, candidate: CandidateSeason) -
     repo, out = repo_root.resolve(), out_root.resolve()
     if out == repo or repo in out.parents or out in repo.parents:
         raise ValueError("Scratch root must be separate from the repository")
+    return write_candidate(out, candidate)
+
+
+def validate_target(out: Path, candidate: CandidateSeason) -> Path:
     base = candidate.identity.path(out)
     if base.resolve() != base:
         raise ValueError("Symlink in scratch output path")
-    existing = {p.relative_to(base).as_posix() for p in base.rglob("*") if p.is_file()}
+    paths = list(base.rglob("*"))
+    if any(p.is_symlink() for p in paths):
+        raise ValueError("Symlink in existing candidate artifact")
+    existing = {p.relative_to(base).as_posix() for p in paths if p.is_file()}
     if existing - candidate.files.keys():
         raise ValueError("Unexpected existing candidate files; use a fresh scratch root")
     if any((base / name).resolve() != base / name for name in candidate.files):
         raise ValueError("Symlink in scratch partition path")
+    return base
+
+
+def write_candidate(out: Path, candidate: CandidateSeason) -> dict:
+    """Low-level bounded writer; caller must preflight all candidates before publication."""
+    base = validate_target(out, candidate)
     written = 0
     ordered = sorted(candidate.files, key=lambda name: (name == "index.json", name))
     for name in ordered:
@@ -258,7 +364,9 @@ def write_scratch(repo_root: Path, out_root: Path, candidate: CandidateSeason) -
     return {"Written": written, "Unchanged": len(ordered) - written,
             "Bytes": sum(map(len, candidate.files.values())), "Coverage": candidate.coverage,
             "ThroughWeek": candidate.through_week,
+            "ScoredWeeks": list(candidate.scored_weeks),
             "ViewBytes": len(candidate.files["views.json"]),
             "ViewRows": {str(v["ThroughWeek"]): len(v["Rows"]) for v in views},
             "UnavailableCutoffs": index["Views"]["UnavailableCutoffs"]}
+
 

@@ -1,0 +1,81 @@
+# Mighty Giants – Week 17 (2026): Ex-ante-Lineup-Akte – initialer Risiko- und Informationsstand
+
+**Eröffnet:** Dienstag, 29.12.2026 (MEZ), nach dem Week-16-Hinspiel, vor dem ersten Week-17-Kickoff; genaue Capture-Uhrzeit für diese Chat-Epoche nicht gesichert. **Status:** offen / vorläufig; **noch keine konkrete Week-17-Aufstellungsempfehlung, keine bestätigte Start/Sit-Entscheidung und keine Sleeper-Ausführung.** Nutzer hat klargestellt, dass die ersten Week-17-Hinweise aus dem Week-16-Postmortem stammen; es gab keine frühere separate Empfehlung. Eröffnung ausdrücklich freigegeben. Kein sealed Decision Record.
+
+## 1. Ausgangslage und Risiko
+
+Spiel um Platz 3, Rückspiel des Zwei-Wochen-Matchups W16+17, Robert vs Tim. [Vorläufiges W16-Postmortem](2026-week-16-roster-lineup-postmortem.md); [W16-Ex-ante](2026-week-16-lineup-ex-ante-decisions.md). W16 175,22 : 129,80 (+45,42), beide 13 gewertete Starter; offizielles Einzelmatchup final, League FinalScoredWeek 16, Week CompletionState noch unknown. W17 offen, 0:0, keine gespielten Starter. Format 6 Teams, Full PPR, 13 Slots (2 QB / 2 RB / 2 WR / 2 TE / 4 RB-WR-TE-FLEX / 1 K), max_subs 3, früh spielender Ersatz laut Settings zulässig; konkrete Paarungsregeln bei Bedarf gegen Sleeper prüfen, keine AutoSubs als eingerichtet unterstellen.
+
+Ziel gemäß aktiver Mighty-Giants-Strategie: beste legale Aufstellung für das Serienergebnis, keine kurzfristigen Asset-Opfer allein wegen Punkten 2026; 2027 Reload bleibt davon getrennt. Tim müsste in W17 mehr als 45,42 Punkte zusätzlich gegenüber Robert erzielen, um die Summe zu übertreffen. Bei beispielhaften 195,36 Punkten von Tim benötigt Robert 149,95 zum Übertreffen (nicht Gleichstand); Tiebreak nicht gesondert geprüft. Keine Siegchance erfunden.
+
+**Vorläufiges Risikobudget (keine endgültige Aufstellungsentscheidung):** Bei ansonsten gleichwertigen legalen Kandidaten verlässlich belegte Rollen, Receiving-/Touch-Volumen und gesicherte Availability bevorzugen. Kein pauschales Floor-Gebot; klare Starter/erwarteten Punktvorteil nicht für künstliche Sicherheit opfern. Gegnerprofil neu aus aktuellen Week-17-Alternativen und News aufbauen, nicht Tims schwaches Hinspiel als Erwartung extrapolieren. Tims Regular-Season-PPG 195,36, Robert 185,88; historische Orientierung, kein W17 Forecast. Recheck nach neuen Inactives, Rollen-/Matchup-Informationen oder Lock-Änderung.
+
+## 2. Initiale Quellenbasis und Abgrenzung
+
+| Quelle | Status / Provenienz |
+|---|---|
+| `public/data/League.json` | Readback 29.12., Blob `773fd2a566c6c586b98f881fc72ff6bf3fecfe46`, CurrentWeek 17, FinalScoredWeek 16, Settings.leg 16; Roster/Starter siehe unten, importierter Carry-over, keine Week-17-Ausführung. |
+| `public/data/Matchups.json` | Blob `3b702477aaf3075a34a5a89a758e832d9ef94943`, W17 open, Matchup-ID `fgm-f96e68bba9530ecc0ca9e554`, first kickoff 01.01.2027 01:15 UTC / 02:15 MEZ; alle individuellen Locks und Schedule-Updates vor Entscheidung erneut prüfen. |
+| W16-Postmortem | aktuelle W17-Evidenz, nicht rückwirkende W16-Pregame-Evidenz; Stoned-Lack-Rückblick und Nutzerfeedback noch offen |
+| `data-derived/player-week-fantasy/nfl-reise/2026/17.json` | 29.12. nicht vorhanden (404); App `PlayerWeekFantasy.json` und `MatchupProjections.json` noch Week 16. Kein W17-Projektionswert verifiziert, keine Wiederverwendung von W16 als W17 Forecast. |
+| Externe Week-17-ECR, einzelne Start/Sit-Analysten, aktuelle Injury Reports, Wetter, Venue, Routes, Teamkontext | noch nicht für konkrete Week-17-Entscheidung recherchiert; `unavailable` im initialen Capture, kein nachträgliches Erfinden. |
+| Stoned Lack | Week-16-Pregame und Aftermath in W16-Ex-ante; nächster Rückblick folgt; noch keine Week-17-Ranking-Evidenz. |
+
+## 3. Importierter aktueller Referenzstand (keine Empfehlung)
+
+Das unverändert wiedergefundene Starter-Array entspricht W16. Da League Settings.leg noch 16 ist, ist dies ausdrücklich **kein Nachweis eines bestätigten Week-17-Lineups** und keine Annahme der individuellen Spielberechtigung.
+
+| Slot | Robert, importierter Starter | Tim, importierter Starter |
+|---|---|---|
+| QB | Patrick Mahomes | Jordan Love |
+| QB | Shedeur Sanders | Caleb Williams |
+| RB | Kyle Monangai | Jahmyr Gibbs |
+| RB | Kenneth Walker III | Javonte Williams |
+| WR | Tetairoa McMillan | CeeDee Lamb |
+| WR | Pat Bryant | Tee Higgins |
+| TE | Trey McBride | Sam LaPorta |
+| TE | Harold Fannin Jr. | Juwan Johnson |
+| FLEX | George Pickens | Josh Jacobs |
+| FLEX | Malik Nabers | KC Concepcion |
+| FLEX | Ladd McConkey | Rhamondre Stevenson |
+| FLEX | Cam Skattebo | Elic Ayomanor |
+| K | Ka'imi Fairbairn | Evan McPherson |
+
+Robert: 36 kontrollierte Spieler (29 regulär, 5 Reserve, 2 Taxi laut importierten Arrays). Aktive Bank im selben Snapshot: Jayden Daniels, Breece Hall, Chase Brown, Dylan Sampson, Jeremiyah Love, Saquon Barkley, Jonathon Brooks, Marvin Harrison Jr., Jakobi Meyers, Jaylen Waddle, Brian Thomas Jr., Germie Bernard, Adonai Mitchell, Puka Nacua, Tyler Warren, Colston Loveland. Reserve: Jaxson Dart, Tyler Shough, De'Zhaun Stribling, Davante Adams, Alec Pierce. Taxi: Antonio Williams, Chris Bell. Aktuell importierte Zugehörigkeit ist keine bestätigte NFL-Availability; keine Taxi-Aktivierung oder Transaktion geplant. Gegnerbank nicht als vollständig geprüft behaupten.
+
+## 4. Erste Prüffragen (aus W16, keine Week-17-Rankings)
+
+| Kandidaten / Thema | Ausgangsevidenz | Vor einer Entscheidung prüfen |
+|---|---|---|
+| Mahomes / Sanders / Daniels | W16 14,84 / 14,68 / 13,42; Sanders ex ante eng bevorzugt | frische QB-Availability, Matchups, Rollen/Passvolumen, unabhängige QB-Projektionen; gesamtes QB-Paar, mögliche Replacements |
+| Bryant / McMillan / Pickens | W16 11/15/15 Targets, hoher Stellenwert; Bryant seit W13 409 Receiving Yards, 5 TD | fortgesetztes Volumen und Konkurrenz, W17-Opponent, Team-Situation; keine TD-Serie extrapolieren |
+| McConkey / Meyers / Harrison / Nabers / Waddle / Bernard | W16 McConkey 6 TGT vs Meyers 4 + TD; Harrison 8 TGT/72 % Snaps, Nabers 8 TGT, Waddle 8 | aktuelle Passrolle, QB- und Teamkontext, Game Script, gemeinsam mit RB/TE-FLEX-Kandidaten vergleichen |
+| McBride / Fannin / Warren / Loveland | W16 McBride 9, Fannin 8, Warren 10 Targets; Warren 90 % Snaps, zwei Wochen je 10 TGT | keine pauschale TE3-Bank; Warren im gemeinsamen FLEX-Board, QB-/Matchup-Fit, Floor/Ceiling |
+| Walker / Monangai / Skattebo / Brown / Hall / Love / Sampson | W16 Walker 23, Monangai 15, Skattebo 7, Hall 23, Love 16 Touches; Brown inactive, Sampson 69 % Snaps | Brown-Ankle-Status, Skattebo-Rolle, Hall/Allen, Love-Snap-Count, Sampson/Judkins, Red-Zone/Receiving; aktuelle Konkurrenz/Matchups |
+| Barkley / Nacua / Reserve | W16 nicht verfügbar; Nacua season-ending injury | Verfügbarkeits- und Fantasy-Eligibility-Gate, keine pauschale Rückkehr; keine IR-/Taxi-Aktivierung ohne separate Abwägung |
+| Fairbairn | W16 4 Punkte, 1/3 FG, 2 PAT | Weather/Venue, Job Security, Team-Scoring und Stream-Option nur wenn realistisch und strategisch vertretbar |
+| Gegner/Portfolio/AutoSubs | Tim -45,42 in der Serie, tatsächliche späte Ersatzpfade noch unbekannt | gesamtes Gegner-Lineup und Bench, Rollen-/Injury-Risiko, gemeinsame Abhängigkeiten, Lock-Zeiten; max 3 AutoSubs; keine Bestätigung ohne Readback |
+
+## 5. Nächste Entscheidungsepoche
+
+Vor erster konkreter Aufstellungsempfehlung: W17-Schedule mit individuellen Kickoff-/Lock-Zeiten; Week-17-Projektionen des eigenen Modells (falls verfügbar, sekundär), Zeitstempel unabhängiger Rankings/Projektionen, tatsächlich aktuelle Injury- und Practice-Reports, vergleichbare Usage für Boundary-Pool, Wetter/Venue/Team-Motivation, Gegner und reale Alternativen. Week-16-Podcast-Rückblick und Roberts Feedback als neue datierte Evidenz, nicht pauschal als Week-17-Rankings ausgeben. Keine nachträgliche Überschreibung dieses Stands. Bei materieller neuer Info vollständigen betroffenen Pool erneut prüfen. Entscheidung und Ausführung separat.
+
+**Status:** Eröffnungsstand vorläufig und nicht entscheidungsreif. Nächste konkrete Week-17-Empfehlung wird als neuer datierter Nachtrag angelegt, nicht in diesem Initialstand erfunden.
+
+## 6. Neue Informationsepoche 29.12.2026 (MEZ) – Stoned Lack #621 Nachlese
+
+Nutzertranskript `Eingefügter Text(20261229-114431).txt`, Folge 621, bereitgestellt am 29.12.; genaue Capture-Uhrzeit und Quellenpublikation nicht unabhängig verifiziert. Die Quelle wurde vor dem W16-Monday-Night-Game aufgenommen. Vollständige entscheidungsbezogene Einordnung, Zeitmarken, Quellen-/Daten-Grenzen und aktualisierte W16-Prozessbewertung in [W16-Postmortem §8](2026-week-16-roster-lineup-postmortem.md#8-datierter-nachtrag-29122026-mez--stoned-lack-621-nutzertranskript-und-forschungsableitungen). Für W17 neu verfügbare Evidenz, keine rückwirkende W16-Pregame-Erkenntnis; source take überwiegend Redraft, keine finalen W17-Rankings oder aktuelle NFL-Availability-Verifizierung. Neuer W17-Entscheidungsstand ausdrücklich noch nicht entscheidungsreif.
+
+| Kandidat / Thema | Delta gegenüber Eröffnungsstand | Konsequenz für nächsten legalen Boundary-Vergleich (keine Starter-Empfehlung) |
+|---|---|---|
+| Warren (1:43:49–1:44:12) | Positives Quellen-Signal, zwei Spiele je 10 TGT, W16 15,3 Punkte ohne TD | Gemeinsamer FLEX-Pool ohne TE-Bias; priorisierte Prüfung gegenüber RB/WR-Alternativen, QB-/Matchup-Check. |
+| Jeremiyah Love (1:12:00–1:14:56) | 13 Carries + 3 Receptions, 108 Scrimmage YDS, 13,8 ohne TD; positive Rückkehr-/frühe Opportunity-These, Allgeier-Konkurrenz | Deutlich näher an RB/FLEX-Boundary; Brown/Walker/Monangai/Hall/Skattebo/Sampson und übrige legale Kandidaten zusammen vergleichen, aktuelle Fitness und Rollenverteilung. |
+| McConkey (1:47:43–1:50:03) | Johnston jüngere Usage/Coaching laut Quelle stärker, W16 7 vs 6 TGT; KC-Matchup skeptisch. Non-TD McConkey 10,2 vs QJ 9,4, kein reiner Outcome-Bias | Keine automatische FLEX-Setzung; aktualisierte Usage, Gegner, volle Alternative Meyers/Harrison/Nabers/Waddle/Bernard/RB/TE; keine pauschale Dynasty-Abwertung. |
+| Hall (1:29:10–1:31:44) | 21 vs 20 Carries Hall/Allen; spätere Rotation als Quellenhypothese, MIN-Matchup vorsichtig | Absolute Carries allein kein Lead-Rollenbeweis; aktuelle Receiving-/Goal-Line-/Game-State-Usage prüfen, kein pauschaler Sit. |
+| Sanders / Sampson (1:19:14–1:20:52) | Browns-Offense/QB/Committee-Skepsis der Hosts, Fannin sichere Option laut Quelle | Kompletter QB-Paarvergleich Mahomes/Sanders/Daniels; Sampson 69 % W16 Snaps nicht als zweifelsfreie Lead-Rolle lesen. |
+| Bryant, McMillan, Pickens, McBride, Fannin | Vorläufiges Vertrauen überwiegend bestätigt; McBride 9 Targets trotz schwachem Ergebnis; Pickens mit starker Nutzung | Kein mechanisches TD-/Punkte-Recency-Upgrade/Downgrade; aktuelle QB/Matchup/Usage unabhängig prüfen. |
+| Monangai / Walker | W16 im Erwartungsrahmen, Walker trotz Offense brauchbar | Weiterhin echte RB-Kandidaten, keine aufgrund Podcast fixierte Slot-Entscheidung. |
+| Antonio Williams (51:22–55:53) | Positives W17-FLEX-/2027-Value-Quellensignal, aber begrenzte absolute Targets und Taxi | Dynasty beobachten; aktuell nicht als legaler aktiver Starter behandeln, keine Promotion/Transaktion autorisiert. |
+| Tim | Lamb/Javonte Rollen-/Availability-Fragen, Concussion laut Quelle bei Lamb zu prüfen, Caleb nachvollziehbarer W16-Start, KC Concepcion skeptisch, Stevenson weiterhin Start-Kandidat | Offizielle Injury Reports und aktuelle Gegnerbank/Alternativen prüfen; Pickens/Lamb/Javonte gemeinsam DAL-abhängig; keine fixe Korrelation oder formale W17-Wahrscheinlichkeit. Detroit/NYG-Beobachtungen der Folge waren vor Kickoff. |
+
+Ziel unverändert: +45,42 Serienvorsprung im Spiel um Platz 3, beste legale Aufstellung für das Serienergebnis bei unveränderter 2027-Reload-Strategie. Redraft-Ceiling-/Handcuff-Ratschläge der Quelle nicht mechanisch transferieren. Bei ähnlich bewerteten Kandidaten verlässlich belegte Opportunity und Availability bevorzugen, klare Punktevorteile nicht für vermeintlichen Floor aufgeben. Keine neue Modellprojektion oder unabhängige Week-17-ECR in dieser Epoche verifiziert. W16-PWF weiterhin 854 unavailable und Snap-/Stats 15/16; keine abgeleiteten neuen W17-Statistiken. Persönliches Nutzerfeedback zur Vorwoche ausstehend; echte Lock-/Availability-/Weather-/Quellenprüfung vor der nächsten konkreten Empfehlung. Keine bestätigte Starter-/AutoSub-Entscheidung, keine Sleeper-Ausführung.

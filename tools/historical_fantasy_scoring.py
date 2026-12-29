@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 from pathlib import Path
 from typing import Any
 import canonical_routing
@@ -77,6 +78,13 @@ STAT_MAP: dict[str, tuple[str, ...]] = {
     "fgm_60p": ("fg_made_60_",),
     "fgm_yds": ("fg_made_distance",),
 }
+
+# Direct individual TD scoring categories: maintained alongside STAT_MAP.
+# If support for a direct individual TD bonus is added, classify its key here.
+# Receptions, yardage, conversions and kicking are deliberately excluded.
+INDIVIDUAL_TOUCHDOWN_SCORING_KEYS = frozenset({
+    "pass_td", "rush_td", "rec_td", "fum_rec_td", "def_td", "st_td",
+})
 
 SPECIAL_TEAMS_EVENT_SCORING_KEYS = {"st_ff", "st_fum_rec"}
 
@@ -299,6 +307,25 @@ def score_record(
         "Contributions": contributions,
         "UnsupportedNonZeroSettings": unsupported_nonzero,
     }
+
+
+def touchdown_points(result: dict[str, Any]) -> float | None:
+    """Decompose a complete score_record result, without re-scoring raw stats.
+
+    The numeric weights are already in Contributions. Unsupported active settings
+    prevent a complete split; an empty *known* contribution list is a valid zero.
+    The existing score result and all existing callers remain unchanged.
+    """
+    if result["UnsupportedNonZeroSettings"] or not math.isfinite(result["FantasyPoints"]):
+        return None
+    total = 0.0
+    for contribution in result["Contributions"]:
+        points = contribution["Points"]
+        if not math.isfinite(points):
+            return None
+        if contribution["ScoringKey"] in INDIVIDUAL_TOUCHDOWN_SCORING_KEYS:
+            total += points
+    return total if math.isfinite(total) else None
 
 
 def league_season_path(repo_root: Path, league_id: str, season: int) -> Path:

@@ -11,7 +11,14 @@
     </button>
   </div>
 
-  <ng-container *ngIf="selectedTab === 'teams'">
+  <div class="hof-season-switch" role="group" aria-label="Time frame">
+    <button type="button" class="hof-season" [class.active]="selectedSeason === allTimeView" (click)="selectSeason(allTimeView)">All-Time</button>
+    <button type="button" class="hof-season" *ngFor="let season of vm.seasons"
+      [class.active]="selectedSeason === season" (click)="selectSeason(season)">{{ season }}</button>
+  </div>
+
+  <ng-container *ngIf="selectedTab === 'league'">
+    <ng-container *ngIf="selectedSeason === allTimeView">
   <section class="hof-champions" aria-label="League champions" *ngIf="vm.champions.length > 0">
     <header class="hof-champions__head">
       <span class="hof-champions__crest" aria-hidden="true">🏆</span>
@@ -30,24 +37,41 @@
     </ul>
   </section>
 
-  <app-all-time-overview crest="📊" [teamIdentity]="true"
-    [overallStandings]="vm.allTime.overallStandings"
-    [regularSeasonStandings]="vm.allTime.regularSeasonStandings"
-  ></app-all-time-overview>
-
-  <app-hall-of-fame heading="Team Awards" crest="🏅" [compact]="true" [highlights]="vm.sections.legacy"></app-hall-of-fame>
-  <app-hall-of-fame heading="All-Time Bests" crest="⭐" [compact]="true" [highlights]="vm.sections.bests"></app-hall-of-fame>
+      <app-all-time-overview crest="📊" [teamIdentity]="true"
+        [overallStandings]="vm.allTime.overallStandings"
+        [regularSeasonStandings]="vm.allTime.regularSeasonStandings"
+      ></app-all-time-overview>
+      <app-hall-of-fame heading="League Records" crest="⭐" [compact]="true" [highlights]="vm.leagueRecords"></app-hall-of-fame>
+    </ng-container>
+    <ng-container *ngIf="selectedSeason !== allTimeView && vm.seasonViews.get(selectedSeason) as season">
+      <app-season-results *ngIf="season.results" [results]="season.results" [showTitle]="false" [bannerSeason]="selectedSeason"></app-season-results>
+      <app-season-awards [awards]="season.teamAwards" title="Team Awards"></app-season-awards>
+    </ng-container>
   </ng-container>
 
   <ng-container *ngIf="selectedTab === 'players'">
-    <app-hall-of-fame-lineups></app-hall-of-fame-lineups>
-    <app-hall-of-fame heading="Player Awards" crest="🎖️" [highlights]="vm.sections.playerLegends"></app-hall-of-fame>
+    <ng-container *ngIf="selectedSeason === allTimeView">
+      <app-hall-of-fame-lineups></app-hall-of-fame-lineups>
+      <app-hall-of-fame heading="Player Records" crest="🎖️" [compact]="true" [highlights]="vm.playerRecords"></app-hall-of-fame>
+      <app-stats-player-awards-tab></app-stats-player-awards-tab>
+    </ng-container>
+    <ng-container *ngIf="selectedSeason !== allTimeView && vm.seasonViews.get(selectedSeason) as season">
+      <app-hall-of-fame-lineups [seasonMode]="true" [chosenSeason]="selectedSeason"></app-hall-of-fame-lineups>
+      <app-hall-of-fame heading="Player Honors" crest="🎖️" [compact]="true" [highlights]="season.playerTiles"></app-hall-of-fame>
+      <app-stats-player-awards-tab [season]="selectedSeason"></app-stats-player-awards-tab>
+    </ng-container>
   </ng-container>
 
-  <ng-container *ngIf="selectedTab === 'owner'">
-    <app-hall-of-fame heading="Seasons" tieNoun="managers" crest="🏆" [highlights]="vm.managerPlacements"></app-hall-of-fame>
-    <app-hall-of-fame heading="Manager & Coach" tieNoun="managers" crest="🧑‍💼" [highlights]="vm.managerAwards"></app-hall-of-fame>
-    <p class="hof-empty" *ngIf="vm.managers.length === 0">No manager awards yet.</p>
+  <ng-container *ngIf="selectedTab === 'owners'">
+    <ng-container *ngIf="selectedSeason === allTimeView">
+      <app-hall-of-fame heading="Owner Records" tieNoun="managers" crest="🧑‍💼" [compact]="true" [highlights]="vm.ownerTiles"></app-hall-of-fame>
+      <app-hall-of-fame *ngIf="vm.positionTiles.length > 0" heading="Position Awards" tieNoun="managers" crest="🎽" [compact]="true" [highlights]="vm.positionTiles"></app-hall-of-fame>
+    </ng-container>
+    <ng-container *ngIf="selectedSeason !== allTimeView && vm.seasonViews.get(selectedSeason) as season">
+      <app-season-awards [awards]="season.ownerAwards" title="Manager & Coach of the Season"></app-season-awards>
+      <app-season-awards [awards]="season.positionAwards" title="Position Awards"></app-season-awards>
+      <p class="hof-empty" *ngIf="season.ownerAwards.length === 0 && season.positionAwards.length === 0">No owner awards for this season yet.</p>
+    </ng-container>
   </ng-container>
 
 </div>

@@ -14,7 +14,7 @@ from typing import Mapping, Sequence
 
 from .player_performance import (
     CONTRACT_VERSION, PerformanceFacts, WeekEvidence, Window, _validate, aggregate,
-    relevant_game,
+    relevant_game, touchdown_metrics,
 )
 
 PRODUCT = "player-performance"
@@ -93,19 +93,19 @@ class PlayerWeek:
         e = self.evidence
         _validate(e)
         if not e.final and any(v is not None for v in
-                               (e.points, e.offense_snaps, e.kick_attempts, e.nfl_played, e.opportunity)):
+                               (e.points, e.offense_snaps, e.kick_attempts, e.nfl_played, e.opportunity, e.touchdown_points)):
             raise ValueError("Non-final evidence must not expose values")
         played = relevant_game(self.position, e)
         if e.opportunity is False and (played is True or e.nfl_played is True):
             raise ValueError("Played game without opportunity")
         return [self.player_id, self.position, e.final, e.points, e.offense_snaps,
                 e.kick_attempts, e.nfl_played, e.opportunity, played, self.reason,
-                self.team, self.game_id]
+                self.team, self.game_id, e.touchdown_points]
 
 
 ROW_COLUMNS = ("CanonicalPlayerID", "Position", "EvidenceFinal", "Points", "OffenseSnaps",
                "KickAttempts", "NFLPlayed", "RosterOpportunity", "FantasyRelevant",
-               "Reason", "Team", "GameID")
+               "Reason", "Team", "GameID", "TouchdownPoints")
 
 
 def week_bytes(identity: Identity, week: int, rows: Sequence[PlayerWeek], source_hash: str) -> bytes:
@@ -133,8 +133,8 @@ def _decode_week(identity: Identity, week: int, raw: bytes) -> dict[str, PlayerW
     for values in data["Rows"]:
         if not isinstance(values, list) or len(values) != len(ROW_COLUMNS):
             raise ValueError("Invalid evidence row")
-        pid, pos, final, points, snaps, kicks, nfl, opportunity, relevant, reason, team, game = values
-        row = PlayerWeek(pid, pos, WeekEvidence(week, final, points, snaps, kicks, nfl, opportunity),
+        pid, pos, final, points, snaps, kicks, nfl, opportunity, relevant, reason, team, game, td = values
+        row = PlayerWeek(pid, pos, WeekEvidence(week, final, points, snaps, kicks, nfl, opportunity, td),
                          reason, team, game)
         normalized = row.row()
         if type(relevant) is not type(normalized[8]) or relevant != normalized[8]:
@@ -147,12 +147,26 @@ def _decode_week(identity: Identity, week: int, raw: bytes) -> dict[str, PlayerW
     return result
 
 
+# Public field names map to the central core's one split projection.
+TOUCHDOWN_VIEW_FIELDS = (
+    ("TouchdownPoints", "touchdown_points"),
+    ("NonTouchdownPoints", "non_touchdown_points"),
+    ("RelevantTouchdownPoints", "relevant_touchdown_points"),
+    ("RelevantNonTouchdownPoints", "relevant_non_touchdown_points"),
+    ("TouchdownPointsPerGame", "touchdown_points_per_game"),
+    ("NonTouchdownPointsPerGame", "non_touchdown_points_per_game"),
+    ("TouchdownPointsPerPotentialGame", "touchdown_points_per_potential_game"),
+    ("NonTouchdownPointsPerPotentialGame", "non_touchdown_points_per_potential_game"),
+    ("TouchdownPointShare", "touchdown_point_share"),
+)
+TD_COVERAGE_COLUMNS = ("UnknownTouchdownWeeks", "UnknownRelevantTouchdownWeeks")
+
 VIEW_COLUMNS = ("CanonicalPlayerID", "Position", "Coverage", "KnownPoints",
                 "KnownRelevantPoints", "TotalPoints", "RelevantPoints", "FantasyGames",
                 "NFLGames", "RosterOpportunityGames", "MissingPointsWeeks",
                 "UnknownFantasyWeeks", "UnknownNFLWeeks", "UnknownOpportunityWeeks",
                 "NonRelevantScoringWeeks", "PointsPerGame", "PointsPerPotentialGame",
-                "PerformanceScore")
+                "PerformanceScore") + tuple(name for name, _ in TOUCHDOWN_VIEW_FIELDS) + TD_COVERAGE_COLUMNS
 
 
 def _facts(identity: Identity, through_week: int, last_regular_week: int, player_id: str,
@@ -181,11 +195,14 @@ def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], c
             continue
         position = next(iter(positions))
         f = _facts(identity, cut, last_regular_week, pid, position, rows)
+        split = f.touchdown_metrics
         result.append([pid, position, f.coverage, f.known_points, f.known_relevant_points,
                        f.total_points, f.relevant_points, f.fantasy_games, f.nfl_games,
                        f.roster_opportunity_games, f.missing_points_weeks, f.unknown_fantasy_weeks,
                        f.unknown_nfl_weeks, f.unknown_opportunity_weeks, f.non_relevant_scoring_weeks,
-                       f.points_per_game, f.points_per_potential_game, f.performance_score])
+                       f.points_per_game, f.points_per_potential_game, f.performance_score,
+                       *[split[key] for _, key in TOUCHDOWN_VIEW_FIELDS],
+                       f.unknown_touchdown_weeks, f.unknown_relevant_touchdown_weeks])
     return result
 
 
@@ -260,6 +277,29 @@ def _read_index(base: Path, identity: Identity) -> dict:
     return index
 
 
+def _validate_touchdown_view(row: list, cut: int) -> None:
+    """Check split semantics even when the compact reader does not open shards."""
+    values = dict(zip(VIEW_COLUMNS, row))
+    for numerator, count, total in (("TouchdownPoints", "UnknownTouchdownWeeks", "TotalPoints"),
+                                    ("RelevantTouchdownPoints", "UnknownRelevantTouchdownWeeks", "RelevantPoints")):
+        unknown = _number(values[count], 0, cut)
+        value = values[numerator]
+        if (value is None) != (unknown > 0) or (value is not None and values[total] is None):
+            raise ValueError("Invalid touchdown numerator coverage")
+    for field in ("TotalPoints", "RelevantPoints", *[name for name, _ in TOUCHDOWN_VIEW_FIELDS]):
+        value = values[field]
+        if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
+            raise ValueError("Invalid touchdown view number")
+    for field in ("FantasyGames", "RosterOpportunityGames"):
+        if values[field] is not None:
+            _number(values[field], 0, cut)
+    actual = touchdown_metrics(values["TotalPoints"], values["RelevantPoints"], values["TouchdownPoints"],
+                               values["RelevantTouchdownPoints"], values["FantasyGames"],
+                               values["RosterOpportunityGames"])
+    if any(values[field] != actual[key] for field, key in TOUCHDOWN_VIEW_FIELDS):
+        raise ValueError("Invalid touchdown view split")
+
+
 def read_view(derived_root: Path, identity: Identity, through_week: int) -> dict:
     """Read the exact compact materialized view; never substitute a different cutoff.
 
@@ -303,6 +343,8 @@ def read_view(derived_root: Path, identity: Identity, through_week: int) -> dict
                     raise ValueError("Ambiguous view must not expose metrics")
             elif row[1] not in POSITIONS or row[2] not in ("complete", "partial", "unavailable"):
                 raise ValueError("Invalid view row position or coverage")
+            else:
+                _validate_touchdown_view(row, cut)
             previous = row[0]
         selected = window
     return {**identity.header(), "Columns": list(VIEW_COLUMNS), **selected}

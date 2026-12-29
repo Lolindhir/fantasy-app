@@ -173,14 +173,30 @@ def render_history(document: dict[str, Any], display: PlayerDisplay, team_by_sea
         rendered = []
         for entry in entries:
             latest = max(season["Season"] for season in entry["Seasons"])
-            shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], latest)}
+            shown = {**entry, **display.lookup(entry["CanonicalPlayerID"], latest), "NflTeam": display.profile(entry["CanonicalPlayerID"]).get("Team")}
             shown["Seasons"] = [
                 {**season, "Weeks": [{**w, "TeamID": _team(team_by_season[season["Season"]], w.get("CanonicalLeagueRosterID"))} for w in season.get("Weeks", [])]}
                 for season in entry["Seasons"]
             ]
             rendered.append(shown)
         positions[position] = rendered
-    return {**document, "Positions": positions}
+    return {**document, "Positions": positions, "MostAppearances": rank_appearances(positions)}
+
+
+def rank_appearances(positions: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
+    """All-time ranking of weekly best-lineup appearances over all positions (shared places, starter points as first tiebreak, top ten places)."""
+    rows = [entry for entries in positions.values() for entry in entries if entry.get("Appearances", 0) > 0]
+    rows.sort(key=lambda entry: (-entry.get("Appearances", 0), -entry.get("Points", 0), str(entry.get("Name") or ""), entry["CanonicalPlayerID"]))
+    keys = [(entry.get("Appearances", 0), entry.get("Points", 0)) for entry in rows]
+    ranked = []
+    for entry, key in zip(rows, keys):
+        place = keys.index(key) + 1
+        if place > 10:
+            break
+        ranked.append({"Place": place, "CanonicalPlayerID": entry["CanonicalPlayerID"], "PlayerID": entry.get("PlayerID"), "Name": entry.get("Name"),
+                       "Picture": entry.get("Picture"), "Position": entry.get("Position"), "NflTeam": entry.get("NflTeam"),
+                       "Appearances": entry.get("Appearances", 0), "PlayoffAppearances": entry.get("PlayoffAppearances", 0), "Points": entry.get("Points", 0)})
+    return ranked
 
 
 def build(repo_root: Path, league_id: str, season: int, display: PlayerDisplay, products: dict[int, Path]) -> dict[str, Any]:

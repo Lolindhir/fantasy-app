@@ -103,6 +103,17 @@ class ModelAndCatalog(unittest.TestCase):
             player_honor_history_v1.compute([("a", "bogus")])
 
 
+class RankPlayerHonorsTests(unittest.TestCase):
+    def test_competition_places_and_zero_counts_dropped(self) -> None:
+        from league_standings_app_publish import rank_player_honors
+        keys = ("championship-ring-starter", "championship-ring-roster")
+
+        def honor(cid: str, starter: int, roster: int) -> dict:
+            return {"CanonicalPlayerID": cid, "Subject": {"Name": cid}, "Counts": {keys[0]: starter, keys[1]: roster}}
+        ranked = rank_player_honors([honor("a", 1, 1), honor("b", 2, 0), honor("c", 1, 0), honor("d", 0, 0)], keys)
+        self.assertEqual([("a", 1), ("b", 1), ("c", 3)], [(r["CanonicalPlayerID"], r["Place"]) for r in ranked])
+
+
 if __name__ == "__main__":
     unittest.main()
 
@@ -157,7 +168,7 @@ class PlayerDisplayAttachTests(unittest.TestCase):
                                                          {"Subject": dict(team), "Period": {"Season": 2025}}]}]
         with mock.patch("derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo", return_value=Index()):
             out = app.attach_player_display(standings, Path("."), "x", 2026)
-        self.assertEqual({"Kind": "player", "CanonicalPlayerID": "c1", "PlayerID": "s2026", "Name": "N", "Picture": "p", "Position": "WR"},
+        self.assertEqual({"Kind": "player", "CanonicalPlayerID": "c1", "PlayerID": "s2026", "Name": "N", "Picture": "p", "Position": "WR", "NflTeam": None},
                          out[0]["PlayerHonors"][0]["Subject"])
         self.assertEqual("s2025", out[1]["SeasonHonors"][0]["Subject"]["PlayerID"])
         self.assertEqual(team, out[1]["SeasonHonors"][1]["Subject"])

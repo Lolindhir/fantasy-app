@@ -24,10 +24,26 @@ export interface BestTeamsHistoryEntry {
   PlayerID?: string | null;
   Name?: string | null;
   Picture?: string | null;
+  NflTeam?: string | null;
   Seasons: BestTeamsHistorySeasonWeeks[];
 }
 
+/** One row of the published all-time ranking of weekly best-lineup appearances over all positions. */
+export interface BestTeamsMostAppearancesRow {
+  Place: number;
+  CanonicalPlayerID: string;
+  PlayerID: string | null;
+  Name: string | null;
+  Picture: string | null;
+  Position: string | null;
+  NflTeam: string | null;
+  Appearances: number;
+  PlayoffAppearances: number;
+  Points: number;
+}
+
 export interface BestTeamsHistoryReadModel {
+  MostAppearances?: BestTeamsMostAppearancesRow[];
   ContractVersion: number;
   Product: string;
   CanonicalLeagueID: string;

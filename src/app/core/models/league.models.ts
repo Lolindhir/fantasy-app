@@ -100,6 +100,23 @@ export interface SeasonAwardOccurrence {
 
 export type StandingAward = SeasonAwardOccurrence;
 
+/** Player subject of a season honor (player of the season, championship ring); display fields come from the publisher. */
+export interface SeasonPlayerSubject {
+  Kind: 'player';
+  Season: number;
+  TeamID: number;
+  CanonicalPlayerID: string | null;
+  PlayerID: string | null;
+  Name?: string | null;
+  Picture?: string | null;
+  Position?: string | null;
+  NflTeam?: string | null;
+}
+
+export interface SeasonPlayerHonorOccurrence extends Omit<SeasonAwardOccurrence, 'Subject'> {
+  Subject: SeasonPlayerSubject;
+}
+
 /** Validated and centrally ranked regular-season standing after one scored week. */
 export interface StandingWeekTeam {
   TeamID: number;
@@ -157,6 +174,35 @@ export interface Standing {
   AwardLegend?: StandingAwardLegend[];
   /** AllTime-only season award counts per manager; absent in older App publications. */
   ManagerAwards?: ManagerAwardRow[];
+  /** Season: giant slayer / player of the season occurrences. AllTime: per-manager counts incl. championship rings. Absent before awards-v5. */
+  SeasonHonors?: Array<SeasonAwardOccurrence | SeasonPlayerHonorOccurrence | ManagerAwardRow>;
+  /** Season: the winner of each position award. AllTime: per-manager counts of these awards. Absent before awards-v7. */
+  PositionAwards?: Array<SeasonAwardOccurrence | ManagerAwardRow>;
+  /** AllTime only: per-player honor counts (player of the season, championship rings split starter / roster). */
+  PlayerHonors?: PlayerHonorRow[];
+  /** AllTime only: ranked top places per honor group, published (competition ranks, ties share a place). */
+  PlayerHonorRankings?: { 'championship-rings'?: PlayerHonorRankingRow[] };
+}
+
+export interface PlayerHonorRankingRow {
+  Place: number;
+  CanonicalPlayerID: string | null;
+  PlayerID: string | null;
+  Name: string | null;
+  Picture: string | null;
+  Position: string | null;
+  NflTeam: string | null;
+  Count: number;
+  Counts: Record<string, number>;
+}
+
+/** Published per-player honor counts (Standings AllTime). Display only, never recounted. */
+export interface PlayerHonorRow {
+  CanonicalPlayerID: string;
+  Subject: Omit<SeasonAwardSubject, 'Kind' | 'CanonicalPlayerID' | 'PlayerID'> & { Kind: 'player' | 'team'; CanonicalPlayerID: string | null; PlayerID: string | null }
+    & Partial<Pick<SeasonPlayerSubject, 'Name' | 'Picture' | 'Position' | 'NflTeam'>>;
+  Count: number;
+  Counts: Record<string, number>;
 }
 
 export interface RawLeague {
