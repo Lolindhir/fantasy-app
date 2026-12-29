@@ -77,7 +77,7 @@ layers:
       Issue #986 step 4); all consumers read it. Contract: .ai-context/manual/league-metadata.yaml.
     owns:
       - Provider league ID, owners, draft configuration and draft IDs
-      - per-season calendar dates (Cap Deadline) and the model choice per season
+      - per-season calendar dates (Cap Deadline) and the model choice per season (analytical models uniform across all seasons, ADR-127; only Lifecycle may vary)
     doesNotOwn:
       - calculation logic and model parameters (central, league-independent models, Issue #919)
       - generated or synced data; no workflow writes into data-meta
@@ -760,7 +760,7 @@ playerValuationSharedDerived:
       - salary-cap-v1
       - grading-v1
   rules:
-    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
+    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054); analytical model kinds must name one version for all seasons (ADR-127), only Lifecycle may vary.
     - A model is immutable after its first productive use; changes are new versions.
     - Until the cutover (#919 step 5) RequestPlayers.ps1 and RequestLeague.ps1 stay productive and public/data contracts stay unchanged.
 
@@ -811,7 +811,7 @@ leagueStandingsSharedDerived:
     - tools/derived_data_lib/weekly_recaps.py neutral team order (formerly RequestWeeklyRecaps.ps1) and tools/league_history_sources.py draft order (after the cutover)
     - Fantasy Operations and Fantasy Management later
   rules:
-    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
+    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054); analytical model kinds must name one version for all seasons (ADR-127), only Lifecycle may vary.
     - Table and placement values remain unchanged; C4 (ADR-101) delivers neutral award occurrences and persisted history through the shared renderer.
 
 leagueAwardsSharedDerived:
