@@ -176,6 +176,8 @@ def prepare_league(repo: Path, out: Path, league_id: str, scope: str, *,
     path = profile_directory(out, league_id) / "profiles.json"
     if path.resolve() != path:
         raise ValueError("Symlink in catalogue path")
+    if scope == "current" and out == data_derived_dir(repo) and not path.is_file():
+        raise ValueError("PlayerPerformance requires all-demand first publication before current refresh")
     candidates = []
     for identity, profile_season in catalogue.requests(scope).items():
         start = perf_counter()

@@ -617,11 +617,11 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name)
 
-    def row(self, week, points=0, snaps=0, played=False, opportunity=False, pid="p", position="WR"):
+    def row(self, week, points=0, snaps=0, played=False, opportunity=False, pid="p", position="WR", td=None):
         from derived_data_lib.player_performance import WeekEvidence
         from derived_data_lib.player_performance_product import PlayerWeek
 
-        return PlayerWeek(pid, position, WeekEvidence(week, True, points, snaps, 0, played, opportunity),
+        return PlayerWeek(pid, position, WeekEvidence(week, True, points, snaps, 0, played, opportunity, td),
                           "fixture", "AAA", "game")
 
     def encoded(self, week, *rows):
@@ -640,6 +640,66 @@ class PlayerPerformanceProductTests(unittest.TestCase):
     def reader(self, week):
         from derived_data_lib.player_performance_product import Reader
         return Reader(self.root, self.identity, week)
+
+    def test_v2_touchdown_roundtrip_and_v1_schema_rejection(self):
+        from derived_data_lib.player_performance_product import read_view, season_files, _json
+        week = self.encoded(1, self.row(1, 4, 1, True, True, td=6))
+        self.assertEqual(2, json.loads(week)["ContractVersion"])
+        self.assertEqual("v2", self.identity.path(self.root).parts[-3])
+        self.write({1: week, 2: self.encoded(2, self.row(2, opportunity=True, td=0))},
+                   view_cutoffs=(1,))
+        facts = self.reader(2).facts("p", "WR")
+        raw_week = self.reader(2).weeks[1]["p"].evidence
+        self.assertEqual((6, -2, 1.5), (raw_week.touchdown_points, raw_week.non_touchdown_points,
+                                        raw_week.touchdown_point_share))
+        cover = read_view(self.root, self.identity, 2)
+        view = dict(zip(cover["Columns"], cover["Rows"][0]))
+        self.assertEqual((6, -2, 6, 3, 1.5, 0), (view["TouchdownPoints"], view["NonTouchdownPoints"],
+                         view["TouchdownPointsPerGame"], view["TouchdownPointsPerPotentialGame"],
+                         view["TouchdownPointShare"], view["UnknownTouchdownWeeks"]))
+        self.assertEqual(facts.touchdown_metrics["non_touchdown_points_per_potential_game"],
+                         view["NonTouchdownPointsPerPotentialGame"])
+        v1 = json.loads(week)
+        v1["ContractVersion"] = 1
+        v1["Columns"].pop()
+        v1["Rows"][0].pop()
+        with self.assertRaisesRegex(ValueError, "identity"):
+            season_files(self.identity, {1: _json(v1)}, last_regular_week=3)
+        v1["ContractVersion"] = 2
+        with self.assertRaisesRegex(ValueError, "contract"):
+            season_files(self.identity, {1: _json(v1)}, last_regular_week=3)
+
+    def test_v2_view_rejects_split_inconsistency_with_matching_checksum(self):
+        from derived_data_lib.player_performance_product import read_view, _json, _hash
+        self.write({1: self.encoded(1, self.row(1, 4, 1, True, True, td=6))})
+        base = self.identity.path(self.root)
+        view = json.loads((base / "views.json").read_bytes())
+        view["Windows"][0]["Rows"][0][view["Columns"].index("NonTouchdownPoints")] = 100
+        raw = _json(view)
+        (base / "views.json").write_bytes(raw)
+        index = json.loads((base / "index.json").read_bytes())
+        index["Views"]["Hash"] = _hash(raw)
+        (base / "index.json").write_bytes(_json(index))
+        with self.assertRaisesRegex(ValueError, "touchdown view split"):
+            read_view(self.root, self.identity, 1)
+
+    def test_v2_first_production_publication_cannot_be_current_only(self):
+        from unittest.mock import patch
+        from data_roots import data_derived_dir
+        from player_performance_profiles import Catalogue, Profile, prepare_league
+        repo = self.root
+        output = data_derived_dir(repo)
+        old_catalogue = output / "player-performance" / "test-league" / "v1" / "profiles.json"
+        old_catalogue.parent.mkdir(parents=True)
+        old_catalogue.write_bytes(b"untouched V1")
+        catalogue = Catalogue("test-league", 2024, (Profile(2024, self.identity.settings_hash, 17, 1),))
+        with patch("player_performance_profiles.discover", return_value=catalogue), \
+             patch("player_performance_profiles.build_season") as build:
+            with self.assertRaisesRegex(ValueError, "all-demand first publication"):
+                prepare_league(repo, output, "test-league", "current")
+            build.assert_not_called()
+        self.assertEqual(b"untouched V1", old_catalogue.read_bytes())
+        self.assertFalse((output / "player-performance" / "test-league" / "v2").exists())
 
     def test_candidate_profiles_deduplicate_hash_but_keep_distinct_league_windows(self):
         from player_performance_profiles import Catalogue, Profile, read_catalogue, open_league_window
@@ -713,6 +773,8 @@ class PlayerPerformanceProductTests(unittest.TestCase):
                                       {"dev": av}, schedule, True, {}, {"ambiguous"})
         by_id = {r.player_id: r for r in rows}
         self.assertEqual(0, by_id["dev"].evidence.points)
+        self.assertEqual(0, by_id["dev"].evidence.touchdown_points)
+        self.assertIsNone(by_id["missing"].evidence.touchdown_points)
         self.assertIs(by_id["dev"].evidence.opportunity, False)
         self.assertIsNone(by_id["missing"].evidence.points)
         self.assertFalse(by_id["ambiguous"].evidence.final)
@@ -846,6 +908,7 @@ class PlayerPerformanceProductTests(unittest.TestCase):
             revised = build_season(self.root, "test-league", 2024, 2024, reuse_root=self.root)
             self.assertEqual((2,), revised.scored_weeks)
             self.assertEqual({2}, score.call_args.args[3])
+            self.assertTrue(score.call_args.kwargs["include_touchdown_points"])
             self.assertEqual(candidate.files["weeks/01.json"], revised.files["weeks/01.json"])
             self.assertNotEqual(candidate.files["weeks/02.json"], revised.files["weeks/02.json"])
             with self.assertRaisesRegex(ValueError, "source revision changed"):

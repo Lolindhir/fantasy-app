@@ -111,7 +111,8 @@ def _qualified_rows(week, positions, availability, schedule, snap_covered, score
     counts = Counter()
     for pid, position in sorted(positions.items()):
         av = availability.get(pid)
-        evidence = qualify_week(week, True, scored.get(pid), av, schedule, snap_covered, pid in ambiguous)
+        evidence = qualify_week(week, True, scored.get(pid), av, schedule, snap_covered, pid in ambiguous,
+                                include_touchdown_points=True)
         if evidence.opportunity is False and (relevant_game(position, evidence) is True or evidence.nfl_played is True):
             # Contradictory inputs must not invalidate unrelated players.
             evidence = qualify_week(week, False, None, None, schedule, snap_covered)
@@ -127,7 +128,7 @@ def _qualified_rows(week, positions, availability, schedule, snap_covered, score
 
 # Explicit version plus implementation receipts: a changed scorer/qualification
 # cannot silently reuse previously scored weekly evidence even if inputs match.
-EVIDENCE_REVISION = 1
+EVIDENCE_REVISION = 2
 
 
 def evidence_revision() -> str:
@@ -284,7 +285,8 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
         wanted = set().union(*(inputs.positions[w].keys() for w in changed))
         ambiguous = {}
         weekly, unsupported, _ = scoring.build_weekly_scores(
-            repo_root, (nfl_season,), nfl_season, changed, wanted, inputs.settings, ambiguous)
+            repo_root, (nfl_season,), nfl_season, changed, wanted, inputs.settings, ambiguous,
+            include_touchdown_points=True)
         if unsupported:
             raise ValueError(f"Unsupported candidate scoring: {unsupported}")
         for week in sorted(changed):

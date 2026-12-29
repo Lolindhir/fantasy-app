@@ -36,6 +36,14 @@ class CleanRootProbeTests(unittest.TestCase):
         self.calls: list[tuple] = []
         self.hooks: dict = {}
 
+    def test_player_performance_restore_excludes_only_inert_v1_rollback(self):
+        for version in ("v1", "v2", "unexpected"):
+            self.publish(f"player-performance/{LEAGUE}/{version}/profiles.json", version)
+        files = probe._files(self.root, (probe.PLAYER_PERFORMANCE, LEAGUE))
+        self.assertEqual({"v2/profiles.json", "unexpected/profiles.json"}, set(files))
+        self.assertEqual("v1", (self.root / "data-derived" / "player-performance" /
+                                LEAGUE / "v1" / "profiles.json").read_text())
+
     def add_league(self, league: str):
         meta = self.root / "data-meta" / league
         meta.mkdir(parents=True, exist_ok=True)

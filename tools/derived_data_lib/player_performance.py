@@ -14,7 +14,7 @@ from typing import Mapping, Sequence
 from .fantasy_participation import is_fantasy_game
 from .models._common import dotnet_round, require_finite, sequential_sum
 
-CONTRACT_VERSION = 1
+CONTRACT_VERSION = 2
 
 
 @dataclass(frozen=True)
@@ -206,6 +206,8 @@ def _validate(row: WeekEvidence) -> None:
     if row.touchdown_points is not None:
         if not row.final or row.points is None:
             raise ValueError("Touchdown contribution requires final total-point evidence")
+        if row.nfl_played is False and row.touchdown_points != 0:
+            raise ValueError("Touchdown contribution contradicts known no-game evidence")
         _residual(row.points, row.touchdown_points)
 
 
