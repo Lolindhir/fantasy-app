@@ -14,10 +14,12 @@ from typing import Mapping, Sequence
 
 from .player_performance import (
     CONTRACT_VERSION, PerformanceFacts, WeekEvidence, Window, _validate, aggregate,
-    relevant_game, touchdown_metrics,
+    relevant_game, touchdown_metrics, season_window_reference, rate, qualified_score,
 )
 
 PRODUCT = "player-performance"
+# Internal V2 denominator-bugfix receipt. Pre-fix V2 had no revision field.
+CONTRACT_REVISION = 2
 POSITIONS = frozenset(("QB", "RB", "WR", "TE", "K"))
 
 
@@ -66,7 +68,7 @@ class Identity:
         return profile_directory(derived_root, self.league_id) / _digest(self.settings_hash) / str(self.nfl_season)
 
     def header(self) -> dict:
-        return {"Product": PRODUCT, "ContractVersion": CONTRACT_VERSION,
+        return {"Product": PRODUCT, "ContractVersion": CONTRACT_VERSION, "ContractRevision": CONTRACT_REVISION,
                 "CanonicalLeagueID": self.league_id, "SettingsHash": self.settings_hash,
                 "NFLSeason": self.nfl_season}
 
@@ -157,6 +159,8 @@ TOUCHDOWN_VIEW_FIELDS = (
     ("NonTouchdownPointsPerGame", "non_touchdown_points_per_game"),
     ("TouchdownPointsPerPotentialGame", "touchdown_points_per_potential_game"),
     ("NonTouchdownPointsPerPotentialGame", "non_touchdown_points_per_potential_game"),
+    ("TouchdownPointsPerRosterOpportunityGame", "touchdown_points_per_roster_opportunity_game"),
+    ("NonTouchdownPointsPerRosterOpportunityGame", "non_touchdown_points_per_roster_opportunity_game"),
     ("TouchdownPointShare", "touchdown_point_share"),
 )
 TD_COVERAGE_COLUMNS = ("UnknownTouchdownWeeks", "UnknownRelevantTouchdownWeeks")
@@ -166,20 +170,30 @@ VIEW_COLUMNS = ("CanonicalPlayerID", "Position", "Coverage", "KnownPoints",
                 "NFLGames", "RosterOpportunityGames", "MissingPointsWeeks",
                 "UnknownFantasyWeeks", "UnknownNFLWeeks", "UnknownOpportunityWeeks",
                 "NonRelevantScoringWeeks", "PointsPerGame", "PointsPerPotentialGame",
-                "PerformanceScore") + tuple(name for name, _ in TOUCHDOWN_VIEW_FIELDS) + TD_COVERAGE_COLUMNS
+                "PerformanceScore", "SeasonWindowGames", "PointsPerSeasonWindowGame",
+                "PointsPerRosterOpportunityGame") + tuple(name for name, _ in TOUCHDOWN_VIEW_FIELDS) + TD_COVERAGE_COLUMNS
 
 
 def _facts(identity: Identity, through_week: int, last_regular_week: int, player_id: str,
-           position: str, rows: Sequence[PlayerWeek], season_window_games: int | None = None) -> PerformanceFacts:
+           position: str, rows: Sequence[PlayerWeek], team_games: Mapping[str, int]) -> PerformanceFacts:
     if position not in POSITIONS or any(row.position != position for row in rows):
         raise ValueError("Different or unsupported weekly position; explicit position policy required")
+    # A season player may have rostered, non-rostered or unknown weeks. Only
+    # accepted, as-of player evidence qualifies the season. A missing row stays
+    # unknown; the last documented team is a schedule reference, not exposure.
+    accepted = sorted((row for row in rows if row.evidence.final), key=lambda row: row.evidence.week)
+    teams = [row.team for row in accepted if row.team in team_games]
+    eligible = bool(teams or any(row.evidence.nfl_played is True or
+                                relevant_game(position, row.evidence) is True for row in accepted))
+    season_window_games = season_window_reference(team_games, through_week,
+        career_eligible=True if eligible else None, reference_team=teams[-1] if teams else None)
     return aggregate(Window(identity.league_id, identity.settings_hash, identity.nfl_season,
                             through_week, player_id, position, through_week == last_regular_week,
                             season_window_games), [row.evidence for row in rows])
 
 
 def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], cut: int,
-               last_regular_week: int) -> list:
+               last_regular_week: int, team_games: Mapping[str, int]) -> list:
     by_player: dict[str, list[PlayerWeek]] = {}
     for week, players in weeks.items():
         if week <= cut:
@@ -194,20 +208,22 @@ def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], c
             result.append([pid, None, "position-ambiguous"] + [None] * (len(VIEW_COLUMNS) - 3))
             continue
         position = next(iter(positions))
-        f = _facts(identity, cut, last_regular_week, pid, position, rows)
+        f = _facts(identity, cut, last_regular_week, pid, position, rows, team_games)
         split = f.touchdown_metrics
         result.append([pid, position, f.coverage, f.known_points, f.known_relevant_points,
                        f.total_points, f.relevant_points, f.fantasy_games, f.nfl_games,
                        f.roster_opportunity_games, f.missing_points_weeks, f.unknown_fantasy_weeks,
                        f.unknown_nfl_weeks, f.unknown_opportunity_weeks, f.non_relevant_scoring_weeks,
                        f.points_per_game, f.points_per_potential_game, f.performance_score,
+                       f.season_window_games, f.points_per_season_window_game, f.points_per_roster_opportunity_game,
                        *[split[key] for _, key in TOUCHDOWN_VIEW_FIELDS],
                        f.unknown_touchdown_weeks, f.unknown_relevant_touchdown_weeks])
     return result
 
 
 def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
-                 last_regular_week: int, view_cutoffs: Sequence[int] = ()) -> dict[str, bytes]:
+                 last_regular_week: int, view_cutoffs: Sequence[int] = (),
+                 schedule_counts: Mapping[int, Mapping[str, int]] | None = None) -> dict[str, bytes]:
     """Build a deterministic complete set of files, to be staged by a future materializer.
 
     Only the contiguous source-final regular-season prefix may be published.
@@ -232,16 +248,34 @@ def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
     requested = {_number(cut, 0, 25) for cut in view_cutoffs}
     end = len(ordered)
     available = sorted({end} | {cut for cut in requested if cut <= end})
+    if schedule_counts is None or set(schedule_counts) != set(range(end + 1)):
+        raise ValueError("Missing exact season-window schedule counts")
+    team_games = [dict(schedule_counts[cut]) for cut in range(end + 1)]
+    _validate_schedule_counts(team_games, end)
     views = _json({**identity.header(), "Columns": list(VIEW_COLUMNS),
                    "Windows": [{"ThroughWeek": cut, "SeasonComplete": cut == last_regular_week,
-                                "Rows": _view_rows(identity, decoded, cut, last_regular_week)}
+                                "Rows": _view_rows(identity, decoded, cut, last_regular_week, team_games[cut])}
                                for cut in available]})
     files["views.json"] = views
     files["index.json"] = _json({**identity.header(), "LastRegularWeek": last_regular_week,
-                                 "ThroughWeek": end, "Weeks": manifest,
+                                 "ThroughWeek": end, "Weeks": manifest, "SeasonWindowTeamGames": team_games,
                                  "Views": {"Hash": _hash(views), "Cutoffs": available,
                                            "UnavailableCutoffs": sorted(requested - set(available))}})
     return files
+
+
+def _validate_schedule_counts(counts, end: int) -> None:
+    if not isinstance(counts, list) or len(counts) != end + 1:
+        raise ValueError("Invalid season-window schedule inventory")
+    previous = None
+    for cut, team_games in enumerate(counts):
+        if not isinstance(team_games, dict) or not team_games or any(not isinstance(team, str) or not team or
+                type(n) is not int or not 0 <= n <= cut for team, n in team_games.items()):
+            raise ValueError("Invalid season-window schedule counts")
+        if previous is not None and (team_games.keys() != previous.keys() or
+                any(n - previous[t] not in (0, 1) for t, n in team_games.items())):
+            raise ValueError("Noncontiguous season-window schedule counts")
+        previous = team_games
 
 
 def _read_index(base: Path, identity: Identity) -> dict:
@@ -252,10 +286,11 @@ def _read_index(base: Path, identity: Identity) -> dict:
         raise ValueError("Index identity mismatch")
     last = _number(index.get("LastRegularWeek"), 1, 25)
     end = _number(index.get("ThroughWeek"), 0, last)
+    _validate_schedule_counts(index.get("SeasonWindowTeamGames"), end)
     entries = index.get("Weeks")
     if not isinstance(entries, list) or len(entries) != end:
         raise ValueError("Invalid index week inventory")
-    if (set(index) != set(identity.header()) | {"LastRegularWeek", "ThroughWeek", "Weeks", "Views"}
+    if (set(index) != set(identity.header()) | {"LastRegularWeek", "ThroughWeek", "Weeks", "Views", "SeasonWindowTeamGames"}
             or _json(index) != index_raw):
         raise ValueError("Noncanonical index encoding")
     for week, entry in enumerate(entries, 1):
@@ -290,14 +325,20 @@ def _validate_touchdown_view(row: list, cut: int) -> None:
         value = values[field]
         if value is not None and (isinstance(value, bool) or not isinstance(value, (int, float))):
             raise ValueError("Invalid touchdown view number")
-    for field in ("FantasyGames", "RosterOpportunityGames"):
+    for field in ("FantasyGames", "RosterOpportunityGames", "SeasonWindowGames"):
         if values[field] is not None:
             _number(values[field], 0, cut)
     actual = touchdown_metrics(values["TotalPoints"], values["RelevantPoints"], values["TouchdownPoints"],
                                values["RelevantTouchdownPoints"], values["FantasyGames"],
-                               values["RosterOpportunityGames"])
+                               values["RosterOpportunityGames"], season_window=values["SeasonWindowGames"])
     if any(values[field] != actual[key] for field, key in TOUCHDOWN_VIEW_FIELDS):
         raise ValueError("Invalid touchdown view split")
+    relevant = values["RelevantPoints"]
+    window_rate = rate(relevant, values["SeasonWindowGames"])
+    if (values["PointsPerPotentialGame"] != window_rate or values["PointsPerSeasonWindowGame"] != window_rate
+            or values["PointsPerRosterOpportunityGame"] != rate(relevant, values["RosterOpportunityGames"])
+            or values["PerformanceScore"] != qualified_score(relevant, values["FantasyGames"], values["SeasonWindowGames"])):
+        raise ValueError("Invalid performance view denominator or score")
 
 
 def read_view(derived_root: Path, identity: Identity, through_week: int) -> dict:
@@ -364,6 +405,7 @@ class Reader:
         last = index["LastRegularWeek"]
         _number(through_week, 0, index["ThroughWeek"])
         self.through_week = through_week
+        self.team_games = index["SeasonWindowTeamGames"][through_week]
         self.last_regular_week = last
         self.season_complete = through_week == last
         self.weeks = {}
@@ -378,8 +420,7 @@ class Reader:
                 raise ValueError("Week row count mismatch")
             self.weeks[week] = rows
 
-    def facts(self, player_id: str, position: str, *,
-              season_window_games: int | None = None) -> PerformanceFacts:
+    def facts(self, player_id: str, position: str) -> PerformanceFacts:
         rows = [players[player_id] for players in self.weeks.values() if player_id in players]
         return _facts(self.identity, self.through_week, self.last_regular_week, player_id,
-                      position, rows, season_window_games)
+                      position, rows, self.team_games)
