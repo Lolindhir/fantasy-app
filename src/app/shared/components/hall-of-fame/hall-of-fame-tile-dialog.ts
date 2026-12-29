@@ -1,13 +1,14 @@
 import { NgFor, NgIf } from '@angular/common';
-import { Component, DestroyRef, Injector, inject } from '@angular/core';
+import { Component, Injector, inject } from '@angular/core';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 
 import { GlyphComponent } from '../glyph/glyph';
-import { PlayerDetailDialogService } from '../../services/player-detail-dialog.service';
+import { PlayerIdentityComponent } from '../player-identity/player-identity';
 import { DEFAULT_TEAM_AVATAR_SRC } from '../../utils/championship.util';
-import type { HallOfFameDetailRow, HallOfFameHighlight } from '../../utils/hall-of-fame-view.util';
+import type { ReducedPlayerIdentity } from '../../services/player-detail-dialog.service';
+import type { HallOfFameDetailRow, HallOfFameHighlight, HallOfFamePlayerIdentity } from '../../utils/hall-of-fame-view.util';
 
 export interface HallOfFameTileDialogData {
   highlight: HallOfFameHighlight;
@@ -17,7 +18,7 @@ export interface HallOfFameTileDialogData {
 @Component({
   selector: 'app-hall-of-fame-tile-dialog',
   standalone: true,
-  imports: [NgFor, NgIf, MatDialogModule, MatButtonModule, MatIconModule, GlyphComponent],
+  imports: [NgFor, NgIf, MatDialogModule, MatButtonModule, MatIconModule, GlyphComponent, PlayerIdentityComponent],
   template: `
     <div class="tile-dialog">
       <button mat-icon-button mat-dialog-close cdkFocusInitial class="tile-dialog__close" aria-label="Close">
@@ -25,17 +26,19 @@ export interface HallOfFameTileDialogData {
       </button>
       <h2 class="tile-dialog__title"><app-glyph [glyph]="data.highlight.icon"></app-glyph> {{ data.highlight.title }}</h2>
       <p class="tile-dialog__text" *ngIf="data.highlight.detail?.description as text">{{ text }}</p>
-      <p class="tile-dialog__note" *ngIf="playerOpenError" role="status">Player details could not be loaded. Please try again.</p>
       <ng-container *ngFor="let group of groups()">
         <h3 class="tile-dialog__scope" *ngIf="groups().length > 1">{{ group.scope }}</h3>
         <ol class="tile-dialog__list" [attr.aria-label]="group.scope + ' top list'">
           <li *ngFor="let row of group.rows" class="tile-dialog__row">
             <span class="tile-dialog__place">{{ row.place }}.</span>
             <span class="tile-dialog__who">
-              <button type="button" class="tile-dialog__identity" [disabled]="!isInteractive(row)" (click)="open(row)">
-                <img class="tile-dialog__logo" [class.tile-dialog__logo--round]="!!row.player" [src]="row.logo || defaultLogo" alt="" loading="lazy" />
-                <span class="tile-dialog__name">{{ row.name }}</span>
-              </button>
+              <app-player-identity *ngIf="row.player as p; else teamRow" [reference]="reference(p)"></app-player-identity>
+              <ng-template #teamRow>
+                <button type="button" class="tile-dialog__identity" [disabled]="!row.teamInteractive" (click)="open(row)">
+                  <img class="tile-dialog__logo" [src]="row.logo || defaultLogo" alt="" loading="lazy" />
+                  <span class="tile-dialog__name">{{ row.name }}</span>
+                </button>
+              </ng-template>
               <span class="tile-dialog__sub">{{ row.subtitle ? row.subtitle + ' · ' : '' }}{{ row.context }}</span>
             </span>
             <strong class="tile-dialog__value">{{ row.value }}</strong>
@@ -68,9 +71,6 @@ export interface HallOfFameTileDialogData {
 export class HallOfFameTileDialogComponent {
   readonly data = inject<HallOfFameTileDialogData>(MAT_DIALOG_DATA);
   private readonly injector = inject(Injector);
-  private readonly playerDetail = inject(PlayerDetailDialogService);
-  private readonly destroyRef = inject(DestroyRef);
-  playerOpenError = false;
   readonly defaultLogo = DEFAULT_TEAM_AVATAR_SRC;
 
   groups(): Array<{ scope: string; rows: HallOfFameDetailRow[] }> {
@@ -79,23 +79,16 @@ export class HallOfFameTileDialogComponent {
     return scopes.map(scope => ({ scope, rows: rows.filter(row => row.scope === scope) }));
   }
 
-  isInteractive(row: HallOfFameDetailRow): boolean {
-    return !!row.player?.interactive || !!row.teamInteractive;
+  reference(player: HallOfFamePlayerIdentity): ReducedPlayerIdentity & { TeamNFL?: { Logo?: string; Abv?: string } } {
+    return {
+      ID: player.id, Name: player.name, Position: player.position ?? null, Picture: player.picture,
+      TeamNFL: player.teamAbbr ? { Logo: player.teamLogo ?? undefined, Abv: player.teamAbbr } : undefined
+    };
   }
 
   async open(row: HallOfFameDetailRow): Promise<void> {
-    if (row.team && row.teamInteractive) {
-      const { TeamDetailDialogService } = await import('../../services/team-detail-dialog.service');
-      this.injector.get(TeamDetailDialogService).open(row.team.TeamID);
-      return;
-    }
-    if (!row.player?.interactive) return;
-    this.playerOpenError = false;
-    try {
-      const opened = await this.playerDetail.open(row.player.id, () => !this.destroyRef.destroyed);
-      if (!opened && !this.destroyRef.destroyed) await this.playerDetail.openIdentity({ ID: row.player.id, Name: row.player.name, Picture: row.player.picture });
-    } catch {
-      if (!this.destroyRef.destroyed) this.playerOpenError = true;
-    }
+    if (!row.team || !row.teamInteractive) return;
+    const { TeamDetailDialogService } = await import('../../services/team-detail-dialog.service');
+    this.injector.get(TeamDetailDialogService).open(row.team.TeamID);
   }
 }

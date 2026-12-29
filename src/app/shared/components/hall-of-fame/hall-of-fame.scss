@@ -119,31 +119,6 @@
   background: #eef2ff;
 }
 
-.hof__portrait {
-  position: relative;
-  flex: 0 0 32px;
-  height: 32px;
-}
-
-.hof__photo {
-  display: block;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  background: #e2e8f0;
-  object-fit: cover;
-}
-
-.hof__nfl-logo {
-  position: absolute;
-  right: -3px;
-  bottom: -2px;
-  width: 15px;
-  height: 15px;
-  object-fit: contain;
-  filter: drop-shadow(0 1px 1px rgba(15, 23, 42, 0.2));
-}
-
 .hof__value {
   display: flex;
   flex-direction: column;
@@ -186,23 +161,6 @@
   gap: 8px 0;
   padding: 2px 0 3px;
   margin-bottom: 5px;
-}
-
-.hof__stack .hof__portrait {
-  margin-right: -3px;
-}
-
-.hof__stack .hof__photo {
-  box-sizing: border-box;
-  border: 1px solid #fff;
-}
-
-.hof__photo--empty {
-  display: grid;
-  place-items: center;
-  color: #64748b;
-  font-size: 0.72rem;
-  font-weight: 700;
 }
 
 .hof__tie-label {
@@ -460,3 +418,9 @@
   cursor: pointer;
 }
 .hof__detail-button:hover { background: #eef2f7; }
+
+.hof__player { min-width: 0; width: 100%; }
+.hof__static-player { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.hof__stack-more { margin-left: 8px; font-size: 0.78rem; font-weight: 700; color: #475569; }
+.hof__owner { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 600px) { .hof__owner { overflow-wrap: normal; white-space: nowrap; } }

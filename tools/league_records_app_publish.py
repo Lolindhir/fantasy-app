@@ -7,6 +7,7 @@ the LeagueRecords key in Timestamps.json. No record selection is performed here.
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -14,12 +15,35 @@ from pathlib import Path
 from data_roots import data_derived_dir, data_meta_dir
 from league_metadata import default_league_id
 from league_records_materialize import read_persisted
+from derived_data_lib.league_player_refs_product import PlayerRefsIndex
 from app_delivery import Writer, warn
+
+
+def _decorate(subject: dict, season: int, display: PlayerRefsIndex) -> None:
+    """Display fields of a player subject from the persisted player refs: App ID, name, picture, position and latest NFL team (null stays null)."""
+    canonical = subject["CanonicalPlayerID"]
+    shown = display.lookup(canonical, season)
+    profile = display.profile(canonical)
+    subject["PlayerID"] = shown["PlayerID"] or subject.get("PlayerID")
+    subject["Name"] = shown["Name"] or subject.get("Name")
+    subject["Picture"] = shown["Picture"]
+    subject["Position"] = subject.get("Position") or profile["Position"]
+    subject["NflTeam"] = profile["Team"]
+
+
+def render(document: dict, display: PlayerRefsIndex) -> dict:
+    """The product plus display fields on every player subject of the player records; nothing is selected or reordered."""
+    rendered = json.loads(json.dumps(document))
+    for record in (rendered.get("Records", {}).get("Players") or {}).values():
+        for phase in ("Regular", "Playoffs"):
+            for row in (record.get(phase) or {}).get("Top", []):
+                _decorate(row["Subject"], int(row["Season"]), display)
+    return rendered
 
 
 def publish(repo_root: Path, league_id: str, writer: Writer) -> None:
     document = read_persisted(data_derived_dir(repo_root), league_id)
-    writer.put("LeagueRecords.json", document, "LeagueRecords")
+    writer.put("LeagueRecords.json", render(document, PlayerRefsIndex.from_repo(repo_root, league_id)), "LeagueRecords")
 
 
 def main(argv: list[str] | None = None) -> int:

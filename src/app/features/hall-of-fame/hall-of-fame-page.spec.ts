@@ -62,6 +62,7 @@ describe('HallOfFamePageComponent', () => {
       getLeagueSummary: () => of({ ...league, Teams: [{ TeamID: 1, Owner: 'Ada', OwnerAvatar: 'ada.png', Avatar: 'team.png', Team: 'Renamed Aces', Placements: { AllTime: { Playoffs: { Place: 1, Championships: 1, RunnerUps: 0, Thirds: 0, PlaceAverage: 1 }, Regular: { Place: 1, Wins: 10, Losses: 4, Ties: 0, Points: 1, PointsAgainst: 1, RegularSeasonWins: 1 } } } }] }),
       getLeagueRecords: () => of(null),
       getBestTeamsHistory: () => of(null),
+      getNflTeams: () => of([]),
       getAllBestTeams: () => of({ current: null, bySeason: new Map() }),
       getPlayerAwardHistory: () => of({
         Leaders: { MVP: [
@@ -187,6 +188,7 @@ describe('HallOfFamePageComponent with several champions', () => {
       getLeagueRecords: () => of({ Model: 'league-records-v1', Records: { BiggestUpset: { Season: 2024, Week: 10, WinnerTeamID: 1, LoserTeamID: 2, WinnerPoints: 163.08, LoserPoints: 139.92, WinnerPregameWinProbability: 0.0954, WinnerCanonicalLeagueRosterID: 'r1', LoserCanonicalLeagueRosterID: 'r2' } } }),
       getPlayerAwardHistory: () => of(null),
       getBestTeamsHistory: () => of(null),
+      getNflTeams: () => of([]),
       getAllBestTeams: () => of({ current: null, bySeason: new Map() }),
       getTeamSeasons: () => throwError(() => new Error('unavailable'))
     };

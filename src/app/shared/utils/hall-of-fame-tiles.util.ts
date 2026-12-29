@@ -2,15 +2,22 @@ import type { FantasyTeamSummary, LeagueSummary } from '../../core/models/league
 import type {
   LeagueRecordEntry, LeagueRecordPlayerSubject, LeagueRecordRow, LeagueRecordScope, LeagueRecordTeamSubject, LeagueRecordsReadModel
 } from '../../core/models/league-records.models';
-import type { PlayerIdentitySummary } from '../../core/models/player.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
 import { DEFAULT_TEAM_AVATAR_SRC } from './championship.util';
-import type { HallOfFameDetailRow, HallOfFameHighlight, HallOfFamePlayerIdentity } from './hall-of-fame-view.util';
+import {
+  playerFromDisplay, type HallOfFameDetail, type HallOfFameDetailRow, type HallOfFameHighlight, type NflLogoLookup
+} from './hall-of-fame-view.util';
 import { formatDecimal } from './season-statistics-view.util';
 
-type RecordGroup = 'League' | 'Owners' | 'Players';
+export type RecordGroup = 'League' | 'Owners' | 'Players';
 
-interface RecordPresentation {
+/** Who a record is held by: a team of its season, its manager, or a player. */
+export type RecordSubjectKind = 'team' | 'owner' | 'player';
+
+interface RecordDefinition {
+  group: RecordGroup;
+  key: string;
+  subject: RecordSubjectKind;
   icon: string;
   title: string;
   description: string;
@@ -18,36 +25,37 @@ interface RecordPresentation {
   caption?: string;
 }
 
-/** Presentation of the published record keys. Texts name no model rule or number; the published unit decides the value format. */
-const RECORD_PRESENTATION: Record<string, RecordPresentation> = {
-  HighestScore: { icon: '🚀', title: 'Highest Score', description: 'The most points a team has scored in a single matchup.' },
-  BiggestWin: { icon: '💥', title: 'Biggest Win', description: 'The largest winning margin in a single matchup.' },
-  ClosestWin: { icon: '🤏', title: 'Closest Win', description: 'The narrowest winning margin in a single matchup.' },
-  LongestWinStreak: { icon: '🔥', title: 'Longest Win Streak', description: 'The longest run of consecutive wins.', caption: 'wins in a row' },
-  BestRecord: { icon: '📈', title: 'Best Regular-Season Record', description: 'The best regular-season win percentage of a team in one season.' },
-  MostPointsPerGame: { icon: '🎯', title: 'Most Points per Game', description: 'The highest regular-season scoring average of a team in one season.', caption: 'pts / game' },
-  MostUpsetWins: { icon: '🐺', title: 'Most Upset Wins', description: 'The most wins as the underdog in one season, measured by the pregame win chance.', caption: 'upset wins' },
-  BiggestUpset: { icon: '🌪️', title: 'Biggest Upset', description: 'The win with the lowest pregame win chance.' },
-  BestLineupEfficiency: { icon: '🧠', title: 'Best Lineup Efficiency', description: 'The share of the best possible lineup points that a manager actually started in one season.' },
-  HighestPlayerScore: { icon: '⭐', title: 'Highest Player Score', description: 'The most points a single player has scored for a team in one week.' },
-  MostStarterPoints: { icon: '🏅', title: 'Most Starter Points in a Season', description: 'The most points a player has scored in the starting lineup of a team in one season.' }
-};
+/**
+ * Catalog of the published record keys in display order. Texts name no model rule or number; the published unit decides the value format.
+ * The group and subject kind of a record are declared here, never derived from its key or its rows.
+ */
+export const RECORD_CATALOG: readonly RecordDefinition[] = [
+  { group: 'League', key: 'HighestScore', subject: 'team', icon: '🚀', title: 'Highest Score', description: 'The most points a team has scored in a single matchup.' },
+  { group: 'League', key: 'BiggestWin', subject: 'team', icon: '💥', title: 'Biggest Win', description: 'The largest winning margin in a single matchup.' },
+  { group: 'League', key: 'ClosestWin', subject: 'team', icon: '🤏', title: 'Closest Win', description: 'The narrowest winning margin in a single matchup.' },
+  { group: 'League', key: 'LongestWinStreak', subject: 'team', icon: '🔥', title: 'Longest Win Streak', description: 'The longest run of consecutive wins.', caption: 'wins in a row' },
+  { group: 'League', key: 'BestRecord', subject: 'team', icon: '📈', title: 'Best Regular-Season Record', description: 'The best regular-season win percentage of a team in one season.' },
+  { group: 'League', key: 'MostPointsPerGame', subject: 'team', icon: '🎯', title: 'Most Points per Game', description: 'The highest regular-season scoring average of a team in one season.', caption: 'pts / game' },
+  { group: 'League', key: 'MostUpsetWins', subject: 'team', icon: '🐺', title: 'Most Upset Wins', description: 'The most wins as the underdog in one season, measured by the pregame win chance.', caption: 'upset wins' },
+  { group: 'Owners', key: 'BestLineupEfficiency', subject: 'owner', icon: '🧠', title: 'Best Lineup Efficiency', description: 'The share of the best possible lineup points that a manager actually started in one season.' },
+  { group: 'Players', key: 'HighestPlayerScore', subject: 'player', icon: '⭐', title: 'Highest Player Score', description: 'The most points a single player has scored for a team in one week.' },
+  { group: 'Players', key: 'MostStarterPoints', subject: 'player', icon: '🏅', title: 'Most Starter Points in a Season', description: 'The most points a player has scored in the starting lineup of a team in one season.' }
+];
 
-export const RECORD_KEYS: Record<RecordGroup, readonly string[]> = {
-  League: ['HighestScore', 'BiggestWin', 'ClosestWin', 'LongestWinStreak', 'BestRecord', 'MostPointsPerGame', 'MostUpsetWins'],
-  Owners: ['BestLineupEfficiency'],
-  Players: ['HighestPlayerScore', 'MostStarterPoints']
-};
+/** Keys of one group in display order. */
+export function recordKeys(group: RecordGroup): string[] {
+  return RECORD_CATALOG.filter(item => item.group === group).map(item => item.key);
+}
 
 export interface RecordTileContext {
   league: Pick<LeagueSummary, 'Season'>;
   teams: readonly FantasyTeamSummary[];
   lookup: TeamSeasonLookup | null;
-  players: readonly PlayerIdentitySummary[];
+  nflLogos: NflLogoLookup;
 }
 
-function formatValue(entry: LeagueRecordEntry<unknown>, key: string, value: number): string {
-  const caption = RECORD_PRESENTATION[key]?.caption;
+function formatValue(entry: LeagueRecordEntry<unknown>, definition: RecordDefinition, value: number): string {
+  const caption = definition.caption;
   switch (entry.Unit) {
     case 'points': return `${formatDecimal(value, 2)} ${caption ?? 'pts'}`;
     case 'games': return `${Math.round(value)} ${caption ?? 'games'}`;
@@ -82,23 +90,10 @@ function contextText(key: string, row: LeagueRecordRow<unknown>): string {
   return `${season}${week}${opponent}${score}`;
 }
 
-function isTeamSubject(subject: unknown): subject is LeagueRecordTeamSubject {
-  return !!subject && typeof subject === 'object' && 'TeamID' in subject && 'CanonicalLeagueRosterID' in subject;
-}
-
-function playerIdentity(subject: LeagueRecordPlayerSubject, players: readonly PlayerIdentitySummary[]): HallOfFamePlayerIdentity {
-  const current = subject.PlayerID ? players.find(player => String(player.ID) === String(subject.PlayerID)) : undefined;
-  return {
-    id: String(subject.PlayerID ?? subject.CanonicalPlayerID), name: subject.Name,
-    picture: current?.Picture ?? null, teamLogo: current?.TeamNFL?.Logo ?? null, teamAbbr: current?.TeamNFL?.Abv ?? null,
-    interactive: !!subject.PlayerID
-  };
-}
-
-/** The season identity of a team record subject. A contradicting roster witness falls back to the published names, never to another team. */
+/** Team identity of the record's season. A contradicting roster witness falls back to the published names, never to another team. */
 function teamIdentity(
   records: LeagueRecordsReadModel, subject: LeagueRecordTeamSubject, season: number | string, ctx: RecordTileContext
-): { team: HallOfFameDetailRow['team']; interactive: boolean } {
+): { team: NonNullable<HallOfFameDetailRow['team']>; ownerAvatar: string | null; interactive: boolean } {
   const lookup = ctx.lookup;
   const sameLeague = !!lookup && lookup.canonicalLeagueID === records.CanonicalLeagueID;
   const witness = sameLeague ? lookup!.roster(String(season), subject.TeamID) : null;
@@ -108,43 +103,58 @@ function teamIdentity(
   const current = ctx.teams.find(item => String(item.TeamID) === String(subject.TeamID));
   const interactive = verified && String(season) === String(ctx.league.Season) && lookup?.currentSeason === String(season)
     && !!witness?.OwnerID && current?.OwnerID === witness.OwnerID;
-  return { team, interactive };
+  return { team, ownerAvatar: identity?.OwnerAvatar ?? null, interactive };
 }
 
 function detailRow(
-  records: LeagueRecordsReadModel, key: string, entry: LeagueRecordEntry<unknown>, row: LeagueRecordRow<unknown>,
+  records: LeagueRecordsReadModel, definition: RecordDefinition, entry: LeagueRecordEntry<unknown>, row: LeagueRecordRow<unknown>,
   scope: string, ctx: RecordTileContext
 ): HallOfFameDetailRow {
-  const base = { place: row.Place, value: formatValue(entry, key, row.Value), context: contextText(key, row), scope };
-  if (isTeamSubject(row.Subject)) {
-    const { team, interactive } = teamIdentity(records, row.Subject, row.Season, ctx);
-    return { ...base, name: team?.Team ?? row.Subject.TeamName, subtitle: row.Subject.Owner, logo: team?.Avatar ?? null, team, teamInteractive: interactive };
+  const base = { place: row.Place, value: formatValue(entry, definition, row.Value), context: contextText(definition.key, row), scope };
+  if (definition.subject === 'player') {
+    const subject = row.Subject as LeagueRecordPlayerSubject;
+    const player = playerFromDisplay(subject, ctx.nflLogos);
+    return { ...base, name: player.name, subtitle: null, logo: null, player };
   }
-  const subject = row.Subject as LeagueRecordPlayerSubject;
-  const player = playerIdentity(subject, ctx.players);
-  return { ...base, name: subject.Name, subtitle: subject.Position, logo: player.picture, player };
+  const { team, ownerAvatar, interactive } = teamIdentity(records, row.Subject as LeagueRecordTeamSubject, row.Season, ctx);
+  if (definition.subject === 'owner') {
+    // The manager is the holder: manager name and avatar, the team of that season only as context.
+    const owner = { ...team, Team: team.Owner ?? '', Avatar: ownerAvatar || DEFAULT_TEAM_AVATAR_SRC };
+    return { ...base, name: owner.Team, subtitle: team.Team ?? null, logo: owner.Avatar, team: owner, teamInteractive: interactive };
+  }
+  return { ...base, name: team.Team ?? '', subtitle: team.Owner ?? null, logo: team.Avatar ?? null, team, teamInteractive: interactive };
 }
 
 /** Tiles of one record group. Holder = place 1 of the regular-season scope (ties all shown); the dialog lists the Top-N of both scopes. */
-export function buildRecordTiles(
-  records: LeagueRecordsReadModel | null, group: RecordGroup, ctx: RecordTileContext
-): HallOfFameHighlight[] {
+export function buildRecordTiles(records: LeagueRecordsReadModel | null, group: RecordGroup, ctx: RecordTileContext): HallOfFameHighlight[] {
+  return tilesOf(records, group, ctx, RECORD_CATALOG.filter(item => item.group === group));
+}
+
+/** Biggest Upset has its own tile layout; only its Top-N dialog comes from the published ranking. */
+const UPSET_RECORD: RecordDefinition = {
+  group: 'League', key: 'BiggestUpset', subject: 'team', icon: '🌪️', title: 'Biggest Upset', description: 'The win with the lowest pregame win chance.'
+};
+
+export function buildUpsetDetail(records: LeagueRecordsReadModel | null, ctx: RecordTileContext): HallOfFameDetail | undefined {
+  return tilesOf(records, 'League', ctx, [UPSET_RECORD])[0]?.detail;
+}
+
+function tilesOf(records: LeagueRecordsReadModel | null, group: RecordGroup, ctx: RecordTileContext, definitions: readonly RecordDefinition[]): HallOfFameHighlight[] {
   const source = records?.Records?.[group] as Record<string, LeagueRecordEntry<unknown> | undefined> | undefined;
   if (!records || !source) return [];
   const tiles: HallOfFameHighlight[] = [];
-  for (const key of RECORD_KEYS[group]) {
-    const entry = source[key];
-    const presentation = RECORD_PRESENTATION[key];
-    if (!entry || !presentation) continue;
+  for (const definition of definitions) {
+    const entry = source[definition.key];
+    if (!entry) continue;
     const scopes: Array<[string, LeagueRecordScope<unknown> | null]> = [['Regular Season', entry.Regular], ['Playoffs', entry.Playoffs]];
-    const rows = scopes.flatMap(([label, scope]) => (scope?.Top ?? []).map(row => detailRow(records, key, entry, row, label, ctx)));
+    const rows = scopes.flatMap(([label, scope]) => (scope?.Top ?? []).map(row => detailRow(records, definition, entry, row, label, ctx)));
     const holders = rows.filter(row => row.scope === 'Regular Season' && row.place === 1);
     if (holders.length === 0) continue;
     const first = holders[0];
     const tile: HallOfFameHighlight = {
-      key: `record-${group}-${key}`, icon: presentation.icon, title: presentation.title,
-      owner: first.name, valueDisplay: first.value, reason: `${presentation.description} ${first.context}`,
-      detail: { description: presentation.description, rows }
+      key: `record-${group}-${definition.key}`, icon: definition.icon, title: definition.title,
+      owner: first.name, valueDisplay: first.value, reason: `${definition.description} ${first.context}`,
+      detail: { description: definition.description, rows }
     };
     if (first.player) {
       tile.players = holders.filter(row => row.player).map(row => row.player!);

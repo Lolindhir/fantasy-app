@@ -31,6 +31,10 @@ export interface LeagueRecordPlayerSubject {
   PlayerID: string | null;
   Name: string;
   Position: string | null;
+  /** Display fields from the league-player-refs product (publisher); null when unknown. */
+  Picture?: string | null;
+  /** Latest NFL team abbreviation (LatestTeam). */
+  NflTeam?: string | null;
 }
 
 /** One ranked row of a v2 record; Place is shared on ties. Context keys depend on the record. */
