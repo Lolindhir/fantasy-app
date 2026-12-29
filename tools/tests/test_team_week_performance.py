@@ -105,6 +105,32 @@ class TeamWeekPerformanceTests(unittest.TestCase):
             original, scoring_settings={"rec": 1, "rec_yd": 0.1},
             slots=None, matchup_rows=[row])["State"])
 
+    def test_position_potential_counts_flex_spots_and_adds_up_to_the_maximum(self) -> None:
+        slots = [slot("RB-1", "RB"), slot("WR-1", "WR"), slot("FLEX-1", "RB", "WR", "TE")]
+        positions = {"rb1": "RB", "rb2": "RB", "wr1": "WR", "te1": "TE", "wr2": "WR", "rb3": "RB"}
+        result = derive([team("A", {"rb1": 20, "rb2": 15, "wr1": 9, "te1": 14}, ["rb1"]),
+                         team("B", {"rb3": 30, "wr2": 9}, ["rb3"])], positions, slots)
+        shares = {row["CanonicalLeagueRosterID"]: row["PositionPotential"] for row in result["Teams"]}
+        self.assertEqual({"A": {"RB": 35, "TE": 0, "WR": 9}, "B": {"RB": 30, "TE": 0, "WR": 9}}, shares)
+        for row in result["Teams"]:
+            self.assertEqual(row["PotentialPoints"], sum(row["PositionPotential"].values()))
+        # An equal best value is shared, a position nobody used has no weekly winner.
+        self.assertEqual({"RB": ["A"], "TE": [], "WR": ["A", "B"]}, result["Awards"]["PositionWinnerRosterIDs"])
+
+    def test_equally_good_lineups_credit_every_position_with_its_largest_share(self) -> None:
+        slots = [slot("FLEX-1", "RB", "WR")]
+        result = derive([team("A", {"rb": 12.34, "wr": 12.34}, ["rb"])], {"rb": "RB", "wr": "WR"}, slots)
+        self.assertEqual({"RB": 12.34, "WR": 12.34}, result["Teams"][0]["PositionPotential"])
+        # The smallest possible point difference is never traded for a larger position share.
+        result = derive([team("A", {"rb": 312.33, "wr": 312.34}, ["rb"])], {"rb": "RB", "wr": "WR"}, slots)
+        self.assertEqual({"RB": 0, "WR": 312.34}, result["Teams"][0]["PositionPotential"])
+
+    def test_negative_only_position_contributes_zero(self) -> None:
+        result = derive([team("A", {"te": -2, "wr": 5}, ["wr"])], {"te": "TE", "wr": "WR"},
+                        [slot("TE-1", "TE"), slot("WR-1", "WR")])
+        self.assertEqual({"TE": 0, "WR": 5}, result["Teams"][0]["PositionPotential"])
+        self.assertEqual([], result["Awards"]["PositionWinnerRosterIDs"]["TE"])
+
     def test_ties_are_shared_and_reordering_does_not_change_contract(self) -> None:
         rows = [team("Z", {"z": 9}, ["z"]), team("A", {"a": 9}, ["a"])]
         positions = {"z": "WR", "a": "WR"}

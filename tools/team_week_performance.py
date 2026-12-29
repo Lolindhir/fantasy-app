@@ -81,6 +81,33 @@ def _slot_fingerprint(slots: Sequence[StartingSlot]) -> str:
     return "sha256:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
+def position_potential(slots: Sequence[StartingSlot], candidates: Sequence[ScoredPlayer],
+                       maximum: Decimal) -> dict[str, Decimal]:
+    """Points of each position inside an optimal lineup (every eligible slot counts, FLEX included).
+
+    ``maximum`` is the best-ball maximum of the same roster and slots. Several lineups can reach it with a different split of
+    the positions; then the optimal lineup with the largest share of the asked position counts. A lexicographic bonus on that
+    position's own points selects it: the bonus over the whole roster stays below the resolution of the scores, so it can
+    never prefer a lineup below the maximum. Every position a slot admits is listed; one without a used player has zero.
+    """
+    points = {item.player_id: Decimal(str(item.points)) for item in candidates}
+    places = max((max(0, -value.as_tuple().exponent) for value in points.values()), default=0)
+    bound = sum((abs(value) for value in points.values()), Decimal(0)) + 1
+    # A power of ten keeps the arithmetic exact.
+    factor = 1 + Decimal(1).scaleb(-(places + bound.adjusted() + 2))
+    result: dict[str, Decimal] = {}
+    for position in sorted(set().union(*(slot.eligible_positions for slot in slots))):
+        lineup = maximize_lineup(slots, [
+            ScoredPlayer(item.player_id, item.position, points[item.player_id] * factor)
+            if item.position == position else item for item in candidates])
+        used = [item.player_id for item in lineup.assignments]
+        if sum((points[player] for player in used), Decimal(0)) != maximum:
+            raise RuntimeError(f"Position share of {position} left the optimal lineup")
+        owners = {item.player_id for item in candidates if item.position == position}
+        result[position] = sum((points[player] for player in used if player in owners), Decimal(0))
+    return result
+
+
 def build_team_week_performance(
     *,
     canonical_league_id: str,
@@ -122,6 +149,7 @@ def build_team_week_performance(
     seen_rosters: set[str] = set()
     seen_players: set[str] = set()
     raw_metrics: dict[str, tuple[Decimal, Decimal | None]] = {}
+    raw_positions: dict[str, dict[str, Decimal]] = {}
 
     for row in matchup_rows:
         roster_id = row.get("CanonicalLeagueRosterID")
@@ -163,6 +191,7 @@ def build_team_week_performance(
         maximum = best_ball.points
         efficiency = actual * Decimal(100) / maximum if maximum > 0 else None
         raw_metrics[roster_id] = (maximum, efficiency)
+        raw_positions[roster_id] = position_potential(slots, candidates, maximum)
         teams.append({
             "CanonicalLeagueRosterID": roster_id,
             "ActualStarterPoints": _number(actual),
@@ -175,12 +204,16 @@ def build_team_week_performance(
                  "Points": _number(item.points)} for item in best_ball.assignments
             ],
             "UnfilledSlotIDs": list(best_ball.unfilled_slot_ids),
+            "PositionPotential": {position: _number(value) for position, value in raw_positions[roster_id].items()},
         })
 
     teams.sort(key=lambda item: item["CanonicalLeagueRosterID"])
     manager_max = max(item[0] for item in raw_metrics.values())
     coach_max = max((item[1] for item in raw_metrics.values()
                      if item[1] is not None), default=None)
+    # Every roster is measured against the same slots, so all rosters list the same positions.
+    position_max = {position: max(item[position] for item in raw_positions.values())
+                    for position in next(iter(raw_positions.values()))}
     return {
         "ContractVersion": CONTRACT_VERSION,
         "CanonicalLeagueID": canonical_league_id,
@@ -195,6 +228,10 @@ def build_team_week_performance(
                                      if manager_max > 0 and raw_metrics[item["CanonicalLeagueRosterID"]][0] == manager_max],
             "BestCoachRosterIDs": [item["CanonicalLeagueRosterID"] for item in teams
                                    if coach_max is not None and raw_metrics[item["CanonicalLeagueRosterID"]][1] == coach_max],
+            "PositionWinnerRosterIDs": {
+                position: [item["CanonicalLeagueRosterID"] for item in teams
+                           if best > 0 and raw_positions[item["CanonicalLeagueRosterID"]][position] == best]
+                for position, best in position_max.items()},
         },
     }
 

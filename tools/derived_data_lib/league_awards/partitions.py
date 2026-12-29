@@ -332,10 +332,21 @@ def preceding_standings_receipt(scope: Scope, previous: dict) -> dict:
                            ("TeamID", "WinPercentage", "PointsPerGame", "Wins", "Points")))
 
 
-def _team_week_view(document: dict | None) -> dict | None:
-    """The weekly facts the aggregate season awards consume; None when the partition is missing."""
+def _team_week_view(document: dict | None, *, positions: bool = False) -> dict | None:
+    """The weekly facts the aggregate season awards consume; None when the partition is missing.
+
+    ``positions`` adds the position facts of awards-v7. A partition written before they existed has none (None, never zero).
+    """
     if document is None:
         return None
+    if positions:
+        view = _team_week_view(document)
+        winners = document["Awards"].get("PositionWinnerRosterIDs")
+        shares = {row["CanonicalLeagueRosterID"]: row.get("PositionPotential") for row in document["Teams"]}
+        complete = winners is not None and all(value is not None for value in shares.values())
+        view["Positions"] = {"Winners": {key: list(value) for key, value in winners.items()},
+                             "Points": {roster: dict(value) for roster, value in shares.items()}} if complete else None
+        return view
     return {"BestManager": list(document["Awards"]["BestManagerRosterIDs"]),
             "BestCoach": list(document["Awards"]["BestCoachRosterIDs"]),
             "Teams": {row["CanonicalLeagueRosterID"]: {"PotentialPoints": row["PotentialPoints"],
@@ -343,12 +354,12 @@ def _team_week_view(document: dict | None) -> dict | None:
                       for row in document["Teams"]}}
 
 
-def _aggregate_receipt(scope: Scope, week: int, document: dict | None) -> dict:
+def _aggregate_receipt(scope: Scope, week: int, document: dict | None, *, positions: bool = False) -> dict:
     """Receipt over exactly the consumed weekly projection (a display or audit change does not alter it)."""
-    view = _team_week_view(document)
+    view = _team_week_view(document, positions=positions)
     return input_receipt("team-week-performance",
                          f"{DATA_DERIVED_ROOT}/team-week-performance/{scope.league}/{scope.season}/{week:02d}.json",
-                         "awards-aggregate-v1", view, present=document is not None)
+                         contracts.AGGREGATE_POSITION_PROJECTION if positions else contracts.AGGREGATE_PROJECTION, view, present=document is not None)
 
 
 def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statistics: dict | None,
@@ -417,6 +428,7 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
     _stats_metrics(results, statistics)
     _require(adapters.legacy_season_results(results, witness) == standings["Awards"], "Season award replay parity failure")
     aggregate = catalog.model_has(standings["Models"]["Awards"], "NEEDS_TEAM_WEEK_WINNERS")
+    with_positions = catalog.model_has(standings["Models"]["Awards"], "NEEDS_POSITION_POTENTIAL")
     aggregate_regular = [w for w in range(finality["StartWeek"], playoff)]
     if aggregate:
         _require(team_weeks is not None, "Aggregate season awards need the weekly team facts")
@@ -424,12 +436,16 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
         tiebreak = {}
         if catalog.model_has(rules.MODEL_ID, "SINGLE_WINNER"):
             tiebreak = {"places": {witness.team(r["TeamID"])["CanonicalLeagueRosterID"]: r["Place"] for r in standings["RegularSeason"]}}
-        selection = rules.select_manager_awards(
-            {w: _team_week_view(team_weeks.get(w)) for w in aggregate_regular}, aggregate_regular,
-            finality["LeagueScoredWeek"], **tiebreak)
+        views = {w: _team_week_view(team_weeks.get(w), positions=with_positions) for w in aggregate_regular}
+        selection = rules.select_manager_awards(views, aggregate_regular, finality["LeagueScoredWeek"], **tiebreak)
         results.extend(adapters.aggregate_season_awards(
             selection, witness, rule=rules.MODEL_ID, regular_weeks=aggregate_regular,
             source={"Product": "team-week-performance", "CanonicalLeagueID": scope.league, "Season": scope.season}))
+        if with_positions:
+            results.extend(adapters.position_season_awards(
+                rules.select_position_awards(views, aggregate_regular, finality["LeagueScoredWeek"], **tiebreak),
+                witness, rule=rules.MODEL_ID, regular_weeks=aggregate_regular,
+                source={"Product": "team-week-performance", "CanonicalLeagueID": scope.league, "Season": scope.season}))
     extras_prepared = None
     selected_award_model = award_model_id or standings["Models"]["Awards"]
     if catalog.model_has(selected_award_model, "NEEDS_SEASON_EXTRAS"):
@@ -464,7 +480,7 @@ def build_season(witness: TeamWitnesses, finality: dict, standings: dict, statis
         _identity_receipt(witness),
     ]
     if aggregate:
-        inputs.extend(_aggregate_receipt(scope, w, team_weeks.get(w)) for w in aggregate_regular)
+        inputs.extend(_aggregate_receipt(scope, w, team_weeks.get(w), positions=with_positions) for w in aggregate_regular)
     if extras_prepared is not None:
         inputs.extend(season_extras.receipts(scope, extras_prepared, extras.get("weekly"), extras.get("points"), extras.get("playoffs")))
     if source_facts is not None:

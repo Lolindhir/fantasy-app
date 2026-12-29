@@ -181,7 +181,10 @@ class HistoricalBaselineTests(unittest.TestCase):
                 expected["Inputs"][index] = contracts.input_receipt(
                     "sibling-season", receipt["Path"], receipt["ProjectionID"],
                     {"Coverage": projection, "HistoryBasis": old_doc["HistoryBasis"], "Occurrences": refs,
-                     "ManagerOccurrences": award_history_renderer._season_manager_refs(old_doc)})
+                     "ManagerOccurrences": award_history_renderer._season_manager_refs(old_doc),
+                     # Models with position awards (awards-v7) additionally receipt those occurrences.
+                     **({"PositionOccurrences": award_history_renderer._season_position_refs(old_doc)}
+                        if catalog.model_has(old_doc["Models"]["Awards"], "NEEDS_POSITION_POTENTIAL") else {})})
             self.assert_exact_document(expected, new_history, context=f"{league} season award history")
             self._check_c4_materialized_family(league, lineage, current, metadata, all_facts, candidate)
 
