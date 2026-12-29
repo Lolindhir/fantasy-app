@@ -137,6 +137,10 @@ export class DataService {
     return this.getLeagueWithPlayers(sortFields).pipe(map(res => res.teams));
   }
 
+  private playerAwardHistory$?: Observable<PlayerAwardHistoryReadModel | null>;
+  private leagueRecords$?: Observable<LeagueRecordsReadModel | null>;
+  private bestTeamsHistory$?: Observable<BestTeamsHistoryReadModel | null>;
+
   getNflTeams(): Observable<NFLTeam[]> {
     return this.dataApiService.getNflTeamsRaw();
   }
@@ -332,7 +336,7 @@ export class DataService {
 
   /** Weekly player award history; null when the file is unavailable so callers hide the feature. */
   getPlayerAwardHistory(): Observable<PlayerAwardHistoryReadModel | null> {
-    return this.dataApiService.getPlayerAwardHistoryRaw().pipe(catchError(() => of(null)));
+    return this.playerAwardHistory$ ??= this.dataApiService.getPlayerAwardHistoryRaw().pipe(catchError(() => of(null)), shareReplay({ bufferSize: 1, refCount: false }));
   }
 
   /** Weekly availability history per player; null when the file is unavailable so the tab only shows the current status. */
@@ -363,7 +367,7 @@ export class DataService {
   }
 
   getLeagueRecords(): Observable<LeagueRecordsReadModel | null> {
-    return this.dataApiService.getLeagueRecordsRaw().pipe(catchError(() => of(null)));
+    return this.leagueRecords$ ??= this.dataApiService.getLeagueRecordsRaw().pipe(catchError(() => of(null)), shareReplay({ bufferSize: 1, refCount: false }));
   }
 
   getSeasonStatistics(): Observable<SeasonStatisticsReadModel> {
@@ -422,7 +426,7 @@ export class DataService {
 
   /** All-time best-team ranks per position; an unavailable file never blocks the caller. */
   getBestTeamsHistory(): Observable<BestTeamsHistoryReadModel | null> {
-    return this.dataApiService.getBestTeamsHistoryRaw().pipe(catchError(() => of(null)));
+    return this.bestTeamsHistory$ ??= this.dataApiService.getBestTeamsHistoryRaw().pipe(catchError(() => of(null)), shareReplay({ bufferSize: 1, refCount: false }));
   }
 
   getScheduleOutlook(): Observable<ScheduleOutlookReadModel> {

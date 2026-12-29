@@ -6,7 +6,7 @@ import { DEFAULT_TEAM_AVATAR_SRC } from './championship.util';
 import type { HallOfFameHighlight, HallOfFamePlayerIdentity } from './hall-of-fame-view.util';
 
 /** Award order of the Managers tab: season awards first, then the weekly ones. Counts come from the published rows. */
-const MANAGER_AWARD_KEYS: readonly string[] = [
+export const MANAGER_AWARD_KEYS: readonly string[] = [
   'champion', 'runner-up', 'third-place', 'regular-season-winner',
   'manager-of-the-season', 'coach-of-the-season', 'best-manager', 'best-coach'
 ];
@@ -54,6 +54,7 @@ export function buildManagerHighlights(
     const names = players.map(player => player.name).join(', ');
     result.push({
       key: `manager-award-${key}`,
+      definitionKey: key,
       icon: presentation.icon,
       title: presentation.label,
       owner: players.length <= 2 ? names : `${players.length} managers tied`,

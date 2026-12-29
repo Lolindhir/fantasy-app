@@ -57,28 +57,14 @@
     </ng-container>
     <ng-container *ngIf="selectedSeason !== allTimeView && vm.seasonViews.get(selectedSeason) as season">
       <app-hall-of-fame-lineups [seasonMode]="true" [chosenSeason]="selectedSeason"></app-hall-of-fame-lineups>
-      <section class="hof-honors" *ngIf="season.playerOfSeason.length > 0" aria-label="Player of the Season">
-        <h2>Player of the Season</h2>
-        <ul><li *ngFor="let item of season.playerOfSeason; trackBy: trackKey">
-          <img [src]="item.picture || 'assets/default-team-avatar.png'" alt="" /><span class="hof-honor__name">{{ item.name }}</span>
-          <span class="hof-honor__meta">{{ item.position }} · {{ item.team }} · {{ item.role }}</span></li></ul>
-      </section>
-      <app-hall-of-fame *ngIf="season.ringsTile" heading="Championship Rings" crest="🏆" [compact]="true" [highlights]="[season.ringsTile]"></app-hall-of-fame>
+      <app-hall-of-fame heading="Player Honors" crest="🎖️" [compact]="true" [highlights]="season.playerTiles"></app-hall-of-fame>
       <app-stats-player-awards-tab [season]="selectedSeason"></app-stats-player-awards-tab>
     </ng-container>
   </ng-container>
 
   <ng-container *ngIf="selectedTab === 'owners'">
     <ng-container *ngIf="selectedSeason === allTimeView">
-      <app-hall-of-fame heading="Owner Records" tieNoun="managers" crest="🧑‍💼" [compact]="true"
-        [highlights]="vm.ownerCounts.concat(vm.ownerRecords)"></app-hall-of-fame>
-      <section class="hof-honors" *ngIf="vm.ownerRings.length > 0" aria-label="Championship rings per owner">
-        <h2>Championship Rings</h2>
-        <ul><li *ngFor="let owner of vm.ownerRings">
-          <img [src]="owner.picture" alt="" /><span class="hof-honor__name">{{ owner.name }}</span>
-          <span class="hof-honor__rings"><img *ngFor="let _ of ringArray(owner.rings)" class="hof-ring" [src]="championEmblemSrc" alt="" />
-            <span class="hof-honor__count">{{ owner.rings }}</span></span></li></ul>
-      </section>
+      <app-hall-of-fame heading="Owner Records" tieNoun="managers" crest="🧑‍💼" [compact]="true" [highlights]="vm.ownerTiles"></app-hall-of-fame>
     </ng-container>
     <ng-container *ngIf="selectedSeason !== allTimeView && vm.seasonViews.get(selectedSeason) as season">
       <app-season-awards [awards]="season.ownerAwards" title="Manager & Coach of the Season"></app-season-awards>

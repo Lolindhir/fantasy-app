@@ -28,6 +28,8 @@ export function playerAwardHistoryPresentations(
 
 export interface PlayerAwardHighlight {
   key: string;
+  /** Published award key (catalogue alias), e.g. for selecting a tile. */
+  definitionKey: string;
   icon: string;
   title: string;
   owner: string;
@@ -58,6 +60,7 @@ export function buildPlayerAwardHighlights(
       ? publishedReason : [def.description, names, `${count}×`].filter(Boolean).join(' · ');
     result.push({
       key: `player-award-${def.key}`,
+      definitionKey: def.key,
       icon: def.icon,
       title: def.label,
       owner: list.length <= 2 ? names : `${list.length} players tied`,

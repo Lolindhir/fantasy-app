@@ -14,12 +14,13 @@ import { SeasonAwardsComponent } from '../../shared/components/season-awards/sea
 import { SeasonResultsComponent } from '../../shared/components/season-results/season-results';
 import { HallOfFameChampionDialogComponent } from './hall-of-fame-champion-dialog';
 import { TeamSeasonService } from '../../shared/services/team-season.service';
+import type { TeamIdentitySubject } from '../../shared/components/team-identity/team-identity';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../shared/utils/championship.util';
 import { buildHallOfFameChampions, buildHallOfFameSections, type HallOfFameChampion } from '../../shared/utils/hall-of-fame-view.util';
-import { buildManagerHighlights, managerIdentity } from '../../shared/utils/manager-award-view.util';
+import { MANAGER_AWARD_KEYS, buildManagerHighlights } from '../../shared/utils/manager-award-view.util';
 import { buildLeagueLegacy, buildSeasonAwardItems, buildSeasonHistory, seasonResultsViewModel } from '../../shared/utils/league-standings-view.util';
-import { buildRecordTiles } from '../../shared/utils/hall-of-fame-tiles.util';
-import { buildMostRingsTile, buildMostTotwTile, buildOwnerRingRows, buildSeasonRingsTile, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
+import { buildRecordTiles, buildUpsetDetail } from '../../shared/utils/hall-of-fame-tiles.util';
+import { buildMostRingsTile, buildMostTotwTile, buildPlayerOfSeasonTile, buildSeasonRingsTile, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
 
 interface HallOfFameTab {
   id: string;
@@ -40,16 +41,17 @@ export const HALL_OF_FAME_TABS: readonly HallOfFameTab[] = [
 const TAB_ALIASES: Record<string, string> = { teams: 'league', owner: 'owners' };
 export const ALL_TIME_VIEW = 'all-time';
 
+/** Published award IDs the page selects tiles by (never by title text). */
+const AWARD_COLLECTOR_ID = 'league-legacy-award-collector';
+const WEEK_MVP_ID = 'week-mvp';
+/** Owner award tiles in display order, from the shared manager award key list. */
+const OWNER_TILE_KEYS = MANAGER_AWARD_KEYS.filter(key => ['champion', 'manager-of-the-season', 'coach-of-the-season', 'best-manager', 'best-coach'].includes(key));
+
 /**
  * Global Hall of Fame (Issue #1621): champions of every season in the identity of their season, league legacy, all-time bests,
  * player award legends and the all-time standings. Not season dependent. Display only: every value comes from the generated
  * standings, league records, award history and team identity files; nothing is counted here.
  */
-function metricValue(row: { Metrics?: Array<{ ID: string; Value: string | number | null }> }, id: string): number | null {
-  const value = row.Metrics?.find(metric => metric.ID === id)?.Value;
-  return typeof value === 'number' ? value : null;
-}
-
 @Component({
   selector: 'app-hall-of-fame-page',
   standalone: true,
@@ -88,7 +90,8 @@ export class HallOfFamePageComponent implements OnInit {
       })
     ),
     lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null))),
-    bestHistory: this.dataService.getBestTeamsHistory().pipe(catchError(() => of(null)))
+    bestHistory: this.dataService.getBestTeamsHistory().pipe(catchError(() => of(null))),
+    nflTeams: this.dataService.getNflTeams().pipe(catchError(() => of([])))
   }).pipe(
     switchMap(context => {
       const allTime = context.league.Standings.find(standing => standing.Season === 'AllTime');
@@ -99,28 +102,29 @@ export class HallOfFamePageComponent implements OnInit {
         ? this.dataService.getAwardCatalog().pipe(catchError(() => of(null))) : of(null);
       return presentation.pipe(map(catalog => ({ ...context, catalog })));
     }),
-    map(({ league, records, playerAwards: { awards, players }, lookup, catalog, bestHistory }) => {
+    map(({ league, records, playerAwards: { awards, players }, lookup, catalog, bestHistory, nflTeams }) => {
       const sections = buildHallOfFameSections(league, league.Teams, records, awards, players, lookup, catalog);
-      const ctx = { league, teams: league.Teams, lookup, players };
+      const nflLogos = new Map(nflTeams.map(team => [team.Abv, team.Logo] as [string, string]));
+      const ctx = { league, teams: league.Teams, lookup, nflLogos };
       const managers = buildManagerHighlights(league, awards, lookup, catalog).map(withRankingDetail);
       const allTimeStanding = league.Standings.find(standing => standing.Season === 'AllTime');
       const generic = buildRecordTiles(records, 'League', ctx);
-      // The dedicated upset layout stays the Biggest Upset tile and receives the generic top list.
-      const upset = sections.bests[0] ? { ...sections.bests[0], detail: buildRecordTiles(
-        records ? { ...records, Records: { ...records.Records, League: { BiggestUpset: records.Records.League?.['BiggestUpset'] } } as never } : null,
-        'League', ctx)[0]?.detail } : null;
-      const collector = sections.legacy.find(item => item.key.toLowerCase().includes('collector'));
-      const ringTile = buildMostRingsTile(allTimeStanding?.PlayerHonors);
-      const totwTile = buildMostTotwTile(bestHistory);
-      const weekMvp = sections.playerLegends.filter(item => /mvp/i.test(item.key + item.title));
+      // The dedicated upset layout stays the Biggest Upset tile and receives the published top list.
+      const upsetDetail = buildUpsetDetail(records, ctx);
+      const upset = sections.bests[0] ? { ...sections.bests[0], detail: upsetDetail } : null;
+      const collector = sections.legacy.find(item => item.definitionKey === AWARD_COLLECTOR_ID);
+      const ringTile = buildMostRingsTile(allTimeStanding?.PlayerHonorRankings?.['championship-rings'], nflLogos);
+      const totwTile = buildMostTotwTile(bestHistory?.MostAppearances, nflLogos);
+      const mvpAlias = catalog?.Definitions.find(item => item.DefinitionID === WEEK_MVP_ID)?.LegacyPlayerAlias;
+      const weekMvp = sections.playerLegends.filter(item => item.definitionKey === WEEK_MVP_ID || (!!mvpAlias && item.definitionKey === mvpAlias));
       const history = buildSeasonHistory(league, { catalog, lookup });
+      const ownerKeys = OWNER_TILE_KEYS;
+      const ownerCounts = ownerKeys.flatMap(key => managers.filter(item => item.definitionKey === key));
       return {
         champions: buildHallOfFameChampions(league, lookup),
         seasons: seasonOptions(league),
         leagueRecords: [...generic, ...(upset ? [upset] : []), ...(collector ? [collector] : [])],
-        ownerRecords: buildRecordTiles(records, 'Owners', ctx),
-        ownerCounts: managers.filter(item => /manager-award-(manager-of-the-season|coach-of-the-season|best-manager|best-coach)$/.test(item.key)),
-        ownerRings: buildOwnerRingRows(allTimeStanding?.ManagerAwards, row => managerIdentity(row, league, lookup)),
+        ownerTiles: [...ownerCounts, ...buildRecordTiles(records, 'Owners', ctx)],
         playerRecords: [...buildRecordTiles(records, 'Players', ctx), ...weekMvp, ...(totwTile ? [totwTile] : []), ...(ringTile ? [ringTile] : [])],
         allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup }),
         seasonViews: new Map(seasonOptions(league).map(season => {
@@ -128,21 +132,16 @@ export class HallOfFamePageComponent implements OnInit {
           const entry = history.seasons.find(item => item.season === season);
           const honors = seasonHonors(standing);
           const identities = standing?.Playoffs;
-          const players = honors.player.map(row => {
-            const display = row.Subject as unknown as { Name?: string | null; PlayerID?: string | null; Picture?: string | null; Position?: string | null };
-            const team = lookup?.identity(row.Subject.Season, row.Subject.TeamID) ?? null;
-            return { key: `${row.DefinitionID}:${row.Order}`, definition: row.DefinitionID, name: display.Name || 'Unknown player',
-              picture: display.Picture || null, position: display.Position || null, playerId: display.PlayerID ?? null,
-              team: team?.Team ?? null, teamLogo: team?.Avatar ?? null, role: row.StatDisplay ?? '',
-              weeksStarted: metricValue(row, 'weeks-started'), weeksRostered: metricValue(row, 'weeks-rostered'),
-              totalPoints: metricValue(row, 'season-total-points'), starterPoints: metricValue(row, 'season-starter-points') };
-          });
+          const pots = honors.player.filter(row => row.DefinitionID === 'player-of-the-season');
+          const rings = honors.player.filter(row => row.DefinitionID === 'championship-ring');
+          const championTeam = rings[0] ? lookup?.identity(rings[0].Subject.Season, rings[0].Subject.TeamID) ?? null : null;
+          const playerTiles = [buildPlayerOfSeasonTile(pots, season, nflLogos)].filter((tile): tile is NonNullable<typeof tile> => !!tile);
           return [season, {
             results: entry ? seasonResultsViewModel(entry) : null,
             teamAwards: buildSeasonAwardItems([...(standing?.Awards ?? []), ...honors.team], identities, season, { catalog, lookup }),
             ownerAwards: buildSeasonAwardItems(honors.manager, identities, season, { catalog, lookup }),
-            playerOfSeason: players.filter(item => item.definition === 'player-of-the-season'),
-            ringsTile: buildSeasonRingsTile(players.filter(item => item.definition === 'championship-ring'))
+            playerTiles: [...playerTiles, ...[buildSeasonRingsTile(rings, season, championTeam as TeamIdentitySubject | null, false, nflLogos)]
+              .filter((tile): tile is NonNullable<typeof tile> => !!tile)]
           }];
         }))
       };
@@ -190,8 +189,6 @@ export class HallOfFamePageComponent implements OnInit {
       autoFocus: 'dialog'
     });
   }
-
-  ringArray(count: number): number[] { return Array.from({ length: Math.min(count, 10) }, (_, i) => i); }
 
   trackKey = (_: number, item: { key: string }): string => item.key;
 

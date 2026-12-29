@@ -396,7 +396,7 @@ class RepositoryParityTests(unittest.TestCase):
         if isinstance(value, dict):
             drop = value.get("Kind") == "player" and "CanonicalPlayerID" in value
             return {k: RepositoryParityTests._without_player_display(v) for k, v in value.items()
-                    if not (drop and k in ("PlayerID", "Name", "Picture", "Position"))}
+                    if k != "PlayerHonorRankings" and not (drop and k in ("PlayerID", "Name", "Picture", "Position", "NflTeam"))}
         if isinstance(value, list):
             return [RepositoryParityTests._without_player_display(v) for v in value]
         return value

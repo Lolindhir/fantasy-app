@@ -474,7 +474,8 @@ class LeagueRecordsFoundationTests(unittest.TestCase):
             path.write_text(json.dumps(product), encoding="utf-8")
             lineage = {"CurrentCanonicalLeagueSeasonID": "league-test-2025"}
             with patch("season_statistics_app_publish.manifest", return_value=lineage), \
-                    patch("season_statistics_app_publish.history_matchup_seasons", return_value=[]):
+                    patch("season_statistics_app_publish.history_matchup_seasons", return_value=[]), \
+                    patch("league_records_app_publish.PlayerRefsIndex.from_repo", return_value=mock.Mock()):
                 first = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
                 publish_records(root, "league-test", first)
                 publish_stats(root, "league-test", "current", first)
