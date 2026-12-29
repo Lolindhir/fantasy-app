@@ -120,6 +120,15 @@ class CatalogueTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 catalog.validate_icon(bad)
 
+    def test_every_selectable_records_model_has_biggest_upset_presentation(self):
+        defs = {row["DefinitionID"]: row for row in catalog.definitions()}
+        rules = {row["RuleID"]: row for row in defs["biggest-upset"]["RulePresentations"]}
+        for model_id in KNOWN_MODEL_IDS["LeagueRecords"]:
+            with self.subTest(model=model_id):
+                self.assertIn(model_id, rules)
+                self.assertIn("Reason", rules[model_id]["Templates"])
+                self.assertIn("Value", rules[model_id]["Templates"])
+
     def test_rule_correct_descriptions_and_text_template(self):
         defs = {row["DefinitionID"]: row for row in catalog.definitions()}
         over = defs["overperformer"]["RulePresentations"]
