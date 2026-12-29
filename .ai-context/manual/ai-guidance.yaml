@@ -33,6 +33,7 @@ guidance:
     - Reuse `status:review` for an architecture-review handoff; do not invent a `review:architecture` label in v1. The requested review type, reviewed basis and result belong in the Issue body.
 
   ciMaintenance:
+    - 'Apply architecture.yaml architecture.testVersionResolution when adding or maintaining tests or changing a version. Resolve generic fixture and test paths from the canonical version owner, and retain explicitly version-specific compatibility and migration expectations; review affected hard-coded version references.'
     - For each authorized feature, bugfix, data-contract, test or CI change, assess whether tests are added, changed, renamed or removed and whether the Fast/Deep impact graph still represents the affected producer/consumer dependencies.
     - Maintain the canonical test inventory at .github/ci-test-inventory.json: every discovered test has a truthful tier, Deep group(s) when applicable, and current PR execution coverage. A registry entry never proves a test is executed; verify the owning Fast/Deep runner, PowerShell/Node/Angular job, or separately path-triggered Fantasy Management validation.
     - Maintain tools/ci_test_impact.py routing rules and tools/tests/test_ci_test_impact.py regressions in the same approved work whenever a new code family, dependency, test tier or Deep trigger is introduced or retired. Avoid narrowing previously required Deep closure merely to make PRs faster. Unknown and ambiguous changes must remain fail-closed.

@@ -4094,3 +4094,22 @@ decisions:
         - One unambiguous winner per award for the UI and history counts.
       negative:
         - The last-resort keys (ID) are arbitrary but deterministic; they are reached only when every substantive criterion is equal.
+
+  - id: ADR-127
+    title: Analytical models run in one productive version across all seasons
+    status: accepted
+    amends: [ADR-093, ADR-099, ADR-104]
+    context: >-
+      win-prob-v2 and playoff-odds-v4 were selected only from season 2026 while 2024 and 2025 stayed on v1 and v2, so Hall of Fame, records and awards mixed analytical generations (Issue #2099).
+    decision: >-
+      Robert decided on 2026-12-29 (Issue #2099, P1 to P3): analytical models are selected in the same productive version for every season. Historical facts and actually applied league rules stay;
+      the development state of analytical models does not. Historical data products are recomputed with the current models. win-prob-v2 and playoff-odds-v4 are selected for 2024 and 2025 in data-meta.
+      The only documented season-variable kind is Lifecycle (ADR-103, provider process state). tools/league_metadata.py and LeagueMetadataUtils.psm1 fail closed when another kind differs between seasons;
+      new analytical versions are activated for all seasons together after a complete historical rebuild, restore and no-op evidence. The existing league-live, update-history and update-standings writers publish the regenerated products;
+      no new writer, prefix, workflow or permission. Rollback: data-meta back to win-prob-v1 and playoff-odds-v2 together with the exception list, then regenerate.
+    consequences:
+      positive:
+        - Hall of Fame, records and awards rest on one analytical basis; improved models apply to history reproducibly.
+      negative:
+        - Early historical cutoffs of 2024 and 2025 show playoff odds as unavailable (season-progress gate) and the neutral scenario shares replace strength-weighted Monte Carlo values.
+        - Final standings, qualifications, awards and records values are unchanged (verified); only provenance and schedule-outlook playoff odds change.

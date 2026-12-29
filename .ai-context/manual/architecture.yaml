@@ -1,6 +1,16 @@
 schemaVersion: 1
 
 architecture:
+  testVersionResolution:
+    responsibility: >
+      Keep general tests aligned with the canonical version owner without
+      weakening explicit contract, compatibility or migration guarantees.
+    rules:
+      - Generic functionality, integration, publication, restore and no-op tests resolve the active product schema or contract version from its canonical version definition (for example an exported CONTRACT_VERSION or a central registry). Build paths and synthetic fixtures from that owner; do not repeat active version literals.
+      - Tests of configured model behavior resolve the selected model ID through the canonical league and season metadata and model registry under the applicable model selection policy. A product contract version is not a league-configured model choice. Do not select the numerically latest model by assumption or create a separate test-only version registry.
+      - Explicit version literals are appropriate when that exact version, historical contract, frozen fixture, rollback, migration, incompatible schema, or cross-version parity is the subject of the test. Keep those version-specific assertions and independently specified expected results explicit.
+      - Dynamic version resolution does not mean deriving expectations from the generated output under test or accepting any returned version. Assert exact identity and schema against the independent canonical owner; unknown or unsupported versions must still fail closed.
+      - On a version bump, review existing version literals in affected code, fixtures, tests, documentation and readers. Update generic tests to use their canonical owner and preserve deliberately pinned historical and migration evidence.
   researchDocumentation:
     path: research/<data-product>/<year>/
     responsibility: >-
@@ -78,7 +88,7 @@ layers:
       Issue #986 step 4); all consumers read it. Contract: .ai-context/manual/league-metadata.yaml.
     owns:
       - Provider league ID, owners, draft configuration and draft IDs
-      - per-season calendar dates (Cap Deadline) and the model choice per season
+      - per-season calendar dates (Cap Deadline) and the model choice per season (analytical models uniform across all seasons, ADR-127; only Lifecycle may vary)
     doesNotOwn:
       - calculation logic and model parameters (central, league-independent models, Issue #919)
       - generated or synced data; no workflow writes into data-meta
@@ -761,7 +771,7 @@ playerValuationSharedDerived:
       - salary-cap-v1
       - grading-v1
   rules:
-    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
+    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054); analytical model kinds must name one version for all seasons (ADR-127), only Lifecycle may vary.
     - A model is immutable after its first productive use; changes are new versions.
     - Until the cutover (#919 step 5) RequestPlayers.ps1 and RequestLeague.ps1 stay productive and public/data contracts stay unchanged.
 
@@ -812,7 +822,7 @@ leagueStandingsSharedDerived:
     - tools/derived_data_lib/weekly_recaps.py neutral team order (formerly RequestWeeklyRecaps.ps1) and tools/league_history_sources.py draft order (after the cutover)
     - Fantasy Operations and Fantasy Management later
   rules:
-    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054).
+    - Model logic is central and league-independent; a league only selects model IDs per season (data-meta, ADR-054); analytical model kinds must name one version for all seasons (ADR-127), only Lifecycle may vary.
     - Table and placement values remain unchanged; C4 (ADR-101) delivers neutral award occurrences and persisted history through the shared renderer.
 
 leagueAwardsSharedDerived:

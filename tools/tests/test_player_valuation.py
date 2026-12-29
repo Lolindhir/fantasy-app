@@ -1114,10 +1114,11 @@ class MaterializerIntegrationTests(unittest.TestCase):
         from time import perf_counter
         from collections import Counter
         from player_performance_profiles import discover, materialize_scratch
-        from derived_data_lib.player_performance_product import Reader, read_view
+        from derived_data_lib.player_performance_product import Reader, read_view, _view_rows, VIEW_COLUMNS, TOUCHDOWN_VIEW_FIELDS
+        from hashlib import sha256
 
         if fast_tier():
-            self.skipTest("Deep-only: full candidate view demand and size measurement")
+            self.skipTest("Deep-only: full candidate view demand, V1 migration parity and size measurement")
         catalogue = discover(REPO_ROOT, self.league_id)
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
@@ -1128,10 +1129,57 @@ class MaterializerIntegrationTests(unittest.TestCase):
             self.assertEqual(len(requests), len(result["Seasons"]))
             row_count = 0
             coverage = Counter()
+            split_coverage = Counter()
+            parity_weeks = parity_week_rows = parity_views = parity_view_rows = 0
+            # Explicit V1 migration witness: independent published bytes, never used as V2 materializer input.
+            # Deliberately pinned to V1 until separately authorized retirement.
+            v1_root = REPO_ROOT / "data-derived" / "player-performance" / self.league_id / "v1"
+            self.assertTrue((v1_root / "profiles.json").is_file(), "Missing V1 rollback/parity witness")
+            def verified_json(path, expected_hash):
+                raw = path.read_bytes()
+                self.assertEqual(expected_hash, "sha256:" + sha256(raw).hexdigest(), str(path))
+                return json.loads(raw)
+            def assert_legacy_rows(old, new_columns, new_rows, context):
+                self.assertEqual(old["Columns"], list(new_columns[:len(old["Columns"])]), context)
+                projected = [row[:len(old["Columns"])] for row in new_rows]
+                # Provide a bounded, actionable diagnostic without dumping full player inventories.
+                old_rows = {row[0]: row for row in old["Rows"]}
+                new_rows_by_player = {row[0]: row for row in projected}
+                different = [pid for pid in sorted(old_rows.keys() | new_rows_by_player.keys())
+                             if old_rows.get(pid) != new_rows_by_player.get(pid)]
+                self.assertFalse(different, f"{context}: {len(different)} changed legacy players, first={different[:8]}")
+                self.assertEqual(old["Rows"], projected, context)
+                return len(projected)
             for identity, summary in zip(requests, result["Seasons"]):
                 with self.subTest(identity=identity):
                     self.assertEqual(identity.nfl_season, summary["NFLSeason"])
                     self.assertEqual(identity.settings_hash, summary["SettingsHash"])
+                    old_base = v1_root / identity.settings_hash.removeprefix("sha256:") / str(identity.nfl_season)
+                    old_index = json.loads((old_base / "index.json").read_bytes())
+                    self.assertEqual((1, self.league_id, identity.settings_hash, identity.nfl_season),
+                                     (old_index["ContractVersion"], old_index["CanonicalLeagueID"],
+                                      old_index["SettingsHash"], old_index["NFLSeason"]))
+                    old_end = old_index["ThroughWeek"]
+                    self.assertLessEqual(old_end, summary["ThroughWeek"], "V2 finality regressed")
+                    old_reader = Reader(out, identity, old_end)
+                    for entry in old_index["Weeks"]:
+                        week = entry["Week"]
+                        file = f"weeks/{week:02d}.json"
+                        old = verified_json(old_base / file, entry["Hash"])
+                        self.assertEqual(entry["Rows"], len(old["Rows"]))
+                        new = json.loads((identity.path(out) / file).read_bytes())
+                        parity_week_rows += assert_legacy_rows(old, new["Columns"], new["Rows"],
+                                                              f"{identity.nfl_season}/W{week}")
+                        parity_weeks += 1
+                    old_views = verified_json(old_base / "views.json", old_index["Views"]["Hash"])
+                    for window in old_views["Windows"]:
+                        cut = window["ThroughWeek"]
+                        # Arbitrary old cutoffs remain reconstructible even when V2's compact demand moved.
+                        rows = _view_rows(identity, old_reader.weeks, cut, old_reader.last_regular_week)
+                        parity_view_rows += assert_legacy_rows(
+                            {"Columns": old_views["Columns"], "Rows": window["Rows"]}, VIEW_COLUMNS, rows,
+                            f"{identity.nfl_season}/view-{cut}")
+                        parity_views += 1
                     cutoffs = set(catalogue.cutoffs(identity))
                     cutoffs.add(summary["ThroughWeek"])
                     self.assertEqual(cutoffs, set(map(int, summary["ViewRows"])) |
@@ -1155,9 +1203,43 @@ class MaterializerIntegrationTests(unittest.TestCase):
                                              [v[k] for k in ("TotalPoints", "RelevantPoints", "FantasyGames",
                                               "NFLGames", "RosterOpportunityGames", "PointsPerGame",
                                               "PointsPerPotentialGame", "PerformanceScore")])
+                            split = f.touchdown_metrics
+                            self.assertEqual([split[key] for _, key in TOUCHDOWN_VIEW_FIELDS],
+                                             [v[field] for field, _ in TOUCHDOWN_VIEW_FIELDS])
+                            self.assertEqual((f.unknown_touchdown_weeks, f.unknown_relevant_touchdown_weeks),
+                                             (v["UnknownTouchdownWeeks"], v["UnknownRelevantTouchdownWeeks"]))
+                            for original, td, non_td in (
+                                ("TotalPoints", "TouchdownPoints", "NonTouchdownPoints"),
+                                ("RelevantPoints", "RelevantTouchdownPoints", "RelevantNonTouchdownPoints"),
+                                ("PointsPerGame", "TouchdownPointsPerGame", "NonTouchdownPointsPerGame"),
+                                ("PointsPerPotentialGame", "TouchdownPointsPerPotentialGame",
+                                 "NonTouchdownPointsPerPotentialGame"),
+                            ):
+                                if v[td] is None:
+                                    self.assertIsNone(v[non_td])
+                                    split_coverage[original + "Unknown"] += 1
+                                else:
+                                    self.assertIsNotNone(v[original])
+                                    self.assertAlmostEqual(v[original], v[td] + v[non_td], places=7)
+                                    split_coverage[original + "Known"] += 1
+                            if v["TouchdownPoints"] is not None and v["TouchdownPoints"] != 0:
+                                split_coverage["NonzeroTD"] += 1
+                            if v["TotalPoints"] is None or v["TotalPoints"] <= 0 or v["TouchdownPoints"] is None:
+                                self.assertIsNone(v["TouchdownPointShare"])
+                            else:
+                                self.assertAlmostEqual(v["TouchdownPoints"] / v["TotalPoints"], v["TouchdownPointShare"])
                     print("PlayerPerformance candidate season:", json.dumps(summary, sort_keys=True), flush=True)
             sizes = [p.read_bytes() for p in out.rglob("*.json")]
             self.assertGreater(row_count, 0)
+            self.assertGreater(parity_weeks, 0)
+            self.assertGreater(parity_week_rows, 0)
+            self.assertGreater(parity_views, 0)
+            self.assertGreater(parity_view_rows, 0)
+            self.assertGreater(split_coverage["NonzeroTD"], 0)
+            print("PlayerPerformance V1/V2 legacy parity:", json.dumps({
+                "Weeks": parity_weeks, "WeeklyRows": parity_week_rows, "Views": parity_views,
+                "ViewRows": parity_view_rows, "SplitCoverage": dict(split_coverage),
+            }, sort_keys=True), flush=True)
             print("PlayerPerformance candidate measurement:", json.dumps({
                 "SeasonIdentities": len(requests), "ViewRows": row_count, "Coverage": dict(coverage),
                 "Files": len(sizes), "Bytes": sum(map(len, sizes)),

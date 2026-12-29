@@ -31,6 +31,8 @@ $script:KnownModelIds = @{
     BestTeam = @('best-team-v1', 'best-team-v2')
     LeagueRecords = @('league-records-v2')
 }
+# Issue #2099 (ADR-127): a model kind may differ between seasons only when listed here (keep aligned with tools/league_metadata.py).
+$script:SeasonVariableModelKinds = @('Lifecycle')
 $script:TopLevelKeys = @('SchemaVersion', 'CanonicalLeagueID', 'Provider', 'CurrentProviderLeagueID', 'LeagueTimeZone', 'Owners', 'Drafts', 'Seasons')
 $script:SeasonKeys = @('CapDeadline', 'CapDeadlineBufferDays', 'Models')
 
@@ -152,6 +154,11 @@ function Test-LeagueMetadata {
         foreach ($kind in $modelNames) {
             Assert-LeagueMetadata ($script:KnownModelIds[$kind] -ccontains [string]$s.Value.Models.$kind) "${where}: unknown $kind model '$($s.Value.Models.$kind)'"
         }
+    }
+    foreach ($kind in $script:KnownModelIds.Keys) {
+        if ($script:SeasonVariableModelKinds -contains $kind) { continue }
+        $chosen = @($seasons | ForEach-Object { [string]$_.Value.Models.$kind } | Sort-Object -Unique)
+        Assert-LeagueMetadata ($chosen.Count -eq 1) "${Source}: Models.$kind must name one model for every season (ADR-127), found $($chosen -join ',')"
     }
 }
 

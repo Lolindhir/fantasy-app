@@ -24,6 +24,12 @@ SUPPORTED_PROVIDERS = {"Sleeper"}
 LEAGUE_ID_PATTERN = re.compile(r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
 SEASON_PATTERN = re.compile(r"^[0-9]{4}$")
 
+# Issue #2099 (ADR-127): analytical models are chosen once per league and used for every season. A kind may differ between
+# seasons only when it is listed here with a documented reason (league rules or state that really changed over time).
+SEASON_VARIABLE_MODEL_KINDS: dict[str, str] = {
+    "Lifecycle": "provider season states changed over time (ADR-103); it describes league process state, not an analytical model",
+}
+
 # Interim model catalogue; replaced by the model registry of Issue #919 once it exists.
 KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "Salary": frozenset({"salary-v1"}),
@@ -203,6 +209,13 @@ def _validate_seasons(seasons: Any, source: str) -> None:
         _require(isinstance(models, dict) and set(models) == set(KNOWN_MODEL_IDS), f"{where}: Models must name exactly {sorted(KNOWN_MODEL_IDS)}")
         for kind, model_id in models.items():
             _require(model_id in KNOWN_MODEL_IDS[kind], f"{where}: unknown {kind} model {model_id!r}")
+    for kind in KNOWN_MODEL_IDS:
+        if kind in SEASON_VARIABLE_MODEL_KINDS:
+            continue
+        chosen = {entry["Models"][kind] for entry in seasons.values()}
+        _require(len(chosen) == 1,
+                 f"{source}: Models.{kind} must name one model for every season (ADR-127), found {sorted(chosen)}; "
+                 f"only {sorted(SEASON_VARIABLE_MODEL_KINDS)} may differ")
 
 
 def season_entry(metadata: dict[str, Any], season: int | str) -> dict[str, Any]:
