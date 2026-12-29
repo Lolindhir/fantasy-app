@@ -260,3 +260,11 @@ class SingleWinnerV3Tests(unittest.TestCase):
         awards = v3.player_awards(week, SLOTS)
         self.assertEqual(1, len(awards["MVP"]))
         self.assertEqual([], awards["Heartbreaker"])
+
+    def test_equal_points_and_margin_go_to_the_larger_share_of_the_team_score(self) -> None:
+        # Both QBs score 30 in matchups with the same margin 5; the team of "b" scores less, so his share is larger.
+        week = [
+            matchup("m1", team(1, 60, p("a", "QB", 30), p("a2", "RB", 30)), team(2, 55, p("c", "QB", 25), p("c2", "RB", 30))),
+            matchup("m2", team(3, 33, p("b", "QB", 30), p("b2", "RB", 3)), team(4, 28, p("d", "QB", 28))),
+        ]
+        self.assertEqual(["b"], ids(v3.player_awards(week, SLOTS)["MVP"]))

@@ -514,7 +514,7 @@ models:
   weekly-recap-v3:
     status: selectable-1919
     module: tools/derived_data_lib/models/weekly_recap/v3.py
-    behaviour: Same four weekly player awards and criteria as weekly-recap-v2, but exactly one winner per award. Ties are broken only with the evidence of the week (MVP - own matchup margin; Matchup Hero - swing then points; Heartbreaker - smaller loss margin; Unsung Hero - gain then points) and finally the smaller player ID.
+    behaviour: Same four weekly player awards and criteria as weekly-recap-v2, but exactly one winner per award. Ties are broken only with the evidence of the week (MVP - own matchup margin; Matchup Hero - swing then points; Heartbreaker - smaller loss margin; Unsung Hero - gain then points), then the share of the player's points in his team's score, and only as technical anchor the smaller player ID.
     contract: .ai-context/manual/weekly-recaps.yaml
     parameters: Awards MVP/MatchupHero/Heartbreaker/UnsungHero, Ties single-winner-tiebreak-chain, TieBreakers per award, HeroReplacement and UnsungHeroEligibility as v2, PointsDigits 4
     rules:

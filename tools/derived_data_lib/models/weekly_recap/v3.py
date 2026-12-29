@@ -14,12 +14,12 @@ for this league, not NFL leaderboards. All points are the league-scored points o
   is the points he would have added; the winner is the player(s) with the largest gain, and the swap with the largest gain is reported.
 
 Exactly one winner per award (Robert 2026-12-28, ADR-126 principle). Equal values are broken by a fixed chain that uses only the evidence of the
-week and ends in the smallest player ID, so a winner always exists whenever a candidate does:
+week and ends in the smallest player ID (technical anchor only), so a winner always exists whenever a candidate does:
 
-* **MVP** - most points, then the larger margin of the player's own matchup (a win counts more than a loss), then the smaller player ID.
-* **Matchup Hero** - largest swing, then most points, then the smaller player ID.
-* **Heartbreaker** - most points, then the smaller losing margin, then the smaller player ID.
-* **Unsung Hero** - largest gain, then most points, then the smaller player ID.
+* **MVP** - most points, then the larger margin of the player's own matchup (a win counts more than a loss), then the larger share of his team's score, then the smaller player ID (technical anchor only).
+* **Matchup Hero** - largest swing, then most points, then the larger share of his team's score, then the smaller player ID.
+* **Heartbreaker** - most points, then the smaller losing margin, then the larger share of his team's score, then the smaller player ID.
+* **Unsung Hero** - largest gain, then most points, then the larger share of his team's score, then the smaller player ID.
 
 Overlap is allowed (Hero only in a win, Heartbreaker only in a loss, an Unsung Hero is never a starter), so a player
 holds at most two awards in a week. Missing evidence (a starter or bench player without points or position, a team count other than two per
@@ -48,10 +48,10 @@ PARAMS = MappingProxyType({
     "Awards": AWARD_KEYS,
     "Ties": "single-winner-tiebreak-chain",
     "TieBreakers": MappingProxyType({
-        "MVP": ("Points", "MatchupMargin", "PlayerID"),
-        "MatchupHero": ("Swing", "Points", "PlayerID"),
-        "Heartbreaker": ("Points", "LossMarginAscending", "PlayerID"),
-        "UnsungHero": ("Gain", "Points", "PlayerID"),
+        "MVP": ("Points", "MatchupMargin", "TeamScoreShare", "PlayerID"),
+        "MatchupHero": ("Swing", "Points", "TeamScoreShare", "PlayerID"),
+        "Heartbreaker": ("Points", "LossMarginAscending", "TeamScoreShare", "PlayerID"),
+        "UnsungHero": ("Gain", "Points", "TeamScoreShare", "PlayerID"),
     }),
     "HeroReplacement": "best-bench-same-position-else-zero",
     "UnsungHeroEligibility": "slot-eligible-full-lineup-legal",
@@ -78,6 +78,11 @@ def _entry(player: Mapping[str, Any], team_id: Any, matchup_id: str, **figures: 
         "Position": player["Position"],
         **{key: (_num(value) if isinstance(value, Decimal) else value) for key, value in figures.items()},
     }
+
+
+def _share(points: Decimal, team_score: Decimal) -> Decimal:
+    """The player's share of his team's score of the week (0 for a team without a positive score)."""
+    return points / team_score if team_score > 0 else Decimal(0)
 
 
 def _top(candidates: list[tuple[tuple[Decimal, ...], dict[str, Any]]]) -> list[dict[str, Any]]:
@@ -126,7 +131,7 @@ def player_awards(matchups: Sequence[Mapping[str, Any]], slots: Sequence[Startin
                 raise ValueError(f"team {team['FantasyTeamID']} has no starter")
             prepared.append((starters, bench))
             for starter in starters:
-                mvp.append(((starter["Points"], scores[index] - scores[1 - index]), _entry(starter, team["FantasyTeamID"], matchup_id, Points=starter["Points"])))
+                mvp.append(((starter["Points"], scores[index] - scores[1 - index], _share(starter["Points"], scores[index])), _entry(starter, team["FantasyTeamID"], matchup_id, Points=starter["Points"])))
         if scores[0] == scores[1]:
             continue
         winner = 0 if scores[0] > scores[1] else 1
@@ -136,12 +141,12 @@ def player_awards(matchups: Sequence[Mapping[str, Any]], slots: Sequence[Startin
             same_position = [bench["Points"] for bench in win_bench if bench["Position"] == starter["Position"]]
             swing = starter["Points"] - max(same_position, default=Decimal(0))
             if swing > margin:
-                hero.append(((swing, starter["Points"]), _entry(starter, teams[winner]["FantasyTeamID"], matchup_id, Points=starter["Points"], Swing=swing, Margin=margin)))
+                hero.append(((swing, starter["Points"], _share(starter["Points"], scores[winner])), _entry(starter, teams[winner]["FantasyTeamID"], matchup_id, Points=starter["Points"], Swing=swing, Margin=margin)))
         loser = 1 - winner
         lose_starters, lose_bench = prepared[loser]
         loser_id = teams[loser]["FantasyTeamID"]
         for starter in lose_starters:
-            heartbreaker.append(((starter["Points"], -margin), _entry(starter, loser_id, matchup_id, Points=starter["Points"], Margin=margin)))
+            heartbreaker.append(((starter["Points"], -margin, _share(starter["Points"], scores[loser])), _entry(starter, loser_id, matchup_id, Points=starter["Points"], Margin=margin)))
         for sub in lose_bench:
             best: tuple[Decimal, str, dict[str, Any] | None] | None = None
             replaced_options: list[dict[str, Any] | None] = [*lose_starters, None]
@@ -160,7 +165,7 @@ def player_awards(matchups: Sequence[Mapping[str, Any]], slots: Sequence[Startin
                     best = (gain, key, replaced)
             if best is not None:
                 gain, _, replaced = best
-                unsung.append(((gain, sub["Points"]), _entry(sub, loser_id, matchup_id, Points=sub["Points"], Gain=gain, Margin=margin,
+                unsung.append(((gain, sub["Points"], _share(sub["Points"], scores[loser])), _entry(sub, loser_id, matchup_id, Points=sub["Points"], Gain=gain, Margin=margin,
                                             ReplacedPlayerID=replaced["PlayerID"] if replaced is not None else None)))
     return {
         "State": "available",

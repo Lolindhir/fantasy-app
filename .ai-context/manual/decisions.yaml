@@ -4144,7 +4144,7 @@ decisions:
       ADR-126 made the season awards single-winner; weekly-recap-v2 still shares MVP, Matchup Hero, Heartbreaker and Unsung Hero on equal values.
     decision: >-
       Robert agreed on 2026-12-29 (Issue #1919). The immutable model weekly-recap-v3 keeps the criteria of v2 and appends a fixed tiebreak chain that uses only the evidence of the
-      week (MVP - larger own matchup margin; Matchup Hero - swing, then points; Heartbreaker - smaller loss margin; Unsung Hero - gain, then points) and ends in the smaller player ID.
+      week (MVP - larger own matchup margin; Matchup Hero - swing, then points; Heartbreaker - smaller loss margin; Unsung Hero - gain, then points), then the player's share of his team's score of the week, and ends in the smaller player ID only as technical anchor.
       All seasons choose weekly-recap-v3 in data-meta by hand (ADR-127); v2 stays registered. Existing writers regenerate weekly-awards, weekly-recaps and PlayerAwardHistory; no new input,
       write prefix, workflow or permission. A season-cumulative tiebreaker was not used because it would need cross-week inputs in the pure model. Rollback: data-meta back to weekly-recap-v2 and regenerate.
     consequences:
