@@ -63,7 +63,7 @@
           <img [src]="item.picture || 'assets/default-team-avatar.png'" alt="" /><span class="hof-honor__name">{{ item.name }}</span>
           <span class="hof-honor__meta">{{ item.position }} · {{ item.team }} · {{ item.role }}</span></li></ul>
       </section>
-      <app-hall-of-fame *ngIf="season.ringsTile" heading="Championship Rings" crest="💍" [compact]="true" [highlights]="[season.ringsTile]"></app-hall-of-fame>
+      <app-hall-of-fame *ngIf="season.ringsTile" heading="Championship Rings" crest="🏆" [compact]="true" [highlights]="[season.ringsTile]"></app-hall-of-fame>
       <app-stats-player-awards-tab [season]="selectedSeason"></app-stats-player-awards-tab>
     </ng-container>
   </ng-container>

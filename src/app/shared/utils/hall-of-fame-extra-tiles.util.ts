@@ -46,7 +46,7 @@ export function buildMostRingsTile(allTimePlayerHonors: readonly PlayerHonorRow[
       player: identity.interactive ? identity : undefined };
   });
   return {
-    key: 'players-most-rings', icon: '💍', title: 'Most Championship Rings',
+    key: 'players-most-rings', icon: '🏆', title: 'Most Championship Rings',
     owner: leaders.length === 1 ? honorIdentity(leaders[0]).name : `${leaders.length} players tied`,
     valueDisplay: `${best} rings`,
     reason: 'Every player on a champion roster during the title series earns a ring.',
@@ -103,7 +103,7 @@ export function buildSeasonRingsTile(rings: readonly SeasonRingPlayer[]): HallOf
   });
   const team = rings.find(row => row.team)?.team ?? null;
   return {
-    key: 'season-rings', icon: '💍', title: 'Championship Rings', owner: team ?? 'Champions', valueDisplay: `${rings.length} players`,
+    key: 'season-rings', icon: '🏆', title: 'Championship Rings', owner: team ?? 'Champions', valueDisplay: `${rings.length} players`,
     reason: 'Every player on the champion roster in the final series.',
     detail: { description: 'Every player on the champion roster in any game of the final series, bench, IR and Taxi included. Starter means the player started in at least one of those games.', rows: detailRows }
   };
