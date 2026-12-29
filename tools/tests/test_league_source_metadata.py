@@ -49,13 +49,36 @@ class LeagueMetadataLoaderTests(unittest.TestCase):
                 self.assertEqual(expected, lm.model_for(meta, season, kind))
         for season in meta["Seasons"]:
             self.assertIn(lm.model_for(meta, season, "Lifecycle"), ("lifecycle-v1", "lifecycle-v2"))
-        # win-prob-v2 (playoff series chance) is chosen from 2026 on; earlier seasons keep the unchanged v1 numbers.
+        # Issue #2099: analytical models are uniform over all seasons (win-prob-v2, playoff-odds-v4).
         for season in meta["Seasons"]:
-            self.assertEqual("win-prob-v2" if int(season) >= 2026 else "win-prob-v1", lm.model_for(meta, season, "WinProb"))
+            self.assertEqual("win-prob-v2", lm.model_for(meta, season, "WinProb"))
+            self.assertEqual("playoff-odds-v4", lm.model_for(meta, season, "PlayoffOdds"))
         self.assertFalse((REPO_ROOT / "public/data/Metadata.json").exists())
         self.assertFalse((REPO_ROOT / "public/data/Metadata.ai-doc.yaml").exists())
         self.assertFalse((REPO_ROOT / "data-canonical/leagues/_bootstrap").exists())
         self.assertFalse((REPO_ROOT / "public/requests/config.ps1").exists())
+
+    def test_model_choice_must_be_uniform_across_seasons_except_documented_kinds(self) -> None:
+        """Issue #2099 (ADR-127): season-dependent drift of an analytical model fails closed; documented kinds may differ."""
+        meta = real_metadata()
+        seasons = sorted(meta["Seasons"])
+        self.assertGreater(len(seasons), 1)
+        for kind, ids in lm.KNOWN_MODEL_IDS.items():
+            if kind in lm.SEASON_VARIABLE_MODEL_KINDS:
+                continue
+            others = sorted(ids - {meta["Seasons"][seasons[0]]["Models"][kind]})
+            if not others:
+                continue
+
+            def drift(data, kind=kind, other=others[0]) -> None:
+                data["Seasons"][seasons[0]]["Models"][kind] = other
+
+            with tempfile.TemporaryDirectory() as tmp:
+                self.write_league(Path(tmp), "alpha", drift)
+                with self.assertRaises(lm.LeagueMetadataError, msg=kind):
+                    lm.load_league_metadata("alpha", Path(tmp))
+        for kind in lm.SEASON_VARIABLE_MODEL_KINDS:
+            self.assertIn(kind, lm.KNOWN_MODEL_IDS)
 
     def test_multiple_leagues_are_iterated(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
