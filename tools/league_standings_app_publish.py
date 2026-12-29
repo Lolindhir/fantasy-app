@@ -405,35 +405,18 @@ def attach_player_display(standings: list[dict[str, Any]], repo_root: Path, leag
         subject.update({"PlayerID": shown["PlayerID"], "Name": shown["Name"], "Picture": shown["Picture"],
                         "Position": profile["Position"], "NflTeam": profile.get("Team")})
     for season in standings:
-        ranking = rank_player_honors(season.get("PlayerHonors", []), RING_COUNT_KEYS)
-        if ranking:
-            season["PlayerHonorRankings"] = {"championship-rings": ranking}
+        rankings = season.get("PlayerHonorRankings")
+        if not rankings:
+            continue
+        # The ranking itself is a persisted product fact (ADR-129); only the display fields are added, from the honor rows.
+        by_player = {row["CanonicalPlayerID"]: row["Subject"] for row in season.get("PlayerHonors", [])}
+        for key, rows in rankings.items():
+            for row in rows:
+                subject = by_player.get(row["CanonicalPlayerID"])
+                if subject is None:
+                    raise ValueError("Player honor ranking names a player without an honor row")
+                row.update({field: subject.get(field) for field in ("PlayerID", "Name", "Picture", "Position", "NflTeam")})
     return standings
-
-
-RING_COUNT_KEYS = ("championship-ring-starter", "championship-ring-roster")
-
-
-def rank_player_honors(honors: list[dict[str, Any]], keys: tuple[str, ...]) -> list[dict[str, Any]]:
-    """All-time ranking of the published per-player honor counts (competition ranks, ties share a place), top ten places only.
-
-    The ranking belongs to the publisher so that consumers only display it; the counts themselves are carried unchanged.
-    """
-    rows = []
-    for honor in honors:
-        total = sum(int(honor.get("Counts", {}).get(key, 0)) for key in keys)
-        if total > 0:
-            rows.append((total, honor))
-    rows.sort(key=lambda item: (-item[0], str(item[1].get("Subject", {}).get("Name") or ""), str(item[1].get("CanonicalPlayerID"))))
-    ranked = []
-    for index, (total, honor) in enumerate(rows):
-        place = next(i for i, (other, _) in enumerate(rows) if other == total) + 1
-        subject = honor.get("Subject", {})
-        ranked.append({"Place": place, "CanonicalPlayerID": honor.get("CanonicalPlayerID"), "PlayerID": subject.get("PlayerID"),
-                       "Name": subject.get("Name"), "Picture": subject.get("Picture"), "Position": subject.get("Position"),
-                       "NflTeam": subject.get("NflTeam"), "Count": total,
-                       "Counts": {key: int(honor.get("Counts", {}).get(key, 0)) for key in keys}})
-    return [row for row in ranked if row["Place"] <= 10]
 
 
 def run_render(args: argparse.Namespace) -> int:

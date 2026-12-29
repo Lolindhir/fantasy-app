@@ -6,7 +6,7 @@
 
   <ul class="hof__grid" [class.hof__grid--compact]="compact">
     <li *ngFor="let item of highlights; trackBy: trackHighlight" class="hof__card" [class.hof__card--matchup]="!!item.upset">
-      <div class="hof__label" [matTooltip]="item.reason" matTooltipPosition="above">
+      <div class="hof__label" [matTooltip]="item.reason" matTooltipPosition="below" [matTooltipShowDelay]="300">
         <span class="hof__icon" aria-hidden="true"><app-glyph [glyph]="item.icon"></app-glyph></span>
         <span>{{ item.title }}</span>
       </div>

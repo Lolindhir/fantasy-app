@@ -20,6 +20,8 @@ import type { SeasonHistoryAwardItem } from '../../utils/league-standings-view.u
 export class SeasonAwardsComponent {
   @Input() awards: SeasonHistoryAwardItem[] | null | undefined;
   @Input() title = 'Season Awards';
+  /** Whose identity a tile shows: the fantasy team (default, name and logo) or the owner (avatar large, team logo as badge, owner name). */
+  @Input() subject: 'team' | 'owner' = 'team';
 
   private readonly dialog = inject(MatDialog);
 

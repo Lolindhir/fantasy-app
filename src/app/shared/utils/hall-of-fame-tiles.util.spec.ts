@@ -1,6 +1,6 @@
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
 import { buildRecordTiles, recordKeys } from './hall-of-fame-tiles.util';
-import { buildMostRingsTile, buildMostTotwTile, buildSeasonRingsTile } from './hall-of-fame-extra-tiles.util';
+import { buildMostRingsTile, buildMostStarterRingsTile, buildMostTotwTile, buildSeasonRingsTile } from './hall-of-fame-extra-tiles.util';
 
 describe('buildRecordTiles', () => {
   const ctx = { league: { Season: '2026' }, teams: [], lookup: null, nflLogos: new Map() } as never;
@@ -34,6 +34,13 @@ describe('published ranking tiles', () => {
     expect(tile.players!.map(p => p.name)).toEqual(['A', 'B']);
     expect(tile.detail!.rows.map(r => r.place)).toEqual([1, 1, 3]);
     expect(tile.players![0].teamLogo).toBe('kc.png');
+  });
+
+  it('builds the starter rings tile from its own ranking with published places', () => {
+    expect(buildMostStarterRingsTile(undefined, logos)).toBeNull();
+    const tile = buildMostStarterRingsTile([row(1, 'A', 2), row(2, 'B', 1)], logos)!;
+    expect(tile.title).toBe('Most Starter Rings');
+    expect(tile.detail!.rows.map(r => r.place)).toEqual([1, 2]);
   });
 
   it('builds no season rings tile without ring rows', () => {

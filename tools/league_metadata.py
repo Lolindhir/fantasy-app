@@ -36,7 +36,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "SalaryCap": frozenset({"salary-cap-v1"}),
     "Grading": frozenset({"grading-v1"}),
     "Standings": frozenset({"standings-v1"}),
-    "Awards": frozenset({"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7"}),
+    "Awards": frozenset({"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7", "awards-v8"}),
     "Lifecycle": frozenset({"lifecycle-v1", "lifecycle-v2"}),
     "Repairability": frozenset({"repairability-v1"}),
     "TeamRange": frozenset({"team-range-v1"}),
@@ -54,7 +54,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "LeagueFormats": frozenset({"league-formats-v1"}),
     "PlayoffReplay": frozenset({"playoff-replay-v1"}),
     "PlayerContribution": frozenset({"player-contribution-v1"}),
-    "BestTeam": frozenset({"best-team-v1", "best-team-v2"}),
+    "BestTeam": frozenset({"best-team-v1", "best-team-v2", "best-team-v3"}),
     "LeagueRecords": frozenset({"league-records-v2"}),
 }
 
