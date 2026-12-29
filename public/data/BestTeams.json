@@ -4,7 +4,7 @@
   "CanonicalLeagueID": "nfl-reise",
   "Season": 2026,
   "Model": {
-    "ModelId": "best-team-v2",
+    "ModelId": "best-team-v3",
     "Params": {
       "Metrics": [
         "ScoredPoints",
@@ -65,6 +65,13 @@
         "PlacesPerPosition": "max(10, most-season-slots-accepting-the-position)",
         "MinPlaces": 10,
         "Position": "majority-of-appearances-weighted-by-season-tie-alphabetical-flagged"
+      },
+      "MostAppearances": {
+        "Population": "all-positions-complete-aggregation",
+        "Ranking": "regular-season-appearances",
+        "Tiebreak": "points-of-those-appearances",
+        "Places": "competition-places-shared-on-equal-appearances-and-points",
+        "Depth": 10
       }
     }
   },
