@@ -913,7 +913,7 @@ sharedDerivedData:
     architectureDecision: ADR-125
     contract: .ai-context/manual/player-performance.yaml
     state: internal-candidate-delivery
-    outputPattern: data-derived/player-performance/<CanonicalLeagueID>/v1/<SettingsHashHex>/<NFLSeason>/weeks/<NN>.json
+    outputPattern: data-derived/player-performance/<CanonicalLeagueID>/v2/<SettingsHashHex>/<NFLSeason>/weeks/<NN>.json
     catalogue: data-derived/player-performance/<CanonicalLeagueID>/v1/profiles.json
     writers: [update-players.yml (current), update-history.yml (all)]
     materializer: tools/derived_data.py materialize --product player-performance (calls tools/player_performance_profiles.py)
@@ -922,7 +922,7 @@ sharedDerivedData:
       - canonical NFL weekly rosters, stats, snaps, special-teams fumbles and REG schedule
       - existing NFL Player Availability v3 with population witness
     note: >
-      Shared scoring and qualified evidence core; no App, PlayerValuation or Draft Review delivery input.
+      Shared scoring and qualified evidence core, including V2 direct TD and NonTD splits derived from the same score contributions; no App, PlayerValuation or Draft Review delivery input. V1 is an inert rollback reference.
       Equal profile hashes deduplicate physical season demand; exact league cutoffs stay distinct.
       The bounded candidate publication is gated by PP3 review/replay. Existing consumer migrations require separate PP4/PP5 approval.
 

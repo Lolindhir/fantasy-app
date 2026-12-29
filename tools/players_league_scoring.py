@@ -32,7 +32,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from historical_fantasy_scoring import number, read_json, score_record  # noqa: E402
+from historical_fantasy_scoring import number, read_json, score_record, touchdown_points  # noqa: E402
 from player_week_fantasy import build_scoring_profile_identity  # noqa: E402
 from players_game_history import GAME_HISTORY_SEASON_TYPES, build_game_histories  # noqa: E402
 import canonical_routing  # noqa: E402
@@ -121,16 +121,17 @@ def build_weekly_scores(
     scoring: dict[str, Any],
     ambiguous_evidence: dict[str, list[tuple[int, int]]] | None = None,
     season_types: tuple[str, ...] = ("REG",),
-) -> tuple[dict[int, dict[str, dict[int, dict[str, float]]]], Counter, Counter]:
+    *, include_touchdown_points: bool = False,
+) -> tuple[dict[int, dict[str, dict[int, dict[str, float | None]]]], Counter, Counter]:
     """weekly[season][cid][week] = {points, snaps, kick_attempts, attempts, td_*}.
 
     Fail-closed: historical partitions must be Finalized, current partitions are
     limited to canonical WeekFinal REG weeks. With an `ambiguous_evidence` collector a record whose
     special-teams fumble evidence is ambiguous is not scored; it is listed there as
     {CanonicalPlayerID: [(season, week)]} and the caller decides (Players: identity-style hold).
-    Without the collector the ambiguity raises.
+    Without the collector the ambiguity raises. The opt-in TD split keeps the legacy row shape unchanged.
     """
-    weekly: dict[int, dict[str, dict[int, dict[str, float]]]] = {s: defaultdict(dict) for s in seasons}
+    weekly: dict[int, dict[str, dict[int, dict[str, float | None]]]] = {s: defaultdict(dict) for s in seasons}
     unsupported: Counter = Counter()
     counts: Counter = Counter()
     for season in seasons:
@@ -183,6 +184,8 @@ def build_weekly_scores(
                     "td_rec": number(stats.get("receiving_tds")),
                     "td_rush": number(stats.get("rushing_tds")),
                 }
+                if include_touchdown_points:
+                    weekly[season][cid][week]["touchdown_points"] = touchdown_points(result)
             # snap-only games: nflverse omits all-zero stat lines
             for cid, snap_total in snaps.items():
                 if snap_total > 0 and week not in weekly[season][cid]:
@@ -190,6 +193,9 @@ def build_weekly_scores(
                         "points": 0.0, "snaps": snap_total, "kick_attempts": 0.0, "attempts": 0.0,
                         "td_pass": 0.0, "td_rec": 0.0, "td_rush": 0.0,
                     }
+                    if include_touchdown_points:
+                        # The existing scorer's explicit all-zero stat-line convention.
+                        weekly[season][cid][week]["touchdown_points"] = 0.0
                     counts[f"snap_only_games_{season}"] += 1
     return weekly, unsupported, counts
 
