@@ -146,7 +146,7 @@ singleWinnerAwards:
   issue: 1919 P2
   decision: ADR-126
   decidedBy: Robert 2026-12-28
-  model: awards-v6 (all seasons, data-meta Models.Awards by hand)
+  model: awards-v6 (reused unchanged by awards-v7, which all seasons select)
   rule: >-
     Awards always have exactly one winner; only records may share a rank. Every single-winner season award carries a tiebreaker chain that ends in a unique key
     (roster, team or player ID). Supersedes the shared-on-equality clause of aggregateAwardPrinciple for awards-v6 (counting by weekly wins stays).
@@ -162,7 +162,7 @@ positionAwards:
   issue: 2101
   decision: ADR-128
   decidedBy: Robert 2026-12-29
-  model: awards-v7 (selected for all seasons together in data-meta Models.Awards by hand)
+  model: awards-v7 (all seasons, data-meta Models.Awards by hand)
   definitions: quarterback-whisperer (QB), backfield-architect (RB), receiver-specialist (WR), tight-end-guru (TE); aggregation position-award-history (owner). No kicker award.
   rule: >-
     Weekly value = points of the position's players inside the best legal all-roster lineup, FLEX spots included (IR and Taxi count as roster). Season award = most regular-season
