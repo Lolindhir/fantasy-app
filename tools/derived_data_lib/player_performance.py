@@ -8,6 +8,7 @@ without claiming that its sparse weekly inputs establish complete coverage.
 from __future__ import annotations
 
 from dataclasses import dataclass
+import math
 from typing import Mapping, Sequence
 
 from .fantasy_participation import is_fantasy_game
@@ -48,6 +49,15 @@ class WeekEvidence:
     kick_attempts: float | None = None
     nfl_played: bool | None = None
     opportunity: bool | None = None
+    touchdown_points: float | None = None
+
+    @property
+    def non_touchdown_points(self) -> float | None:
+        return _residual(self.points, self.touchdown_points)
+
+    @property
+    def touchdown_point_share(self) -> float | None:
+        return _touchdown_share(self.points, self.touchdown_points)
 
 
 def relevant_game(position: str, row: WeekEvidence) -> bool | None:
@@ -69,6 +79,38 @@ def relevant_game(position: str, row: WeekEvidence) -> bool | None:
 
 def rate(points: float | None, games: int | None) -> float | None:
     return None if points is None or not games else points / games
+
+
+def _residual(total: float | None, touchdown: float | None) -> float | None:
+    if total is None or touchdown is None:
+        return None
+    return require_finite(total - touchdown, "non_touchdown_points")
+
+
+def _touchdown_share(total: float | None, touchdown: float | None) -> float | None:
+    if total is None or total <= 0 or touchdown is None:
+        return None
+    share = touchdown / total
+    return share if math.isfinite(share) else None
+
+
+def touchdown_metrics(total: float | None, relevant: float | None, touchdown: float | None,
+                      relevant_touchdown: float | None, games: int | None,
+                      potential: int | None) -> dict[str, float | None]:
+    """One split projection for season views and homogeneous cumulative facts."""
+    non_td = _residual(total, touchdown)
+    relevant_non_td = _residual(relevant, relevant_touchdown)
+    return {
+        "touchdown_points": touchdown,
+        "non_touchdown_points": non_td,
+        "relevant_touchdown_points": relevant_touchdown,
+        "relevant_non_touchdown_points": relevant_non_td,
+        "touchdown_points_per_game": rate(relevant_touchdown, games),
+        "non_touchdown_points_per_game": rate(relevant_non_td, games),
+        "touchdown_points_per_potential_game": rate(relevant_touchdown, potential),
+        "non_touchdown_points_per_potential_game": rate(relevant_non_td, potential),
+        "touchdown_point_share": _touchdown_share(total, touchdown),
+    }
 
 
 def score(per_game: float | None, per_potential: float | None) -> float | None:
@@ -98,6 +140,15 @@ class PerformanceFacts:
     unknown_nfl_weeks: int
     unknown_opportunity_weeks: int
     non_relevant_scoring_weeks: int
+    touchdown_points: float | None = None
+    relevant_touchdown_points: float | None = None
+    unknown_touchdown_weeks: int = 0
+    unknown_relevant_touchdown_weeks: int = 0
+
+    @property
+    def touchdown_metrics(self) -> dict[str, float | None]:
+        return touchdown_metrics(self.total_points, self.relevant_points, self.touchdown_points,
+                                 self.relevant_touchdown_points, self.fantasy_games, self.potential_games)
 
     @property
     def coverage(self) -> str:
@@ -146,12 +197,16 @@ def _validate(row: WeekEvidence) -> None:
     for value in (row.nfl_played, row.opportunity):
         if value is not None and type(value) is not bool:
             raise ValueError("Participation and opportunity must be boolean or unknown")
-    for name in ("points", "offense_snaps", "kick_attempts"):
+    for name in ("points", "offense_snaps", "kick_attempts", "touchdown_points"):
         value = getattr(row, name)
         if value is not None:
             value = require_finite(value, name)
-            if name != "points" and value < 0:
+            if name in ("offense_snaps", "kick_attempts") and value < 0:
                 raise ValueError(f"{name} cannot be negative")
+    if row.touchdown_points is not None:
+        if not row.final or row.points is None:
+            raise ValueError("Touchdown contribution requires final total-point evidence")
+        _residual(row.points, row.touchdown_points)
 
 
 def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts:
@@ -173,6 +228,8 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
             raise ValueError(f"Duplicate evidence for week {row.week}")
         by_week[row.week] = row
     raw, relevant = [], []
+    raw_td, relevant_td = [], []
+    unknown_td = unknown_relevant_td = 0
     missing_points = unknown_fantasy = unknown_nfl = unknown_opportunity = non_relevant_scoring = 0
     fantasy_games = nfl_games = potential_games = 0
     unknown_relevant_points = 0
@@ -184,6 +241,8 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
             unknown_nfl += 1
             unknown_opportunity += 1
             unknown_relevant_points += 1
+            unknown_td += 1
+            unknown_relevant_td += 1
             continue
         played = relevant_game(window.position, row)
         if played is None:
@@ -200,6 +259,15 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
             relevant.append(row.points)
         elif row.points is not None and row.points != 0:
             non_relevant_scoring += 1
+        # Qualification remains based on the original total, never the TD-free score.
+        if row.touchdown_points is None:
+            unknown_td += 1
+        else:
+            raw_td.append(row.touchdown_points)
+        if played is None or (played and row.touchdown_points is None):
+            unknown_relevant_td += 1
+        elif played:
+            relevant_td.append(row.touchdown_points)
         if row.nfl_played is None:
             unknown_nfl += 1
         elif row.nfl_played:
@@ -220,6 +288,9 @@ def aggregate(window: Window, weeks: Sequence[WeekEvidence]) -> PerformanceFacts
         None if unknown_nfl else nfl_games,
         None if unknown_opportunity else potential_games,
         missing_points, unknown_fantasy, unknown_nfl, unknown_opportunity, non_relevant_scoring,
+        None if unknown_td else sequential_sum(raw_td),
+        None if unknown_relevant_td else sequential_sum(relevant_td),
+        unknown_td, unknown_relevant_td,
     )
 
 
@@ -264,6 +335,10 @@ def cumulative(facts: Sequence[PerformanceFacts]) -> dict:
         "points_per_season_window_game": rate(relevant, reference),
         "season_window_score": qualified_score(relevant, games, reference),
         "performance_score": qualified_score(relevant, games, potential),
+        **touchdown_metrics(raw, relevant, combine("touchdown_points"),
+                           combine("relevant_touchdown_points"), games, potential),
+        "unknown_touchdown_weeks": combine("unknown_touchdown_weeks"),
+        "unknown_relevant_touchdown_weeks": combine("unknown_relevant_touchdown_weeks"),
     }
 
 

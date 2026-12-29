@@ -331,6 +331,125 @@ class SnapshotTests(unittest.TestCase):
 class PlayerPerformanceShadowTests(unittest.TestCase):
     """Inactive shared-core coverage; the public valuation path stays unchanged."""
 
+    def test_touchdown_split_uses_unchanged_qualification_and_denominators(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, relevant_game
+        from dataclasses import replace
+
+        rows = [WeekEvidence(1, True, 6, 0, 0, True, True, 6),
+                WeekEvidence(2, True, 0, 1, 0, True, True, 6),  # cancelling contributions
+                WeekEvidence(3, True, 0, 0, 0, False, True, 0),
+                WeekEvidence(4, True, 0, 0, 0, False, False, 0)]
+        window = Window("test", "hash", 2030, 4, "p", "WR")
+        facts = aggregate(window, rows)
+        legacy = aggregate(window, [replace(r, touchdown_points=None) for r in rows])
+        for name in ("total_points", "relevant_points", "fantasy_games", "nfl_games",
+                     "potential_games", "points_per_game", "points_per_potential_game",
+                     "performance_score", "coverage"):
+            self.assertEqual(getattr(facts, name), getattr(legacy, name), name)
+        self.assertTrue(relevant_game("WR", rows[0]))
+        self.assertEqual((2, 3), (facts.fantasy_games, facts.potential_games))
+        metrics = facts.touchdown_metrics
+        self.assertEqual(12, metrics["touchdown_points"])
+        self.assertEqual(-6, metrics["non_touchdown_points"])
+        self.assertEqual(2, metrics["touchdown_point_share"])
+        self.assertEqual(6, metrics["touchdown_points_per_game"])
+        self.assertEqual(4, metrics["touchdown_points_per_potential_game"])
+        self.assertEqual(facts.points_per_game, metrics["touchdown_points_per_game"] +
+                         metrics["non_touchdown_points_per_game"])
+        self.assertEqual(facts.points_per_potential_game, metrics["touchdown_points_per_potential_game"] +
+                         metrics["non_touchdown_points_per_potential_game"])
+
+    def test_touchdown_split_distinguishes_raw_and_qualified_unknowns(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
+
+        window = Window("test", "hash", 2030, 2, "p", "K")
+        facts = aggregate(window, [WeekEvidence(1, True, 4, 0, 1, True, True, 0),
+                                   WeekEvidence(2, True, 6, 0, 0, True, True, 6)])
+        self.assertEqual((10, 4), (facts.total_points, facts.relevant_points))
+        self.assertEqual(6, facts.touchdown_points)
+        self.assertEqual(0, facts.relevant_touchdown_points)
+        incomplete = aggregate(window, [WeekEvidence(1, True, 4, 0, 1, True, True, 0),
+                                        WeekEvidence(2, True, 6, 0, 0, True, True)])
+        self.assertIsNone(incomplete.touchdown_points)
+        self.assertIsNone(incomplete.touchdown_metrics["touchdown_point_share"])
+        self.assertEqual(0, incomplete.relevant_touchdown_points)
+        self.assertEqual((1, 0), (incomplete.unknown_touchdown_weeks,
+                                  incomplete.unknown_relevant_touchdown_weeks))
+        missing = aggregate(window, [WeekEvidence(1, True, 4, 0, 1, True, True, 0)])
+        self.assertIsNone(missing.relevant_touchdown_points)
+        self.assertIsNone(missing.touchdown_metrics["touchdown_points_per_game"])
+        with self.assertRaises(ValueError):
+            aggregate(window, [WeekEvidence(1, True, None, touchdown_points=6)])
+
+    def test_touchdown_split_share_and_cumulative_follow_raw_sums(self) -> None:
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, cumulative
+
+        first = aggregate(Window("test", "hash", 2029, 1, "p", "WR", True),
+                          [WeekEvidence(1, True, 20, 1, 0, True, True, 12)])
+        second = aggregate(Window("test", "hash", 2030, 2, "p", "WR"),
+                           [WeekEvidence(1, True, 10, 1, 0, True, True, 0),
+                            WeekEvidence(2, True, 0, 0, 0, False, True, 0)])
+        result = cumulative([first, second])
+        self.assertEqual((12, 18, 0.4), (result["touchdown_points"], result["non_touchdown_points"],
+                                        result["touchdown_point_share"]))
+        self.assertEqual((6, 4), (result["touchdown_points_per_game"],
+                                  result["touchdown_points_per_potential_game"]))
+        for total, td in ((0, 6), (-2, 6), (0, 0)):
+            facts = aggregate(Window("test", "hash", 2030, 1, "p", "WR"),
+                              [WeekEvidence(1, True, total, 1, 0, True, True, td)])
+            self.assertIsNone(facts.touchdown_metrics["touchdown_point_share"])
+        self.assertEqual(-0.2, WeekEvidence(1, True, 10, touchdown_points=-2).touchdown_point_share)
+        self.assertIsNone(WeekEvidence(1, True, 0, touchdown_points=6).touchdown_point_share)
+
+    def test_touchdown_qualification_never_turns_cancelling_no_game_into_known_zero(self) -> None:
+        from derived_data_lib.player_performance_evidence import qualify_week
+        from derived_data_lib.player_performance import relevant_game
+
+        game = {"g": {"Week": 1, "HomeTeam": "AAA", "AwayTeam": "BBB"}}
+        av = {"Team": "AAA", "GameID": "g", "Roster": {"Status": "INA"}, "Played": False}
+        row = {"points": 0, "snaps": 0, "kick_attempts": 0, "touchdown_points": 6}
+        for availability in (av, {"Participation": {"Evidence": "bye"}}):
+            old = qualify_week(1, True, row, availability, game, True)
+            new = qualify_week(1, True, row, availability, game, True, include_touchdown_points=True)
+            self.assertEqual(old, new)
+            self.assertFalse(relevant_game("WR", new))
+            self.assertIsNone(new.non_touchdown_points)
+            known = qualify_week(1, True, None, availability, game, True, include_touchdown_points=True)
+            self.assertEqual(0, known.touchdown_points)
+        actual = qualify_week(1, True, {"points": 6, "snaps": 0, "kick_attempts": 0,
+                                         "touchdown_points": 6}, None, game, True,
+                              include_touchdown_points=True)
+        self.assertTrue(relevant_game("WR", actual))
+        self.assertEqual(0, actual.non_touchdown_points)
+        unknown = qualify_week(1, False, row, av, game, True, include_touchdown_points=True)
+        self.assertIsNone(unknown.touchdown_points)
+
+    def test_touchdown_scoring_adapter_is_opt_in_and_does_not_rescore(self) -> None:
+        from unittest.mock import patch
+        import players_league_scoring as scoring_module
+
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stats, snaps, fumbles = (root / "01.json", root / "snaps.json", root / "fumbles.json")
+            for path in (stats, snaps):
+                path.touch()
+            data = {stats: {"Week": 1, "Records": [{"CanonicalPlayerID": "p", "Position": "WR",
+                      "Stats": {"receiving_tds": 1, "receptions": 2}}]},
+                    snaps: {"Records": [{"CanonicalPlayerID": "q", "OffenseSnaps": 1}]}}
+            def route(repo, dataset, season, week):
+                return snaps if dataset == scoring_module.canonical_routing.SNAP_DATASET else fumbles
+            args = (root, (2030,), 2030, {1}, {"p", "q"}, {"rec_td": 7, "rec": 0.5})
+            with patch.object(scoring_module, "_partition_files", return_value=[stats]), \
+                 patch.object(scoring_module, "read_json", side_effect=data.__getitem__), \
+                 patch.object(scoring_module.canonical_routing, "week_partition_read_path", side_effect=route), \
+                 patch.object(scoring_module, "score_record", wraps=scoring_module.score_record) as scorer:
+                legacy = scoring_module.build_weekly_scores(*args)
+                current = scoring_module.build_weekly_scores(*args, include_touchdown_points=True)
+            self.assertEqual(2, scorer.call_count)
+            self.assertEqual(7, current[0][2030]["p"][1].pop("touchdown_points"))
+            self.assertEqual(0, current[0][2030]["q"][1].pop("touchdown_points"))
+            self.assertEqual(legacy, current)
+
     def test_explicit_final_evidence_separates_fantasy_nfl_and_potential_games(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
 
