@@ -148,6 +148,10 @@ identity:
       module: tools/derived_data_lib/models/team_range/v1.py
       produces: Team projection (ProjectedFinalScore, StandardDeviation, 50/80/90 percent Ranges) from the starters' PlayerWeekFantasy projections (computed, not persisted, ADR-075)
 
+seasonUniformity:
+  rule: Analytical models are selected in one productive version for every season of a league (ADR-127, Issue #2099). Only kinds listed in SEASON_VARIABLE_MODEL_KINDS (tools/league_metadata.py, currently Lifecycle, ADR-103) may differ, because they describe provider or league process state and not analysis. Historical facts and actually applied league rules stay.
+  newVersion: A new analytical version is activated for all seasons together, only after a complete cutoff-safe historical rebuild with restore and semantic no-op evidence; domain deltas of historical products are reported before activation.
+  enforcement: fail-closed validation in tools/league_metadata.py and LeagueMetadataUtils.psm1 plus tools/tests/test_league_source_metadata.py.
 immutability:
   rule: >
     A model is mutable only until its first productive use (first committed
