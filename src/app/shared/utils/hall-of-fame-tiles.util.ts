@@ -161,6 +161,10 @@ function tilesOf(records: LeagueRecordsReadModel | null, group: RecordGroup, ctx
     } else if (first.team) {
       tile.team = first.team;
       tile.teamInteractive = first.teamInteractive;
+      tile.tieNoun = definition.subject === 'owner' ? 'managers' : 'teams';
+      if (holders.length > 1) {
+        tile.teams = holders.filter(row => row.team).map(row => ({ team: row.team!, interactive: !!row.teamInteractive }));
+      }
     }
     tiles.push(tile);
   }

@@ -17,6 +17,31 @@ describe('buildRecordTiles', () => {
   });
 });
 
+describe('tied team records', () => {
+  const ctx = { league: { Season: '2026' }, teams: [], lookup: null, nflLogos: new Map() } as never;
+  const row = (place: number, teamId: number, season: number) => ({
+    Place: place, Season: season, Week: 5, Provisional: false, Value: place === 1 ? 7 : 5,
+    Subject: { TeamID: teamId, CanonicalLeagueRosterID: `r${teamId}`, OwnerID: `o${teamId}`, Owner: `Owner ${teamId}`, TeamName: `Team ${teamId}` },
+    Context: { StartWeek: 5, EndWeek: 11, OpenAtLatestWeek: false }
+  });
+  const records = (rows: unknown[]) => ({
+    CanonicalLeagueID: 'l', Records: { League: { LongestWinStreak: { Unit: 'games', Better: 'high', Basis: 'team-season', Regular: { Top: rows }, Playoffs: null } }, Owners: {}, Players: {} }
+  }) as unknown as LeagueRecordsReadModel;
+
+  it('lists every tied holder of place 1 on the tile', () => {
+    const tile = buildRecordTiles(records([row(1, 2, 2024), row(1, 1, 2025), row(1, 3, 2026), row(4, 4, 2025)]), 'League', ctx)
+      .find(item => item.key === 'record-League-LongestWinStreak')!;
+    expect(tile.teams!.map(holder => holder.team.TeamID)).toEqual([2, 1, 3]);
+    expect(tile.team!.TeamID).toBe(2);
+    expect(tile.tieNoun).toBe('teams');
+  });
+
+  it('keeps a single holder without a tie list', () => {
+    const tile = buildRecordTiles(records([row(1, 2, 2024), row(2, 1, 2025)]), 'League', ctx)[0];
+    expect(tile.teams).toBeUndefined();
+  });
+});
+
 describe('published ranking tiles', () => {
   const logos = new Map([['KC', 'kc.png']]);
   const row = (place: number, name: string, count: number) => ({
