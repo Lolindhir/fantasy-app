@@ -4152,3 +4152,21 @@ decisions:
         - One owner of the rankings; App tiles display published places only.
       negative:
         - Until the data-meta switch and regeneration the ranking tiles stay hidden.
+
+  - id: ADR-130
+    title: Weekly player awards have exactly one winner (weekly-recap-v3)
+    status: accepted
+    amends: [ADR-086, ADR-126]
+    context: >-
+      ADR-126 made the season awards single-winner; weekly-recap-v2 still shares MVP, Matchup Hero, Heartbreaker and Unsung Hero on equal values.
+    decision: >-
+      Robert agreed on 2026-12-29 (Issue #1919). The immutable model weekly-recap-v3 keeps the criteria of v2 and appends a fixed tiebreak chain that uses only the evidence of the
+      week (MVP - larger own matchup margin; Matchup Hero - swing, then points; Heartbreaker - smaller loss margin; Unsung Hero - gain, then points), then the player's share of his team's score of the week, and ends in the smaller player ID only as technical anchor.
+      All seasons choose weekly-recap-v3 in data-meta by hand (ADR-127); v2 stays registered. Existing writers regenerate weekly-awards, weekly-recaps and PlayerAwardHistory; no new input,
+      write prefix, workflow or permission. A season-cumulative tiebreaker was not used because it would need cross-week inputs in the pure model. Rollback: data-meta back to weekly-recap-v2 and regenerate.
+    consequences:
+      positive:
+        - One unambiguous winner per weekly player award in the UI and in the history counts.
+      negative:
+        - The last-resort key (player ID) is arbitrary but deterministic and is reached only when every in-week criterion is equal.
+        - Historical weekly award winners may change where v2 shared an award.

@@ -370,7 +370,7 @@ def player_week_awards(awards: Mapping[str, Any] | None, witnesses: TeamWitnesse
     actual source resolver. No ID is guessed from a provider token.
     """
     scope = witnesses.scope
-    if model_id not in {"weekly-recap-v1", "weekly-recap-v2"}:
+    if model_id not in {"weekly-recap-v1", "weekly-recap-v2", "weekly-recap-v3"}:
         raise ValueError("Unsupported weekly recap model")
     if model_id == "weekly-recap-v1" and awards is not None:
         raise ValueError("Disabled player award model has award payload")

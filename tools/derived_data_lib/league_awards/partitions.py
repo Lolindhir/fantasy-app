@@ -155,7 +155,7 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
         eligibility = source_evidence["Eligibility"]
         selections = source_evidence["PlayerSelection"]
         _require(set(eligibility) == set(expected), "Incomplete source eligibility evidence")
-        _require(set(selections) == (set(recap_weeks) if model == "weekly-recap-v2" else set()),
+        _require(set(selections) == (set(recap_weeks) if model in ("weekly-recap-v2", "weekly-recap-v3") else set()),
                  "Incomplete source selection evidence")
         for week in expected:
             item = eligibility[week]
@@ -199,7 +199,7 @@ def build_weekly(witness: TeamWitnesses, finality: dict, recap: dict, model: str
                 if provenance["State"] != "observable-facts-match":
                     result["Finality"] = "unknown"
         player_raw = raw.get("PlayerAwards") if raw else None
-        if model == "weekly-recap-v2" and raw is not None:
+        if model in ("weekly-recap-v2", "weekly-recap-v3") and raw is not None:
             _require(player_raw is not None, "Selected recap v2 missing player-award evidence")
         reason = ("legacy-recap-starter-evidence-gap" if week in evidence_skips else
                   "legacy-recap-week-excluded" if raw is None else "legacy-player-award-evidence-gap")

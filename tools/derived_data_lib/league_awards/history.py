@@ -578,7 +578,7 @@ def render_player_leader_reasons(document: dict) -> dict[str, str]:
             continue
         definition = definitions[definition_id]
         rule = next((item for item in definition["RulePresentations"]
-                     if item["RuleID"] == "weekly-recap-v2"), None)
+                     if item["RuleID"] in ("weekly-recap-v3", "weekly-recap-v2")), None)
         if rule is None or not rule["Description"]:
             continue
         reasons[alias] = catalog.render_text(definition_id, player_history_v1.MODEL_ID, "LeaderReason", {

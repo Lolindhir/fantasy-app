@@ -435,7 +435,7 @@ def validate_complete_partition(document: Mapping[str, Any], scope: Scope, *,
                  and all(s["Season"] == scope.season for s in sources), "Incomplete weekly source coverage")
         source_by_week = {(s["Product"], s["Week"]): s for s in sources}
         if source_based:
-            selected = [w for w in expected if models["WeeklyRecap"] == "weekly-recap-v2"
+            selected = [w for w in expected if models["WeeklyRecap"] in ("weekly-recap-v2", "weekly-recap-v3")
                         and source_by_week[(eligibility_source, w)]["State"] == "evaluated"]
             actual = [r for r in receipts if r["Role"] == WEEKLY_SELECTION_ROLE]
             _require(len(actual) == len(selected) and all(

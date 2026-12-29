@@ -250,7 +250,7 @@ def definitions() -> list[dict[str, Any]]:
         ("unsung-hero", "Unsung Hero", "Unsung Heroes", "🪑", "Bench player who would have flipped a lost matchup", ("points", "gain", "margin")),
     ), 1):
         result.append(_definition(key, label, icon, weekly_player, order, subject="player", period="week",
-                                  plural=plural, rules=[_rule("weekly-recap-v2", hint, metrics)],
+                                  plural=plural, rules=[_rule("weekly-recap-v2", hint, metrics), _rule("weekly-recap-v3", hint, metrics)],
                                   variants={"leaderboard": {"Name": f"Most {plural}"}}))
     for order, (key, label, icon) in enumerate((
         ("champion", "Champion", "🏆"),
