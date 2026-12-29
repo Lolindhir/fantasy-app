@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:36ae22d4ce09ea32bf40759350b31f6d0c91007c731554ba8a74147ff1d6b9cc",
+  "CatalogRevision": "sha256:f40d900637f43765414c7aa4c6bbd13f3b393be2a674139665c45ef6ee8dc40a",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -2355,6 +2355,26 @@
       "RulePresentations": [
         {
           "RuleID": "league-records-v1",
+          "Description": "Lowest recorded pregame win chance of a regular-season upset winner.",
+          "MetricDefinitions": [
+            {
+              "ID": "winner-pregame-win-probability"
+            },
+            {
+              "ID": "winner-points"
+            },
+            {
+              "ID": "loser-points"
+            }
+          ],
+          "Templates": {
+            "Value": "{ChanceWholePercent}% win chance",
+            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
+            "SeasonChance": "{ChanceWholePercent}% pregame win chance"
+          }
+        },
+        {
+          "RuleID": "league-records-v2",
           "Description": "Lowest recorded pregame win chance of a regular-season upset winner.",
           "MetricDefinitions": [
             {
