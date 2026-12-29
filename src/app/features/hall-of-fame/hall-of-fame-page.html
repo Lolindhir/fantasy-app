@@ -65,10 +65,12 @@
   <ng-container *ngIf="selectedTab === 'owners'">
     <ng-container *ngIf="selectedSeason === allTimeView">
       <app-hall-of-fame heading="Owner Records" tieNoun="managers" crest="🧑‍💼" [compact]="true" [highlights]="vm.ownerTiles"></app-hall-of-fame>
+      <app-hall-of-fame *ngIf="vm.positionTiles.length > 0" heading="Position Awards" tieNoun="managers" crest="🎽" [compact]="true" [highlights]="vm.positionTiles"></app-hall-of-fame>
     </ng-container>
     <ng-container *ngIf="selectedSeason !== allTimeView && vm.seasonViews.get(selectedSeason) as season">
       <app-season-awards [awards]="season.ownerAwards" title="Manager & Coach of the Season"></app-season-awards>
-      <p class="hof-empty" *ngIf="season.ownerAwards.length === 0">No owner awards for this season yet.</p>
+      <app-season-awards [awards]="season.positionAwards" title="Position Awards"></app-season-awards>
+      <p class="hof-empty" *ngIf="season.ownerAwards.length === 0 && season.positionAwards.length === 0">No owner awards for this season yet.</p>
     </ng-container>
   </ng-container>
 

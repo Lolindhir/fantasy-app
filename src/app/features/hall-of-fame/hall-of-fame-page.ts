@@ -17,7 +17,7 @@ import { TeamSeasonService } from '../../shared/services/team-season.service';
 import type { TeamIdentitySubject } from '../../shared/components/team-identity/team-identity';
 import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../shared/utils/championship.util';
 import { buildHallOfFameChampions, buildHallOfFameSections, type HallOfFameChampion } from '../../shared/utils/hall-of-fame-view.util';
-import { MANAGER_AWARD_KEYS, buildManagerHighlights } from '../../shared/utils/manager-award-view.util';
+import { MANAGER_AWARD_KEYS, buildManagerHighlights, buildPositionAwardHighlights } from '../../shared/utils/manager-award-view.util';
 import { buildLeagueLegacy, buildSeasonAwardItems, buildSeasonHistory, seasonResultsViewModel } from '../../shared/utils/league-standings-view.util';
 import { buildRecordTiles, buildUpsetDetail } from '../../shared/utils/hall-of-fame-tiles.util';
 import { buildMostRingsTile, buildMostTotwTile, buildPlayerOfSeasonTile, buildSeasonRingsTile, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
@@ -125,6 +125,7 @@ export class HallOfFamePageComponent implements OnInit {
         seasons: seasonOptions(league),
         leagueRecords: [...generic, ...(upset ? [upset] : []), ...(collector ? [collector] : [])],
         ownerTiles: [...ownerCounts, ...buildRecordTiles(records, 'Owners', ctx)],
+        positionTiles: buildPositionAwardHighlights(league, lookup, catalog),
         playerRecords: [...buildRecordTiles(records, 'Players', ctx), ...weekMvp, ...(totwTile ? [totwTile] : []), ...(ringTile ? [ringTile] : [])],
         allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup }),
         seasonViews: new Map(seasonOptions(league).map(season => {
@@ -140,6 +141,7 @@ export class HallOfFamePageComponent implements OnInit {
             results: entry ? seasonResultsViewModel(entry) : null,
             teamAwards: buildSeasonAwardItems([...(standing?.Awards ?? []), ...honors.team], identities, season, { catalog, lookup }),
             ownerAwards: buildSeasonAwardItems(honors.manager, identities, season, { catalog, lookup }),
+            positionAwards: buildSeasonAwardItems(honors.position, identities, season, { catalog, lookup }),
             playerTiles: [...playerTiles, ...[buildSeasonRingsTile(rings, season, championTeam as TeamIdentitySubject | null, false, nflLogos)]
               .filter((tile): tile is NonNullable<typeof tile> => !!tile)]
           }];

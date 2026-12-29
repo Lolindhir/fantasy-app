@@ -18,7 +18,7 @@ function rankingRows(rows: readonly PlayerHonorRankingRow[], logos: NflLogoLooku
 export function withRankingDetail(item: HallOfFameHighlight): HallOfFameHighlight {
   if (item.detail || !item.ranking?.length) return item;
   const rows: HallOfFameDetailRow[] = item.ranking.map(row => ({
-    place: row.place, name: row.name, subtitle: null, value: `${row.count}×`, context: '', scope: 'All-Time', logo: null
+    place: row.place, name: row.name, subtitle: null, value: `${row.count}×`, context: '', scope: 'All-Time', logo: row.picture ?? null
   }));
   return { ...item, detail: { description: null, rows } };
 }
@@ -115,13 +115,16 @@ type HonorRow = SeasonAwardOccurrence | SeasonPlayerHonorOccurrence | ManagerAwa
 const isOccurrence = (row: HonorRow): row is SeasonAwardOccurrence | SeasonPlayerHonorOccurrence => 'DefinitionID' in row;
 
 /** Occurrences of one season split by subject kind; the published rows only. */
-export function seasonHonors(standing: { SeasonHonors?: HonorRow[]; ManagerAwards?: HonorRow[] } | undefined): {
-  team: SeasonAwardOccurrence[]; player: SeasonPlayerHonorOccurrence[]; manager: SeasonAwardOccurrence[];
+export function seasonHonors(standing: { SeasonHonors?: HonorRow[]; ManagerAwards?: HonorRow[]; PositionAwards?: HonorRow[] } | undefined): {
+  team: SeasonAwardOccurrence[]; player: SeasonPlayerHonorOccurrence[]; manager: SeasonAwardOccurrence[]; position: SeasonAwardOccurrence[];
 } {
   const honors = (standing?.SeasonHonors ?? []).filter(isOccurrence);
+  const teams = (rows: HonorRow[] | undefined) => (rows ?? []).filter(isOccurrence)
+    .filter((row): row is SeasonAwardOccurrence => row.Subject.Kind === 'team');
   return {
     team: honors.filter((row): row is SeasonAwardOccurrence => row.Subject.Kind === 'team'),
     player: honors.filter((row): row is SeasonPlayerHonorOccurrence => row.Subject.Kind === 'player'),
-    manager: (standing?.ManagerAwards ?? []).filter(isOccurrence).filter((row): row is SeasonAwardOccurrence => row.Subject.Kind === 'team')
+    manager: teams(standing?.ManagerAwards),
+    position: teams(standing?.PositionAwards)
   };
 }

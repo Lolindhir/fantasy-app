@@ -220,7 +220,7 @@ def definitions() -> list[dict[str, Any]]:
               ("quarterback-whisperer", "Quarterback Whisperer", "🏈", "quarterback"),
               ("backfield-architect", "Backfield Architect", "🏗️", "running back"),
               ("receiver-specialist", "Receiver Specialist", "🧤", "wide receiver"),
-              ("tight-end-guru", "Tight End Guru", "🧠", "tight end")), 11)),
+              ("tight-end-guru", "Tight End Guru", "🧘", "tight end")), 11)),
         _definition("championship-ring", "Championship Ring", "💍", achievement, 5, subject="player", plural="Championship Rings",
                     description="Every player on the champion's roster in any leg of the final series; starters are marked.",
                     rules=[_rule("awards-v5", "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",

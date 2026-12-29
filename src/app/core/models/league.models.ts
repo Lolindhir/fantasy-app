@@ -176,6 +176,8 @@ export interface Standing {
   ManagerAwards?: ManagerAwardRow[];
   /** Season: giant slayer / player of the season occurrences. AllTime: per-manager counts incl. championship rings. Absent before awards-v5. */
   SeasonHonors?: Array<SeasonAwardOccurrence | SeasonPlayerHonorOccurrence | ManagerAwardRow>;
+  /** Season: the winner of each position award. AllTime: per-manager counts of these awards. Absent before awards-v7. */
+  PositionAwards?: Array<SeasonAwardOccurrence | ManagerAwardRow>;
   /** AllTime only: per-player honor counts (player of the season, championship rings split starter / roster). */
   PlayerHonors?: PlayerHonorRow[];
   /** AllTime only: ranked top places per honor group, published (competition ranks, ties share a place). */

@@ -1,7 +1,7 @@
 import type { LeagueSummary, ManagerAwardRow } from '../../core/models/league.models';
 import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
-import { buildManagerHighlights } from './manager-award-view.util';
+import { buildManagerHighlights, buildPositionAwardHighlights } from './manager-award-view.util';
 
 const subject = (owner: string, teamId: number) => ({
   Kind: 'team' as const, Season: 2026, CanonicalLeagueSeasonID: 'l', CanonicalLeagueRosterID: 'r', TeamID: teamId,
@@ -64,5 +64,24 @@ describe('buildManagerHighlights', () => {
   it('shows nothing without published rows or without catalogue text', () => {
     expect(buildManagerHighlights(leagueWith([]), null, null, catalog)).toEqual([]);
     expect(buildManagerHighlights(leagueWith([row('o1', 1, { champion: 1 })]), null, null, null)).toEqual([]);
+  });
+});
+
+describe('buildPositionAwardHighlights', () => {
+  const ordered = (id: string, name: string, order: number) => ({ ...def(id, name), Display: { ...def(id, name).Display, Order: order } });
+  const positions = { ...catalog, Definitions: [ordered('second', 'Second', 2), ordered('first', 'First', 1), ordered('other', 'Other', 0)] } as unknown as AwardCatalogReadModel;
+  const league = (rows: unknown[]) => ({ Standings: [{ Season: 'AllTime', RegularSeason: [], PositionAwards: rows }] }) as unknown as Pick<LeagueSummary, 'Standings'>;
+
+  it('shows exactly the published awards in catalogue order with their leaders', () => {
+    const result = buildPositionAwardHighlights(league([row('o1', 1, { second: 2, first: 0 }), row('o2', 2, { second: 1, first: 1 })]), null, positions);
+    expect(result.map(item => [item.title, item.valueDisplay])).toEqual([['First', '1×'], ['Second', '2×']]);
+    expect(result[1].ranking?.map(item => item.place)).toEqual([1, 2]);
+    expect(result[1].detail?.description).toBe('Second rule');
+    expect(result[1].detail?.rows.map(item => item.value)).toEqual(['2×', '1×']);
+  });
+
+  it('shows nothing before the awards are published or without the catalogue', () => {
+    expect(buildPositionAwardHighlights({ Standings: [] } as unknown as Pick<LeagueSummary, 'Standings'>, null, positions)).toEqual([]);
+    expect(buildPositionAwardHighlights(league([row('o1', 1, { first: 1 })]), null, null)).toEqual([]);
   });
 });
