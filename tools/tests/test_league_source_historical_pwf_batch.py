@@ -96,6 +96,31 @@ class HistoricalPWFBatchTests(unittest.TestCase):
         self.assertTrue(report["WriteAborted"])
         self.assertFalse(self.output.exists())
 
+    def test_pending_stats_tail_is_deferred_not_blocking(self):
+        def tail_pending(*args, week, **kwargs):
+            payload = self.build_payload(*args, week=week, **kwargs)
+            if week == 2:
+                payload["Materialization"]["ActualScoringEvidenceFinalized"] = False
+            return payload
+        self.mocks[4].side_effect = tail_pending
+        report = materialize_historical(self.root, out_root=self.output, write=True)
+        self.assertEqual((report["ReadyCount"], report["DeferredCount"], report["BlockedCount"]),
+                         (1, 1, 0))
+        self.assertFalse(report["WriteAborted"])
+        self.assertTrue((self.output / "player-week-fantasy/nfl-reise/2026/01.json").is_file())
+        self.assertFalse((self.output / "player-week-fantasy/nfl-reise/2026/02.json").exists())
+
+    def test_pending_stats_gap_before_ready_week_still_blocks(self):
+        def gap(*args, week, **kwargs):
+            payload = self.build_payload(*args, week=week, **kwargs)
+            if week == 1:
+                payload["Materialization"]["ActualScoringEvidenceFinalized"] = False
+            return payload
+        self.mocks[4].side_effect = gap
+        report = materialize_historical(self.root, out_root=self.output, write=True)
+        self.assertEqual((report["BlockedCount"], report["DeferredCount"]), (1, 0))
+        self.assertTrue(report["WriteAborted"])
+
     def test_nonfinal_scoring_evidence_fails_closed(self):
         def unavailable(*args, **kwargs):
             payload = self.build_payload(*args, **kwargs)
