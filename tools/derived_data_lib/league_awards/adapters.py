@@ -11,7 +11,7 @@ from typing import Any, Mapping
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from copy import deepcopy
 
-from .catalog import AGGREGATE_ALIASES, SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, model_has, render_variant_text
+from .catalog import AGGREGATE_ALIASES, POSITION_DEFINITIONS, SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, model_has, render_variant_text
 from .contracts import Scope, TeamWitnesses, make_result, metric, winner
 
 _SEASON_META = {
@@ -66,7 +66,7 @@ def season_awards(document: Mapping[str, Any], witnesses: TeamWitnesses,
     scope = witnesses.scope
     _scope(document, scope, "league-standings")
     rule = document["Models"]["Awards"]
-    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6"}:
+    if rule not in {"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7"}:
         raise ValueError("Unsupported season award model")
     if statistics is not None:
         _scope(statistics, scope, "season-statistics")
@@ -175,6 +175,35 @@ def aggregate_season_awards(selection: Mapping[str, Any], witnesses: TeamWitness
     return results
 
 
+def position_season_awards(selection: Mapping[str, Any], witnesses: TeamWitnesses, *, rule: str,
+                           regular_weeks: list[int], source: Mapping[str, Any]) -> list[dict[str, Any]]:
+    """Project the awards-v7 selection (one manager award per position) into neutral results; states like the other aggregates."""
+    scope = witnesses.scope
+    results = []
+    for key in POSITION_DEFINITIONS:
+        item = selection["Awards"][key]
+        period = scope.period(scope="regular-season")
+        ref = {**source, "RegularWeeks": list(regular_weeks), "Position": item["Position"]}
+        state = selection["State"]
+        if state in ("open", "unavailable"):
+            results.append(make_result(scope, key, rule, period, "unavailable",
+                                       "provisional" if state == "open" else "unknown", [],
+                                       reason=selection["Reason"], source_ref=ref))
+            continue
+        row = item["Winner"]
+        if row is None:
+            results.append(make_result(scope, key, rule, period, "no-winner", "final", [],
+                                       reason="no-weekly-winner", source_ref=ref))
+            continue
+        subject = witnesses.team(witnesses.by_roster[row["Roster"]]["TeamID"], row["Roster"])
+        entry = winner(subject, [metric("weeks-won", row["WeeksWon"], "weeks"), metric("weeks-counted", row["WeeksCounted"], "weeks"),
+                                 metric("position-points", round(row["PositionPoints"], 3), "points")], 0,
+                       stat_display=f"{item['Position']} Weeks: {row['WeeksWon']} of {row['WeeksCounted']} | "
+                                    f"{item['Position']} Potential: {row['PositionPoints']:,.1f} Pts")
+        results.append(make_result(scope, key, rule, period, "awarded", "final", [entry], source_ref=ref))
+    return results
+
+
 _V5_DEFINITIONS = frozenset(("giant-slayer", "player-of-the-season", "championship-ring"))
 
 
@@ -192,10 +221,14 @@ def render_season_awards_app(document: Mapping[str, Any]) -> dict[str, list[dict
     if any(result["DefinitionID"] in _V5_DEFINITIONS for result in document["Results"]):
         # Additive group of the awards-v5 season honors (Giant Slayer, Player of the Season, Championship Rings).
         output["SeasonHonors"] = []
+    if any(result["DefinitionID"] in POSITION_DEFINITIONS for result in document["Results"]):
+        # Additive group of the awards-v7 position awards of the managers (Issue #2101).
+        output["PositionAwards"] = []
     for result in document["Results"]:
         if result["ResultState"] != "awarded":
             continue
         target = output["SeasonHonors" if result["DefinitionID"] in _V5_DEFINITIONS
+                        else "PositionAwards" if result["DefinitionID"] in POSITION_DEFINITIONS
                         else "ManagerAwards" if result["DefinitionID"] in _AGGREGATE_DEFINITIONS
                         else "Awards" if result["DefinitionID"] in dynamic else "Achievements"]
         for entry in result["Winners"]:

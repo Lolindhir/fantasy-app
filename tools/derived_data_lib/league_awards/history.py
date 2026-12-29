@@ -149,6 +149,12 @@ def _season_manager_refs(document: dict) -> list[dict]:
             for winner in result["Winners"]]
 
 
+def _season_position_refs(document: dict) -> list[dict]:
+    return [_occurrence(result, winner) for result in document["Results"]
+            if result["DefinitionID"] in catalog.POSITION_DEFINITIONS and result["ResultState"] == "awarded"
+            for winner in result["Winners"]]
+
+
 def _season_honor_refs(documents: dict[int, dict]) -> tuple[list[dict], list[tuple[dict, str]]]:
     """Owner honors (one reference per manager, season and honor) and player honors (reference plus counted key)."""
     owner_refs: list[dict] = []
@@ -555,7 +561,10 @@ def _season_sibling_receipt(league: str, season: int, document: dict) -> dict:
     return _sibling_receipt("season-awards", league, season,
                             {"Coverage": _coverage_projection(document),
                              "HistoryBasis": document["HistoryBasis"], "Occurrences": refs,
-                             "ManagerOccurrences": _season_manager_refs(document)}, True)
+                             "ManagerOccurrences": _season_manager_refs(document),
+                             # Present only for seasons whose model selects position awards, so older receipts stay identical.
+                             **({"PositionOccurrences": _season_position_refs(document)}
+                                if catalog.model_has(document["Models"]["Awards"], "NEEDS_POSITION_POTENTIAL") else {})}, True)
 
 
 def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[int, dict],
@@ -633,12 +642,13 @@ def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[in
         raise ValueError("Season award history/season receipt contradiction")
     period = {"Kind": "all-time", "ThroughSeason": current, "Scope": "all-league-seasons"}
     ids = set(dict(catalog.LEGACY_ALIASES).values()) | {"award-legend", "manager-award-history",
-                                                       "season-honor-history", "player-honor-history"}
+                                                       "season-honor-history", "player-honor-history",
+                                                       "position-award-history"}
     seen = set()
     for aggregation in summary["Aggregations"]:
         key = aggregation["DefinitionID"]
         legend = key == "award-legend"
-        manager = key in ("manager-award-history", "season-honor-history")
+        manager = key in ("manager-award-history", "season-honor-history", "position-award-history")
         player_honor = key == "player-honor-history"
         if (key not in ids or key in seen or aggregation["Period"] != period
                 or aggregation["Coverage"] != root["Coverage"]
@@ -665,7 +675,8 @@ def validate_season_delivery_inputs(manifest: dict, current: int, facts: dict[in
         [aliases["PodiumMachine"]] if overall else []) + (
         [aliases["AwardCollector"]] if awarded else []) + ["award-legend"] + (
         ["manager-award-history"] if any(_season_manager_refs(d) for d in documents.values()) else []) + (
-        ["season-honor-history", "player-honor-history"] if _season_honor_refs(documents)[0] else [])
+        ["season-honor-history", "player-honor-history"] if _season_honor_refs(documents)[0] else []) + (
+        ["position-award-history"] if any(_season_position_refs(d) for d in documents.values()) else [])
     if [a["DefinitionID"] for a in summary["Aggregations"]] != inventory:
         raise ValueError("Season award history aggregation inventory contradiction")
 
@@ -699,6 +710,9 @@ def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict
             continue
         if key == "season-honor-history":
             result["SeasonHonors"] = _render_manager_rows(aggregation, league, catalog.HONOR_OWNER_DEFINITIONS)
+            continue
+        if key == "position-award-history":
+            result["PositionAwards"] = _render_manager_rows(aggregation, league, catalog.POSITION_DEFINITIONS)
             continue
         if key == "player-honor-history":
             result["PlayerHonors"] = _render_player_honor_rows(aggregation, league)
@@ -828,5 +842,10 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
         root["Aggregations"].append(_manager_aggregation(
             "season-honor-history", catalog.HONOR_OWNER_DEFINITIONS, owner_honor_refs, period, root["Coverage"], league))
         root["Aggregations"].append(_player_honor_aggregation(player_honor_refs, period, root["Coverage"], league))
+    position_refs = [ref for season in expected if season in documents
+                     for ref in _season_position_refs(documents[season])]
+    if position_refs:
+        root["Aggregations"].append(_manager_aggregation(
+            "position-award-history", catalog.POSITION_DEFINITIONS, position_refs, period, root["Coverage"], league))
     contracts.validate_history_envelope(root, league, expected)
     return root

@@ -4113,3 +4113,25 @@ decisions:
       negative:
         - Early historical cutoffs of 2024 and 2025 show playoff odds as unavailable (season-progress gate) and the neutral scenario shares replace strength-weighted Monte Carlo values.
         - Final standings, qualifications, awards and records values are unchanged (verified); only provenance and schedule-outlook playoff odds change.
+
+  - id: ADR-128
+    title: Manager awards per position count the share of the best possible lineup (awards-v7)
+    status: accepted
+    amends: [ADR-126]
+    context: >-
+      Best Manager rewards the whole roster; Robert asked for awards that show who was strongest at one position (Issue #2101). The draft compared fixed slots only, the
+      share of the best lineup including FLEX and a separate lineup per position over 240 regular-season team-weeks of 2024 to 2026.
+    decision: >-
+      Robert decided on 2026-12-29: a position is worth the points its players contribute to the best legal all-roster lineup of the week, FLEX included. team-week-performance
+      publishes these values and the weekly winners for every lineup position as additive fields of contract version 1. The immutable model awards-v7 reuses every awards-v6
+      selection and adds four awards (Quarterback Whisperer, Backfield Architect, Receiver Specialist, Tight End Guru): most regular-season weeks won, then season points of
+      the position, then regular-season place, then roster ID. Kickers get no award because one missing week changes every season winner; their values stay in the product.
+      All seasons switch together in data-meta after the published weekly partitions carry the new fields (ADR-127). Existing writers and prefixes only; no new workflow or
+      permission and no dependency on PlayerPerformance (Issue #2065). Rollback: data-meta back to awards-v6 and regenerate; the additive weekly fields can stay.
+    consequences:
+      positive:
+        - The weekly position values are reusable by App, Fantasy Management and chat analyses without a second lineup optimizer.
+        - Fixed slot counts per season come from the canonical league settings, so format changes need no code change.
+      negative:
+        - A position with more FLEX eligible depth can win weeks through FLEX spots; this is intended.
+        - The weekly partitions grow by the position fields (about 1 KB each).

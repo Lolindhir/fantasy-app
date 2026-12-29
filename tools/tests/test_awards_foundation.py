@@ -85,7 +85,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(a["CatalogRevision"], catalog.semantic_digest(a["Definitions"]))
         by_id = {row["DefinitionID"]: row for row in a["Definitions"]}
         self.assertEqual(len(by_id), len(a["Definitions"]))
-        self.assertEqual(34, len(by_id))
+        self.assertEqual(39, len(by_id))
         for aliases in (catalog.SEASON_ALIASES, catalog.PLAYER_ALIASES, catalog.LEGACY_ALIASES):
             self.assertTrue(all(key in by_id for _, key in aliases))
         for row in a["Definitions"]:
@@ -123,7 +123,7 @@ class CatalogueTests(unittest.TestCase):
     def test_rule_correct_descriptions_and_text_template(self):
         defs = {row["DefinitionID"]: row for row in catalog.definitions()}
         over = defs["overperformer"]["RulePresentations"]
-        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6"], [row["RuleID"] for row in over])
+        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7"], [row["RuleID"] for row in over])
         # awards-v4 keeps the awards-v3 selection rule, so its description equals awards-v3.
         self.assertEqual(3, len({row["Description"] for row in over}))
         self.assertEqual("1 Award", catalog.render_text("league-legacy-award-collector", "league-legacy-v1",

@@ -157,15 +157,25 @@ contract:
     - MissedPoints
     - OptimalLineup
     - UnfilledSlotIDs
+    - PositionPotential
   awardsFields:
     - BestManagerRosterIDs
     - BestCoachRosterIDs
+    - PositionWinnerRosterIDs
+  additiveFields: >
+    PositionPotential and PositionWinnerRosterIDs were added on 2026-12-29 (Issue #2101, ADR-128) without a new contract version:
+    every existing field keeps its value and meaning. A partition published before has neither field; a consumer treats that as
+    missing evidence, never as zero.
   formulas:
     potential: Maximum sum of actual weekly points assignable to the given position-constrained lineup slots from the entire fantasy roster
     efficiency: ActualStarterPoints / PotentialPoints * 100 when PotentialPoints > 0, otherwise null
     missed: PotentialPoints - ActualStarterPoints
     managerWinner: Highest unrounded positive PotentialPoints, all exact ties retained
     coachWinner: Highest unrounded non-null EfficiencyPercent, all exact ties retained
+    positionPotential: >-
+      Per position any slot admits, the points of that position's players inside the optimal lineup of PotentialPoints, FLEX and other shared slots included. When several
+      lineups are optimal, each position uses the one with its own largest share, so the shares add up to PotentialPoints except in such ties.
+    positionWinner: Per position the highest unrounded positive share of the week, all exact ties retained; an empty list when no team has a positive share
   precision: >
     Calculate in Decimal. Publish point and percentage values rounded to
     4 decimals, half up. Determine ties from unrounded scores.
