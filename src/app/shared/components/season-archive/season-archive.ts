@@ -8,10 +8,11 @@ import { SeasonStandingsTableComponent } from '../season-standings-table/season-
 import { SeasonAwardsComponent } from '../season-awards/season-awards';
 import { SeasonResultsComponent } from '../season-results/season-results';
 import { SharedMaterialImports } from '../../shared-material-imports';
-import type {
-  SeasonHistorySeasonViewModel,
-  SeasonHistoryViewModel,
-  SeasonResultsViewModel
+import {
+  seasonResultsViewModel,
+  type SeasonHistorySeasonViewModel,
+  type SeasonHistoryViewModel,
+  type SeasonResultsViewModel
 } from '../../utils/league-standings-view.util';
 
 @Component({
@@ -42,35 +43,7 @@ export class SeasonArchiveComponent {
 
 
   playoffResultsViewModel(season: SeasonHistorySeasonViewModel): SeasonResultsViewModel {
-    const winner = season.champion ? season.regularSeasonWinner : undefined;
-    const teams = season.playoffResults
-      .map(row => ({
-        team: { Owner: row.owner },
-        teamId: row.teamId,
-        teamName: row.teamName,
-        place: row.place,
-        isRegularSeasonChampion: !!winner && String(row.teamId) === String(winner.teamId),
-        ownerAvatar: row.ownerAvatar,
-        teamAvatar: row.teamAvatar
-      }))
-      .sort((a, b) => a.place - b.place);
-
-    return {
-      teams,
-      champion: teams.find(row => row.place === 1),
-      runnerUp: teams.find(row => row.place === 2),
-      thirdPlace: teams.find(row => row.place === 3),
-      remainingTeams: teams.filter(row => row.place > 3),
-      regularSeasonChampion: winner ? {
-        teamId: winner.teamId,
-        owner: winner.owner,
-        teamName: winner.teamName,
-        teamAvatar: winner.teamAvatar,
-        ownerAvatar: winner.ownerAvatar,
-        record: winner.record,
-        points: winner.points
-      } : undefined
-    };
+    return seasonResultsViewModel(season);
   }
 
 }

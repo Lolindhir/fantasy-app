@@ -408,6 +408,39 @@ export function buildSeasonHistory(league: Pick<League, 'Standings'>, context?: 
   return { seasons };
 }
 
+/** Podium/results view of one archived season (shared by the Season Archive and the Hall of Fame season view). */
+export function seasonResultsViewModel(season: SeasonHistorySeasonViewModel): SeasonResultsViewModel {
+  const winner = season.champion ? season.regularSeasonWinner : undefined;
+  const teams = season.playoffResults
+    .map(row => ({
+      team: { Owner: row.owner },
+      teamId: row.teamId,
+      teamName: row.teamName,
+      place: row.place,
+      isRegularSeasonChampion: !!winner && String(row.teamId) === String(winner.teamId),
+      ownerAvatar: row.ownerAvatar,
+      teamAvatar: row.teamAvatar
+    }))
+    .sort((a, b) => a.place - b.place);
+
+  return {
+    teams,
+    champion: teams.find(row => row.place === 1),
+    runnerUp: teams.find(row => row.place === 2),
+    thirdPlace: teams.find(row => row.place === 3),
+    remainingTeams: teams.filter(row => row.place > 3),
+    regularSeasonChampion: winner ? {
+      teamId: winner.teamId,
+      owner: winner.owner,
+      teamName: winner.teamName,
+      teamAvatar: winner.teamAvatar,
+      ownerAvatar: winner.ownerAvatar,
+      record: winner.record,
+      points: winner.points
+    } : undefined
+  };
+}
+
 export function getPreviousChampion(teams: FantasyTeam[]): FantasyTeam | undefined {
   return teams.find(team => team.Placements.Previous.Playoffs?.Place === 1);
 }

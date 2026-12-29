@@ -12,7 +12,7 @@ const MANAGER_AWARD_KEYS: readonly string[] = [
 ];
 
 /** Manager identity (name, picture) from the newest season roster of that OwnerID; falls back to the row's season; former managers stay listed. */
-function managerIdentity(row: ManagerAwardRow, league: Pick<LeagueSummary, 'Standings'>, lookup: TeamSeasonLookup | null): HallOfFamePlayerIdentity {
+export function managerIdentity(row: ManagerAwardRow, league: Pick<LeagueSummary, 'Standings'>, lookup: TeamSeasonLookup | null): HallOfFamePlayerIdentity {
   const latest = lookup?.latestOwner(row.OwnerID) ?? null;
   const team = latest ? { Owner: latest.Owner, OwnerAvatar: latest.OwnerAvatar } : lookup?.identity(row.Subject.Season, row.Subject.TeamID) ?? null;
   const standing = league.Standings?.find(item => item.Season === String(row.Subject.Season));

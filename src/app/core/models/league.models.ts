@@ -157,6 +157,18 @@ export interface Standing {
   AwardLegend?: StandingAwardLegend[];
   /** AllTime-only season award counts per manager; absent in older App publications. */
   ManagerAwards?: ManagerAwardRow[];
+  /** Season: giant slayer / player of the season occurrences. AllTime: per-manager counts incl. championship rings. Absent before awards-v5. */
+  SeasonHonors?: Array<SeasonAwardOccurrence | ManagerAwardRow>;
+  /** AllTime only: per-player honor counts (player of the season, championship rings split starter / roster). */
+  PlayerHonors?: PlayerHonorRow[];
+}
+
+/** Published per-player honor counts (Standings AllTime). Display only, never recounted. */
+export interface PlayerHonorRow {
+  CanonicalPlayerID: string;
+  Subject: Omit<SeasonAwardSubject, 'Kind' | 'CanonicalPlayerID' | 'PlayerID'> & { Kind: 'player' | 'team'; CanonicalPlayerID: string | null; PlayerID: string | null };
+  Count: number;
+  Counts: Record<string, number>;
 }
 
 export interface RawLeague {

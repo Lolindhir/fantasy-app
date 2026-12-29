@@ -1,7 +1,7 @@
-import type { PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../../core/models/player-award-history.models';
-import type { PlayerIdentitySummary } from '../../../../core/models/player.models';
-import { playerAwardHistoryKeys, playerAwardHistoryPresentations } from '../../../../shared/utils/player-award-view.util';
-import type { AwardCatalogReadModel, WeeklyPlayerAwardPresentation } from '../../../../core/models/award-catalog.models';
+import type { PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../core/models/player-award-history.models';
+import type { PlayerIdentitySummary } from '../../../core/models/player.models';
+import { playerAwardHistoryKeys, playerAwardHistoryPresentations } from '../../../shared/utils/player-award-view.util';
+import type { AwardCatalogReadModel, WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
 
 export const ALL_TIME = 'all-time';
 

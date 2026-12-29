@@ -26,6 +26,7 @@ import { buildInjuryHistoryView, findPlayerInjuryHistory, type InjuryHistorySeas
 import { TeamIdentityComponent } from '../team-identity/team-identity';
 import { TeamDetailDialogService } from '../../services/team-detail-dialog.service';
 import { TeamSeasonService, canOpenTeamForSeason, teamsWithSeasonIdentity, type TeamSeasonLookup } from '../../services/team-season.service';
+import { GENERIC_CHAMPIONSHIP_RING_SRC } from '../../utils/championship.util';
 import type { FantasyTeam } from '../../../core/models/league.models';
 import { SalaryHistoryChartComponent } from '../salary-history-chart/salary-history-chart';
 
@@ -116,6 +117,9 @@ export class PlayerDetailDialogComponent implements OnInit {
   journeyState: 'idle' | 'loading' | 'ready' | 'error' = 'idle';
 
   readonly reduced: boolean;
+  /** Championship rings of this player (published season honors), newest first. */
+  rings: Array<{ season: string; team: string | null; teamLogo: string | null; role: string }> = [];
+  readonly ringSrc = GENERIC_CHAMPIONSHIP_RING_SRC;
   readonly historicalAward: ReducedPlayerDetailData['historicalAward'] | null;
   player: Player;
 
@@ -141,6 +145,24 @@ export class PlayerDetailDialogComponent implements OnInit {
     }
     this.prepareChart();
     if (this.reduced) this.loadJourney();
+    forkJoin({
+      league: this.dataService.getLeagueSummary(),
+      lookup: this.teamSeasons.getLookup().pipe(catchError(() => of(null)))
+    }).pipe(catchError(() => of(null)), takeUntilDestroyed(this.destroyRef)).subscribe(context => {
+      if (!context) return;
+      const id = String(this.player.ID);
+      this.rings = context.league.Standings.flatMap(standing => (standing.SeasonHonors ?? []))
+        .filter(row => 'DefinitionID' in row && row.DefinitionID === 'championship-ring'
+          && (row.Subject as { Kind: string }).Kind === 'player'
+          && String((row.Subject as { PlayerID: string | null }).PlayerID ?? '') === id)
+        .map(row => {
+          const occurrence = row as unknown as { Subject: { Season: number; TeamID: number }; StatDisplay: string | null };
+          const team = context.lookup?.identity(occurrence.Subject.Season, occurrence.Subject.TeamID) ?? null;
+          return { season: String(occurrence.Subject.Season), team: team?.Team ?? null, teamLogo: team?.Avatar ?? null,
+            role: occurrence.StatDisplay === 'starter' ? 'Starter' : 'Roster' };
+        })
+        .sort((a, b) => Number(b.season) - Number(a.season));
+    });
     this.dataService.getPlayerAwardHistory().pipe(
       catchError(() => of(null)),
       switchMap(history => {

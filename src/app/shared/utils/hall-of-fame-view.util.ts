@@ -34,7 +34,28 @@ export interface HallOfFameUpset {
   pregameProbability: number;
 }
 
+/** One row of the Top-N list in the tile dialog. Display only; places, values and context come from the published record. */
+export interface HallOfFameDetailRow {
+  place: number;
+  name: string;
+  subtitle: string | null;
+  value: string;
+  context: string;
+  scope: string;
+  logo: string | null;
+  team?: TeamIdentitySubject;
+  teamInteractive?: boolean;
+  player?: HallOfFamePlayerIdentity;
+}
+
+export interface HallOfFameDetail {
+  description: string | null;
+  rows: HallOfFameDetailRow[];
+}
+
 export interface HallOfFameHighlight extends LeagueLegacyHighlight {
+  /** Explanation and Top-N list opened from the tile. */
+  detail?: HallOfFameDetail;
   upset?: HallOfFameUpset;
   team?: TeamIdentitySubject;
   teamInteractive?: boolean;
