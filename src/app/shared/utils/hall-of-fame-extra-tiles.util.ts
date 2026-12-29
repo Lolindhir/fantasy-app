@@ -55,7 +55,7 @@ export function buildMostTotwTile(ranking: readonly BestTeamsMostAppearancesRow[
     valueDisplay: `${ranking[0].Appearances} weeks`,
     reason: 'Appearances in the weekly best lineup of the league.',
     players: leaders.map(row => playerFromDisplay(row, logos)),
-    detail: { description: 'Appearances in the weekly best lineup of the league, regular season and playoffs together.', rows }
+    detail: { description: 'Appearances in the weekly best lineup of the league, regular season only (playoff weeks are counted apart).', rows }
   };
 }
 

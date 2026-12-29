@@ -142,7 +142,7 @@ export class HallOfFamePageComponent implements OnInit {
             teamAwards: buildSeasonAwardItems([...(standing?.Awards ?? []), ...honors.team], identities, season, { catalog, lookup }),
             ownerAwards: buildSeasonAwardItems(honors.manager, identities, season, { catalog, lookup }),
             positionAwards: buildSeasonAwardItems(honors.position, identities, season, { catalog, lookup }),
-            playerTiles: [...playerTiles, ...[buildSeasonRingsTile(rings, season, championTeam as TeamIdentitySubject | null, false, nflLogos)]
+            playerTiles: [...playerTiles, ...[buildSeasonRingsTile(rings, season, championTeam as TeamIdentitySubject | null, true, nflLogos)]
               .filter((tile): tile is NonNullable<typeof tile> => !!tile)]
           }];
         }))
