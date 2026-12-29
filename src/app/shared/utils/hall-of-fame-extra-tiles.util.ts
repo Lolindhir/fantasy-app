@@ -128,3 +128,18 @@ export function seasonHonors(standing: { SeasonHonors?: HonorRow[]; ManagerAward
     position: teams(standing?.PositionAwards)
   };
 }
+
+/** Most Starter Rings: only rings earned as a starter in the title series, from its own published ranking (competition places as published). */
+export function buildMostStarterRingsTile(ranking: readonly PlayerHonorRankingRow[] | undefined, logos: NflLogoLookup): HallOfFameHighlight | null {
+  if (!ranking?.length) return null;
+  const leaders = ranking.filter(row => row.Place === ranking[0].Place);
+  const rows = rankingRows(ranking, logos, row => ({ value: `${row.Count} rings`, context: 'as starter in the title series' }));
+  return {
+    key: 'players-most-starter-rings', icon: '🏆', title: 'Most Starter Rings',
+    owner: leaders.length === 1 ? (leaders[0].Name ?? 'Unknown player') : `${leaders.length} players tied`,
+    valueDisplay: `${ranking[0].Count} rings`,
+    reason: 'Rings of players who started in the title series.',
+    players: leaders.map(row => playerFromDisplay(row, logos)),
+    detail: { description: 'Rings of players who were in the starting lineup of the champion during the title series; players only on the roster do not count here.', rows }
+  };
+}

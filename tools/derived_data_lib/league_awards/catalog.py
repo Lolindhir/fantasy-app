@@ -7,6 +7,7 @@ deliveries: neither selection nor rendering reads a previously delivered file.
 from __future__ import annotations
 
 import hashlib
+import copy
 import json
 import re
 from string import Formatter
@@ -15,9 +16,9 @@ from typing import Any
 SCHEMA_VERSION = 1
 _ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 _HEX = re.compile(r"[0-9A-F]{1,6}")
-_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7")
+_SEASON_MODELS = ("awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7", "awards-v8")
 # Aggregate season awards that exist only from this model on (ADR-112); they are selected from the weekly team awards.
-AGGREGATE_MODELS = ("awards-v4", "awards-v5", "awards-v6", "awards-v7")  # documentation only; code asks model_has() for the capability markers
+AGGREGATE_MODELS = ("awards-v4", "awards-v5", "awards-v6", "awards-v7", "awards-v8")  # documentation only; code asks model_has() for the capability markers
 
 
 def model_has(model_id: str, marker: str) -> bool:
@@ -287,6 +288,11 @@ def definitions() -> list[dict[str, Any]]:
     ])
     # Fixed reducer metadata and data-owned result templates.
     by_id = {item["DefinitionID"]: item for item in result}
+    # awards-v8 keeps every selection of awards-v7 (ADR-129): the explicitly listed v7 presentations apply unchanged.
+    for item in result:
+        ids = [rule["RuleID"] for rule in item["RulePresentations"]]
+        if "awards-v7" in ids and "awards-v8" not in ids:
+            item["RulePresentations"].append({**copy.deepcopy(item["RulePresentations"][ids.index("awards-v7")]), "RuleID": "awards-v8"})
     legacy_templates = {
         "league-legacy-all-time-leader": {"Value": "#1 Overall", "LeaderboardValue": "#1 Overall standings"},
         "league-legacy-regular-season-king": {"Value": "#1 Regular Season", "LeaderboardValue": "#1 Regular season standings"},

@@ -181,7 +181,7 @@ export interface Standing {
   /** AllTime only: per-player honor counts (player of the season, championship rings split starter / roster). */
   PlayerHonors?: PlayerHonorRow[];
   /** AllTime only: ranked top places per honor group, published (competition ranks, ties share a place). */
-  PlayerHonorRankings?: { 'championship-rings'?: PlayerHonorRankingRow[] };
+  PlayerHonorRankings?: { 'championship-rings'?: PlayerHonorRankingRow[]; 'starter-rings'?: PlayerHonorRankingRow[] };
 }
 
 export interface PlayerHonorRankingRow {

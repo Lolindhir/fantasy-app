@@ -58,6 +58,7 @@ identity:
       - awards-v5
       - awards-v6
       - awards-v7
+      - awards-v8
       - lifecycle-v1
       - lifecycle-v2
       - repairability-v1
@@ -80,6 +81,7 @@ identity:
       - draft-review-v1  # selectable, chosen in data-meta Models.DraftReview since Issue #2030, ADR-115
       - player-contribution-v1  # selectable, chosen in data-meta Models.PlayerContribution since Issue #1959 C2, ADR-110
       - best-team-v1  # selectable (Issue #1959 C3, ADR-111), immutable; kept for older selections
+      - best-team-v3  # selectable after the Hall of Fame correction (Issue #1919, ADR-129): best-team-v2 plus the published MostAppearances ranking in the history (parameter MostAppearances.Depth); v2 stays registered
       - best-team-v2  # selectable, chosen in data-meta Models.BestTeam since Issue #1959 C5 P2 (ADR-111 amendment, ADR-112): adds week teams, appearances, Team of the Year and the all-time history; reproduces v1 selections byte-identically
       - weekly-recap-v1
       - weekly-recap-v2
@@ -308,6 +310,13 @@ models:
       facts are missing. All other results equal awards-v6.
     contract: .ai-context/manual/league-awards.yaml (positionAwards)
     approval: 'Robert 2026-12-29 (Issue #2101): formula, no kicker award, backend and Hall of Fame. All seasons switch together in data-meta by hand once every published team-week-performance partition carries the position facts. No new write prefix, workflow or permission. Rollback: set Awards back to awards-v6 and regenerate.'
+  awards-v8:
+    status: introduced-in-1919-p3
+    behaviour: >-
+      awards-v7 unchanged plus the model parameter RankingDepth: the all-time player-honor-history aggregation carries published rankings (Rankings: championship-rings = starter plus roster rings,
+      starter-rings = starter rings only) with competition places (ties share a place), depth RankingDepth, tiebreak canonical player ID only for order inside a place. All other results equal awards-v7.
+    contract: .ai-context/manual/league-awards.yaml (playerHonorRankings)
+    approval: 'Robert 2026-12-29 (Issue #1919, Hall of Fame correction 2): variant A, new model versions as pure additions. All seasons switch together in data-meta by hand after the code is merged. No new write prefix, workflow or permission. Rollback: set Awards back to awards-v7 and regenerate.'
   player-honor-history-v1:
     status: introduced-in-1919-p2
     behaviour: Fixed reducer for player honors in the season history (Player of the Season, rings as starter and as roster); counts per CanonicalPlayerID, unattributed occurrences are skipped.

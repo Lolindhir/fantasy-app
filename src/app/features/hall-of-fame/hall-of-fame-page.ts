@@ -20,7 +20,7 @@ import { buildHallOfFameChampions, buildHallOfFameSections, type HallOfFameChamp
 import { MANAGER_AWARD_KEYS, buildManagerHighlights, buildPositionAwardHighlights } from '../../shared/utils/manager-award-view.util';
 import { buildLeagueLegacy, buildSeasonAwardItems, buildSeasonHistory, seasonResultsViewModel } from '../../shared/utils/league-standings-view.util';
 import { buildRecordTiles, buildUpsetDetail } from '../../shared/utils/hall-of-fame-tiles.util';
-import { buildMostRingsTile, buildMostTotwTile, buildPlayerOfSeasonTile, buildSeasonRingsTile, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
+import { buildMostRingsTile, buildMostStarterRingsTile, buildMostTotwTile, buildPlayerOfSeasonTile, buildSeasonRingsTile, seasonHonors, seasonOptions, withRankingDetail } from '../../shared/utils/hall-of-fame-extra-tiles.util';
 
 interface HallOfFameTab {
   id: string;
@@ -114,6 +114,7 @@ export class HallOfFamePageComponent implements OnInit {
       const upset = sections.bests[0] ? { ...sections.bests[0], detail: upsetDetail } : null;
       const collector = sections.legacy.find(item => item.definitionKey === AWARD_COLLECTOR_ID);
       const ringTile = buildMostRingsTile(allTimeStanding?.PlayerHonorRankings?.['championship-rings'], nflLogos);
+      const starterRingTile = buildMostStarterRingsTile(allTimeStanding?.PlayerHonorRankings?.['starter-rings'], nflLogos);
       const totwTile = buildMostTotwTile(bestHistory?.MostAppearances, nflLogos);
       const mvpAlias = catalog?.Definitions.find(item => item.DefinitionID === WEEK_MVP_ID)?.LegacyPlayerAlias;
       const weekMvp = sections.playerLegends.filter(item => item.definitionKey === WEEK_MVP_ID || (!!mvpAlias && item.definitionKey === mvpAlias));
@@ -126,7 +127,7 @@ export class HallOfFamePageComponent implements OnInit {
         leagueRecords: [...generic, ...(upset ? [upset] : []), ...(collector ? [collector] : [])],
         ownerTiles: [...ownerCounts, ...buildRecordTiles(records, 'Owners', ctx)],
         positionTiles: buildPositionAwardHighlights(league, lookup, catalog),
-        playerRecords: [...buildRecordTiles(records, 'Players', ctx), ...weekMvp, ...(totwTile ? [totwTile] : []), ...(ringTile ? [ringTile] : [])],
+        playerRecords: [...buildRecordTiles(records, 'Players', ctx), ...weekMvp, ...(totwTile ? [totwTile] : []), ...(ringTile ? [ringTile] : []), ...(starterRingTile ? [starterRingTile] : [])],
         allTime: buildLeagueLegacy(league, league.Teams, { catalog, lookup }),
         seasonViews: new Map(seasonOptions(league).map(season => {
           const standing = league.Standings.find(item => item.Season === season);

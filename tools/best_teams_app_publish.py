@@ -180,23 +180,23 @@ def render_history(document: dict[str, Any], display: PlayerDisplay, team_by_sea
             ]
             rendered.append(shown)
         positions[position] = rendered
-    return {**document, "Positions": positions, "MostAppearances": rank_appearances(positions)}
+    result = {**document, "Positions": positions}
+    if "MostAppearances" in document:
+        result["MostAppearances"] = [
+            {**row, **display.lookup(row["CanonicalPlayerID"], max(s["Season"] for s in _entry(positions, row)["Seasons"])),
+             "NflTeam": display.profile(row["CanonicalPlayerID"]).get("Team")}
+            for row in document["MostAppearances"]
+        ]
+    return result
 
 
-def rank_appearances(positions: dict[str, list[dict[str, Any]]]) -> list[dict[str, Any]]:
-    """All-time ranking of weekly best-lineup appearances over all positions (shared places, starter points as first tiebreak, top ten places)."""
-    rows = [entry for entries in positions.values() for entry in entries if entry.get("Appearances", 0) > 0]
-    rows.sort(key=lambda entry: (-entry.get("Appearances", 0), -entry.get("Points", 0), str(entry.get("Name") or ""), entry["CanonicalPlayerID"]))
-    keys = [(entry.get("Appearances", 0), entry.get("Points", 0)) for entry in rows]
-    ranked = []
-    for entry, key in zip(rows, keys):
-        place = keys.index(key) + 1
-        if place > 10:
-            break
-        ranked.append({"Place": place, "CanonicalPlayerID": entry["CanonicalPlayerID"], "PlayerID": entry.get("PlayerID"), "Name": entry.get("Name"),
-                       "Picture": entry.get("Picture"), "Position": entry.get("Position"), "NflTeam": entry.get("NflTeam"),
-                       "Appearances": entry.get("Appearances", 0), "PlayoffAppearances": entry.get("PlayoffAppearances", 0), "Points": entry.get("Points", 0)})
-    return ranked
+def _entry(positions: dict[str, Any], row: dict[str, Any]) -> dict[str, Any]:
+    """The per-position history entry of a ranked player; the ranking is built from the same aggregation, so a missing one is a defect."""
+    for entries in positions.values():
+        for entry in entries:
+            if entry["CanonicalPlayerID"] == row["CanonicalPlayerID"]:
+                return entry
+    raise BestTeamsError(f"ranked player {row['CanonicalPlayerID']} has no history entry")
 
 
 def build(repo_root: Path, league_id: str, season: int, display: PlayerDisplay, products: dict[int, Path]) -> dict[str, Any]:

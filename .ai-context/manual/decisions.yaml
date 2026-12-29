@@ -4135,3 +4135,20 @@ decisions:
       negative:
         - A position with more FLEX eligible depth can win weeks through FLEX spots; this is intended.
         - The weekly partitions grow by the position fields (about 1 KB each).
+
+  - id: ADR-129
+    title: Hall of Fame player rankings are published by the products (awards-v8, best-team-v3)
+    status: accepted
+    amends: [ADR-124]
+    context: >-
+      Most Championship Rings and Most Team of the Week picks were ranked and cut to ten inside the App publishers, a second owner of selection logic (Issue #1919, Opus re-review 2026-12-29).
+    decision: >-
+      Robert released variant A on 2026-12-29: new immutable models awards-v8 (awards-v7 plus RankingDepth and the published Rankings championship-rings and starter-rings in player-honor-history) and best-team-v3
+      (best-team-v2 plus the published MostAppearances in the history). Rankings are computed over the complete aggregation with competition places; depth is a model parameter. App publishers validate and add display fields only.
+      A separate record Most Starter Rings uses the starter-rings ranking; Most Championship Rings stays unchanged. All seasons switch together in data-meta by hand after the code is merged and the existing writers regenerate.
+      No new writer, write prefix, workflow or permission. Rollback: data-meta back to awards-v7 and best-team-v2, then regenerate.
+    consequences:
+      positive:
+        - One owner of the rankings; App tiles display published places only.
+      negative:
+        - Until the data-meta switch and regeneration the ranking tiles stay hidden.

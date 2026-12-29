@@ -347,6 +347,7 @@ def compute_history(*, canonical_league_id: str, model_id: str, seasons: Mapping
             "PlayoffAppearances": sum(s["PlayoffAppearances"] for s in entry["Seasons"]),
             "Seasons": [s for s in sorted(entry["Seasons"], key=lambda s: s["Season"]) if s["Appearances"] > 0],
         })
+    most_appearances = _most_appearances(model, ranked) if getattr(model, "HAS_MOST_APPEARANCES", False) else None
     places = {position: max(model.ALL_TIME_MIN_PLACES, place_need.get(position, 0)) for position in sorted(ranked)}
     positions: dict[str, list[dict[str, Any]]] = {}
     for position in sorted(ranked):
@@ -364,4 +365,23 @@ def compute_history(*, canonical_league_id: str, model_id: str, seasons: Mapping
         "ContractVersion": HISTORY_CONTRACT_VERSION, "Product": HISTORY_PRODUCT, "CanonicalLeagueID": canonical_league_id,
         "Model": {"ModelId": model.MODEL_ID, "Params": dict(model.PARAMS)},
         "Seasons": season_info, "PlacesPerPosition": places, "Positions": positions,
+        **({"MostAppearances": most_appearances} if most_appearances is not None else {}),
     }
+
+
+def _most_appearances(model: Any, ranked: Mapping[str, Sequence[Mapping[str, Any]]]) -> list[dict[str, Any]]:
+    """Ranking over the complete aggregation of every position; competition places on (appearances, points), depth is the model parameter."""
+    rows = sorted((entry for entries in ranked.values() for entry in entries), key=lambda e: (-e["Appearances"], -e["Points"], e["CanonicalPlayerID"]))
+    listed: list[dict[str, Any]] = []
+    place, previous = 0, None
+    for index, entry in enumerate(rows, start=1):
+        key = (entry["Appearances"], entry["Points"])
+        if key != previous:
+            place, previous = index, key
+        if place > model.RANKING_DEPTH:
+            break
+        listed.append({
+            "Place": place, "CanonicalPlayerID": entry["CanonicalPlayerID"], "Position": entry["Position"], "Appearances": entry["Appearances"],
+            "PlayoffAppearances": entry["PlayoffAppearances"], "Points": entry["Points"],
+        })
+    return listed
