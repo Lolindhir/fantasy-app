@@ -52,12 +52,37 @@
             </ng-template>
           </ng-container>
           <ng-template #teamOrOwner>
-            <button *ngIf="item.team as team; else plainOwner" class="hof__identity" type="button"
-                    [disabled]="!item.teamInteractive" (click)="openTeam(item)">
-              <img class="hof__team-logo" [src]="team.Avatar || defaultTeamAvatar" alt="" loading="lazy" />
-              <span class="hof__owner">{{ team.Team || ('Team ' + team.TeamID) }}</span>
-            </button>
-            <ng-template #plainOwner><span class="hof__owner">{{ item.owner }}</span></ng-template>
+            <ng-container *ngIf="(item.teams?.length ?? 0) > 1; else singleTeam">
+              <ng-container *ngIf="(item.teams?.length ?? 0) <= directWinnerLimit; else tiedTeams">
+                <ng-container *ngFor="let holder of item.teams; trackBy: trackTeam">
+                  <ng-container *ngTemplateOutlet="teamButton; context: { $implicit: holder.team, interactive: holder.interactive }"></ng-container>
+                </ng-container>
+              </ng-container>
+              <ng-template #tiedTeams>
+                <details class="hof__more">
+                  <summary>
+                    <span class="hof__stack" aria-hidden="true">
+                      <img *ngFor="let holder of stackTeams(item); trackBy: trackTeam" class="hof__team-logo" [src]="holder.team.Avatar || defaultTeamAvatar" alt="" loading="lazy" />
+                      <span *ngIf="teamOverflow(item) > 0" class="hof__stack-more">+{{ teamOverflow(item) }}</span>
+                    </span>
+                    <span class="hof__tie-label">{{ item.teams?.length }} {{ item.tieNoun ?? tieNoun }} tied</span>
+                  </summary>
+                  <div class="hof__extra">
+                    <ng-container *ngFor="let holder of item.teams; trackBy: trackTeam">
+                      <ng-container *ngTemplateOutlet="teamButton; context: { $implicit: holder.team, interactive: holder.interactive }"></ng-container>
+                    </ng-container>
+                  </div>
+                </details>
+              </ng-template>
+            </ng-container>
+            <ng-template #singleTeam>
+              <button *ngIf="item.team as team; else plainOwner" class="hof__identity" type="button"
+                      [disabled]="!item.teamInteractive" (click)="openTeam(item)">
+                <img class="hof__team-logo" [src]="team.Avatar || defaultTeamAvatar" alt="" loading="lazy" />
+                <span class="hof__owner">{{ team.Team || ('Team ' + team.TeamID) }}</span>
+              </button>
+              <ng-template #plainOwner><span class="hof__owner">{{ item.owner }}</span></ng-template>
+            </ng-template>
           </ng-template>
         </div>
         <div class="hof__value">
@@ -105,4 +130,11 @@
     <strong class="hof__score">{{ side.points | number:'1.2-2' }}</strong>
     <span *ngIf="winner" class="hof__identity-caption">Winner</span>
   </div>
+</ng-template>
+
+<ng-template #teamButton let-team let-interactive="interactive">
+  <button class="hof__identity" type="button" [disabled]="!interactive" (click)="openTeamId(team.TeamID)">
+    <img class="hof__team-logo" [src]="team.Avatar || defaultTeamAvatar" alt="" loading="lazy" />
+    <span class="hof__owner">{{ team.Team || ('Team ' + team.TeamID) }}</span>
+  </button>
 </ng-template>
