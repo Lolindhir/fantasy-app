@@ -139,7 +139,7 @@ def build_weekly_from_core(repo_root: Path, league: str, lineage: dict, season: 
         repo_root, league, season, eligibility_evidence=eligibility,
         include_team_awards=not source_receipts)
     model = model_for(metadata, season, "WeeklyRecap")
-    expected = {row["Week"] for row in core["Weeks"]} if model == "weekly-recap-v2" else set()
+    expected = {row["Week"] for row in core["Weeks"]} if model in ("weekly-recap-v2", "weekly-recap-v3") else set()
     if set(award_inputs) != expected or any(
             evidence.model.MODEL_ID != model for evidence in award_inputs.values()):
         raise ValueError("Selected player award evidence differs from recap eligibility/model")

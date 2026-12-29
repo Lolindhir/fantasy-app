@@ -83,6 +83,7 @@ identity:
       - best-team-v2  # selectable, chosen in data-meta Models.BestTeam since Issue #1959 C5 P2 (ADR-111 amendment, ADR-112): adds week teams, appearances, Team of the Year and the all-time history; reproduces v1 selections byte-identically
       - weekly-recap-v1
       - weekly-recap-v2
+      - weekly-recap-v3  # selectable, chosen in data-meta Models.WeeklyRecap since Issue #1919 (ADR-129): same four weekly player awards, exactly one winner each by a tiebreak chain
       - league-records-v2  # selectable, chosen in data-meta Models.LeagueRecords since Issue #1919 P1 (ADR-100 amendment); league-records-v1 stays fixed for the compatibility field
     rules:
       - The model ID is the only way a league, a snapshot or a test refers to a model.
@@ -508,7 +509,17 @@ models:
     rules:
       - The model is a pure function of the paired matchup facts (points, starters, positions) and the starting slots; it reads no file, no clock and no league configuration.
       - Missing evidence raises, and the recap marks the week unavailable; it never guesses an award.
-      - Selected per season in data-meta (Models.WeeklyRecap, all seasons v2). A different award rule is weekly-recap-v3, never a silent change of the numbers.
+      - Registered and immutable; superseded for all seasons by weekly-recap-v3 (ADR-129), kept for reproducing older selections. A different award rule is a new version, never a silent change of the numbers.
+
+  weekly-recap-v3:
+    status: selectable-1919
+    module: tools/derived_data_lib/models/weekly_recap/v3.py
+    behaviour: Same four weekly player awards and criteria as weekly-recap-v2, but exactly one winner per award. Ties are broken only with the evidence of the week (MVP - own matchup margin; Matchup Hero - swing then points; Heartbreaker - smaller loss margin; Unsung Hero - gain then points) and finally the smaller player ID.
+    contract: .ai-context/manual/weekly-recaps.yaml
+    parameters: Awards MVP/MatchupHero/Heartbreaker/UnsungHero, Ties single-winner-tiebreak-chain, TieBreakers per award, HeroReplacement and UnsungHeroEligibility as v2, PointsDigits 4
+    rules:
+      - Pure function of the paired matchup facts and the starting slots, like v2; missing evidence raises and the week stays unavailable.
+      - Selected per season in data-meta (Models.WeeklyRecap, all seasons v3; ADR-127). Records may keep ties, awards never (ADR-126 principle).
 
 rankingFunctions:
   implementation: tools/derived_data_lib/ranking.py

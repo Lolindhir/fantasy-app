@@ -10,7 +10,7 @@ sys.path.insert(0, str(TOOLS))
 
 from derived_data_lib import weekly_recaps as wr  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
-from derived_data_lib.models.weekly_recap import v1, v2  # noqa: E402
+from derived_data_lib.models.weekly_recap import v1, v2, v3  # noqa: E402
 from weekly_lineup_optimizer import StartingSlot  # noqa: E402
 
 SLOTS = [
@@ -220,3 +220,43 @@ class HistoryTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class SingleWinnerV3Tests(unittest.TestCase):
+    """weekly-recap-v3 (Issue #1919): every award has exactly one winner; criteria equal v2, ties follow the documented chain."""
+
+    def test_v3_is_registered_and_selectable(self) -> None:
+        self.assertEqual("weekly-recap-v3", registry.get_model("weekly-recap-v3", "weekly-recap").MODEL_ID)
+
+    def test_mvp_tie_goes_to_the_larger_own_matchup_margin_then_the_smaller_id(self) -> None:
+        week = [matchup("m1", team(1, 50, p("a", "QB", 30)), team(2, 30, p("b", "QB", 30)))]
+        self.assertEqual(["a", "b"], ids(v2.player_awards(week, SLOTS)["MVP"]))
+        self.assertEqual(["a"], ids(v3.player_awards(week, SLOTS)["MVP"]))
+        flipped = [matchup("m1", team(1, 30, p("z", "QB", 30)), team(2, 50, p("y", "QB", 30)))]
+        self.assertEqual(["y"], ids(v3.player_awards(flipped, SLOTS)["MVP"]))
+        level = [matchup("m1", team(1, 30, p("b", "QB", 30)), team(2, 30, p("a", "QB", 30)))]
+        self.assertEqual(["a"], ids(v3.player_awards(level, SLOTS)["MVP"]))
+
+    def test_heartbreaker_tie_goes_to_the_smaller_loss_margin(self) -> None:
+        week = [
+            matchup("m1", team(1, 60, p("a", "QB", 40)), team(2, 30, p("b", "QB", 30))),
+            matchup("m2", team(3, 40, p("c", "QB", 40)), team(4, 31, p("d", "QB", 30))),
+        ]
+        self.assertEqual(["b", "d"], ids(v2.player_awards(week, SLOTS)["Heartbreaker"]))
+        self.assertEqual(["d"], ids(v3.player_awards(week, SLOTS)["Heartbreaker"]))
+
+    def test_unchanged_without_ties_and_one_winner_per_award(self) -> None:
+        week = [
+            matchup("m1", team(1, 40, p("a", "QB", 30), p("b", "RB", 10), p("bn", "RB", 8, False)), team(2, 35, p("c", "QB", 35))),
+            matchup("m2", team(3, 31, p("e", "QB", 31)), team(4, 10, p("f", "QB", 10))),
+        ]
+        old, new = v2.player_awards(week, SLOTS), v3.player_awards(week, SLOTS)
+        self.assertEqual(old, new)
+        for key in v3.AWARD_KEYS:
+            self.assertLessEqual(len(new[key]), 1)
+
+    def test_award_ties_collapse_to_one_for_every_award(self) -> None:
+        week = [matchup("m1", team(1, 30, p("a", "QB", 30)), team(2, 30, p("b", "QB", 30)))]
+        awards = v3.player_awards(week, SLOTS)
+        self.assertEqual(1, len(awards["MVP"]))
+        self.assertEqual([], awards["Heartbreaker"])
