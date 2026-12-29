@@ -811,6 +811,27 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertFalse((output / "player-performance" / "test-league" / "v2").exists())
 
 
+
+    def test_pre_fix_v2_cache_is_rebuild_only_and_unknown_revision_rejected(self):
+        from dataclasses import replace
+        from player_performance_sources import SeasonInputs, reusable_weeks
+        from derived_data_lib.player_performance_product import _json
+        inputs = SeasonInputs(self.identity, 3, 1, {}, {}, {}, set(), {}, {},
+                              {1: self.source}, Counter())
+        self.write({1: self.encoded(1, self.row(1))})
+        path = self.identity.path(self.root) / "index.json"
+        old = json.loads(path.read_bytes())
+        old.pop("ContractRevision")
+        old.pop("SeasonWindowTeamGames")
+        path.write_bytes(_json(old))
+        self.assertEqual({}, reusable_weeks(self.root, inputs))
+        with self.assertRaisesRegex(ValueError, "regressed"):
+            reusable_weeks(self.root, replace(inputs, end=0))
+        old["ContractRevision"] = 9999
+        path.write_bytes(_json(old))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            reusable_weeks(self.root, inputs)
+
     def test_prefixed_v2_catalogue_does_not_authorize_corrected_current_refresh(self):
         from unittest.mock import patch
         from data_roots import data_derived_dir
@@ -829,6 +850,26 @@ class PlayerPerformanceProductTests(unittest.TestCase):
                 prepare_league(self.root, output, "test-league", "current")
             build.assert_not_called()
         self.assertEqual(_json(old), path.read_bytes())
+
+
+    def test_corrected_current_guard_requires_explicit_historical_unavailable_cutoffs(self):
+        from unittest.mock import patch
+        from data_roots import data_derived_dir
+        from player_performance_profiles import Catalogue, Profile, prepare_league
+        catalogue = Catalogue("test-league", 2024, (Profile(2024, self.identity.settings_hash, 17, 1),))
+        output = data_derived_dir(self.root)
+        prior_index = {"ThroughWeek": 15, "Views": {"Cutoffs": [15], "UnavailableCutoffs": []}}
+        with (patch("player_performance_profiles.discover", return_value=catalogue),
+              patch("player_performance_profiles.read_catalogue", return_value=catalogue),
+              patch("player_performance_profiles._read_index", return_value=prior_index),
+              patch("player_performance_profiles.Reader") as reader,
+              patch("player_performance_profiles.read_view") as view,
+              patch("player_performance_profiles.build_season") as build):
+            with self.assertRaisesRegex(ValueError, "corrected all-demand"):
+                prepare_league(self.root, output, "test-league", "current")
+            reader.assert_called()
+            view.assert_called()
+            build.assert_not_called()
 
     def test_candidate_profiles_deduplicate_hash_but_keep_distinct_league_windows(self):
         from player_performance_profiles import Catalogue, Profile, read_catalogue, open_league_window
@@ -892,6 +933,17 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertEqual({"roster": "WR", "stats": "QB", "snaps": "TE", "bye": "RB"}, positions)
         self.assertEqual(1, coverage["ambiguous-position"])
         self.assertEqual(1, coverage["missing-position"])
+
+
+    def test_unresolved_team_is_not_documented_nfl_absence(self):
+        from derived_data_lib.player_performance_evidence import qualify_week
+        unresolved = {"Team": None, "GameID": None, "State": "unknown", "Played": None,
+                      "Roster": {"Status": None}, "Participation": {"Evidence": "team-unresolved"}}
+        evidence = qualify_week(2, True, None, unresolved, {}, True, include_touchdown_points=True)
+        self.assertIsNone(evidence.points)
+        self.assertIsNone(evidence.opportunity)
+        self.assertIsNone(evidence.nfl_played)
+        self.assertIsNone(evidence.touchdown_points)
 
     def test_candidate_evidence_is_not_a_legacy_zero_fallback(self):
         from player_performance_sources import _qualified_rows
@@ -1261,6 +1313,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
             coverage = Counter()
             split_coverage = Counter()
             parity_weeks = parity_week_rows = parity_views = parity_view_rows = 0
+            corrected_changes = Counter()
             # Explicit V1 migration witness: independent published bytes, never used as V2 materializer input.
             # Deliberately pinned to V1 until separately authorized retirement.
             v1_root = REPO_ROOT / "data-derived" / "player-performance" / self.league_id / "v1"
@@ -1269,9 +1322,21 @@ class MaterializerIntegrationTests(unittest.TestCase):
                 raw = path.read_bytes()
                 self.assertEqual(expected_hash, "sha256:" + sha256(raw).hexdigest(), str(path))
                 return json.loads(raw)
-            def assert_legacy_rows(old, new_columns, new_rows, context):
+            def assert_legacy_rows(old, new_columns, new_rows, context, *, season_view=False):
                 self.assertEqual(old["Columns"], list(new_columns[:len(old["Columns"])]), context)
                 projected = [row[:len(old["Columns"])] for row in new_rows]
+                if season_view:
+                    # Preserve every unchanged legacy metric and compare the old
+                    # roster-denominator score with its explicitly named rate.
+                    # Only the two intentionally corrected semantics are remapped.
+                    from derived_data_lib.player_performance import qualified_score
+                    for projected_row, new_row in zip(projected, new_rows):
+                        v = dict(zip(new_columns, new_row))
+                        projected_row[old["Columns"].index("PointsPerPotentialGame")] = v["PointsPerRosterOpportunityGame"]
+                        projected_row[old["Columns"].index("PerformanceScore")] = qualified_score(
+                            v["RelevantPoints"], v["FantasyGames"], v["RosterOpportunityGames"])
+                        for field in ("PointsPerPotentialGame", "PerformanceScore"):
+                            corrected_changes[field] += v[field] != projected_row[old["Columns"].index(field)]
                 # Provide a bounded, actionable diagnostic without dumping full player inventories.
                 old_rows = {row[0]: row for row in old["Rows"]}
                 new_rows_by_player = {row[0]: row for row in projected}
@@ -1305,10 +1370,12 @@ class MaterializerIntegrationTests(unittest.TestCase):
                     for window in old_views["Windows"]:
                         cut = window["ThroughWeek"]
                         # Arbitrary old cutoffs remain reconstructible even when V2's compact demand moved.
-                        rows = _view_rows(identity, old_reader.weeks, cut, old_reader.last_regular_week)
+                        exact_reader = Reader(out, identity, cut)
+                        rows = _view_rows(identity, old_reader.weeks, cut, old_reader.last_regular_week,
+                                          exact_reader.team_games)
                         parity_view_rows += assert_legacy_rows(
                             {"Columns": old_views["Columns"], "Rows": window["Rows"]}, VIEW_COLUMNS, rows,
-                            f"{identity.nfl_season}/view-{cut}")
+                            f"{identity.nfl_season}/view-{cut}", season_view=True)
                         parity_views += 1
                     cutoffs = set(catalogue.cutoffs(identity))
                     cutoffs.add(summary["ThroughWeek"])
@@ -1369,6 +1436,8 @@ class MaterializerIntegrationTests(unittest.TestCase):
             print("PlayerPerformance V1/V2 legacy parity:", json.dumps({
                 "Weeks": parity_weeks, "WeeklyRows": parity_week_rows, "Views": parity_views,
                 "ViewRows": parity_view_rows, "SplitCoverage": dict(split_coverage),
+                "Note": "Legacy view parity maps prior roster-potential rate/score to the explicit roster perspective",
+                "CorrectedFieldDiffs": dict(corrected_changes),
             }, sort_keys=True), flush=True)
             print("PlayerPerformance candidate measurement:", json.dumps({
                 "SeasonIdentities": len(requests), "ViewRows": row_count, "Coverage": dict(coverage),

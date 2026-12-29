@@ -181,11 +181,21 @@ def prepare_league(repo: Path, out: Path, league_id: str, scope: str, *,
             existing = read_catalogue(out, league_id)
             if set(catalogue.requests("all")) - set(existing.requests("all")):
                 raise ValueError("New profile demand requires full rebuild")
+            current = catalogue.requests("current")
             for identity in catalogue.requests("all"):
                 index = _read_index(identity.path(out), identity)
-                if identity not in catalogue.requests("current"):
-                    required = {cut for cut in catalogue.cutoffs(identity) if cut <= index["ThroughWeek"]}
-                    if not required <= set(index["Views"]["Cutoffs"]):
+                # Full prior corrected publication must be coherent. Validate
+                # index-bound shard/view bytes and revision, not just filenames
+                # or corrected headers. Current build will verify source reuse.
+                Reader(out, identity, index["ThroughWeek"])
+                for cut in index["Views"]["Cutoffs"]:
+                    read_view(out, identity, cut)
+                if identity not in current:
+                    demanded = set(catalogue.cutoffs(identity))
+                    available = {cut for cut in demanded if cut <= index["ThroughWeek"]}
+                    unavailable = demanded - available
+                    if (not available <= set(index["Views"]["Cutoffs"]) or
+                            not unavailable <= set(index["Views"]["UnavailableCutoffs"])):
                         raise ValueError("New historical cutoff requires full rebuild")
         except (ValueError, KeyError, OSError) as exc:
             raise ValueError("PlayerPerformance requires corrected all-demand first publication before current refresh") from exc
