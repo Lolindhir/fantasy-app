@@ -1,4 +1,4 @@
-"""weekly-recap-v3: the four weekly player awards of weekly-recap-v2 with exactly one winner each (Issue #1919, ADR-129).
+"""weekly-recap-v3: the four weekly player awards of weekly-recap-v2 with exactly one winner each (Issue #1919, ADR-130).
 
 Same four awards and criteria as ``weekly-recap-v2``; everything else of the recap stays as in ``weekly-recap-v1``. The awards are characterful awards
 for this league, not NFL leaderboards. All points are the league-scored points of the canonical league matchups (raw, no rounding rule beyond

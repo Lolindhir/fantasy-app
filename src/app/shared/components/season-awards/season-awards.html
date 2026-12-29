@@ -14,11 +14,17 @@
       >
         <span class="season-award__icon" aria-hidden="true">{{ award.icon }}</span>
         <span class="season-award__name">{{ award.name }}</span>
-        <span class="season-award__avatar-stack">
-          <span class="season-award__team-avatar"><img [src]="award.teamAvatar" alt="" /></span>
-          <span *ngIf="award.ownerAvatar" class="season-award__owner-avatar"><img [src]="award.ownerAvatar" alt="" /></span>
+        <span class="season-award__avatar-stack" *ngIf="subject === 'owner'; else teamStack">
+          <span class="season-award__team-avatar"><img [src]="award.ownerAvatar || award.teamAvatar" alt="" /></span>
+          <span class="season-award__owner-avatar"><img [src]="award.teamAvatar" alt="" /></span>
         </span>
-        <span class="season-award__team">{{ award.teamName || award.owner }}</span>
+        <ng-template #teamStack>
+          <span class="season-award__avatar-stack">
+            <span class="season-award__team-avatar"><img [src]="award.teamAvatar" alt="" /></span>
+            <span *ngIf="award.ownerAvatar" class="season-award__owner-avatar"><img [src]="award.ownerAvatar" alt="" /></span>
+          </span>
+        </ng-template>
+        <span class="season-award__team">{{ subject === 'owner' ? award.owner : (award.teamName || award.owner) }}</span>
       </button>
     </li>
   </ul>

@@ -171,3 +171,14 @@ standards:
     exceptions:
       - Dense summary surfaces may use one explicit parent target (see FDS-007).
     references: ["#593"]
+  - id: FDS-014
+    level: SHOULD
+    scope: surfaces presenting award results (season, manager and position awards)
+    rule: Use the shared app-season-awards component. Owners are shown in its owner mode (subject owner, with the owner avatar large, the team logo as small badge and the owner name), teams in the default team mode. Do not build inline award variants. The component only displays; winners and identities come from the published data products.
+    rationale: One component keeps award tiles, dialogs and identity handling uniform and prevents a second selection logic in the frontend.
+    review:
+      method: Inspect the award presentations in Hall of Fame, Season Archive and other surfaces.
+      evidence: Award presentations use app-season-awards, owners in its owner mode, and no locally selected winners.
+    exceptions:
+      - Dense overview surfaces such as the all-time tiles of the Hall of Fame may keep their own tile shape.
+    references: ["#1919"]

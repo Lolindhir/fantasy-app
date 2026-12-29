@@ -70,6 +70,11 @@ history:
     SourceCoverage, RegularWeeksCounted) is listed so partial seasons stay visible.
   writer: the same materialize --product best-teams call writes history.json after the season documents, only on a byte difference.
   restore: history.json includes the running season and is therefore excluded from the clean-root comparison of tools/derived_clean_root_audit.py; determinism is covered by tests/test_best_teams_v2.py.
+mostAppearances:
+  model: best-team-v3 (best-team-v2 plus the parameter MostAppearances.Depth; data-meta Models.BestTeam by hand, all seasons)
+  rule: >-
+    The history document carries MostAppearances, the ranking over regular-season Team of the Week appearances of all players (competition places, tiebreak starter points, depth is the model parameter),
+    computed before any per-position cut. Rows: Place, CanonicalPlayerID, Position, Appearances, PlayoffAppearances, Points. The App renderer only adds display fields.
 nonGoals: ["Angular view", "award or record rules (Issue 1919)", "NFL total", "free-agent team", "NFL-wide week team"]
 appDelivery:
   generator: tools/best_teams_app_publish.py (write --scope current|history|all)

@@ -4064,8 +4064,8 @@ decisions:
       Reuse canonical scoring and the existing fantasy_participation.py predicate; retain NFL appearance separately from fantasy-relevant games and potential scheduled opportunities.
       Persist or expose one qualified set of per-player weekly/season facts with explicit league, scoring profile, historical season, window, contract version, denominators, precision, coverage and provenance, including seasons before league inception.
       Expose Fantasy Games, NFL Roster Opportunity Games and Season Window Games independently, with the corresponding point rates. Roster opportunities include rostered absences (injury reserve, PUP, inactive), exclude byes, cancellations and evidenced practice-squad-only/no-roster weeks, and remain unknown when evidence is ambiguous. A documented 0:0 is zero score, not a defined per-game rate; pre-career is not a negative performance sample.
-      Retain the equal-weight baseline and disclose small samples without introducing minimum games or shrinkage. Compare both opportunity and season-window denominators in a historical shadow replay before choosing the productive denominator. Season totals and rate-based views support different roster strategies; positional demand and league-wide replacement context are separate from draft-local Steal/Bust, and actual team contribution or counterfactual lineup impact is supplemental. Reuse existing optimizer semantics for team context rather than inventing a second performance metric; criticality research does not activate a salary change.
-      Performance Score is the equal-weight combination of the two numeric point rates; positional Combined Ranking is the existing equal-weight combination of competition ranks for an explicitly defined population, not a second performance calculation.
+      Retain the equal-weight baseline and disclose small samples without introducing minimum games or shrinkage. The historical shadow replay demonstrated material Salary/Ranking/Cap changes from the roster-opportunity denominator. Robert confirmed on 2026-12-29 that the target potential-game denominator is the eligible season window, independent of roster exposure: rostered absence and known no-roster/practice-squad absence both reduce season production, while pre-career and unknown eligibility are distinguished. Keep roster-opportunity rates as diagnostic facts. The published internal V2 is currently roster-opportunity-based. Robert explicitly authorized a bugfix within the still consumer-inactive V2 on 2026-12-29 rather than V3. The corrected V2 shall explicitly expose season-window and roster-opportunity rates in the same product and derive the equal-weight target score from qualified played and season-window rates. Require a canonical contract/fingerprint revision or equivalent explicit receipt boundary, reject stale/mixed generations, complete all-demand rebuild and readback before current refresh or consumer activation, preserve pre-fix provenance in Git and define rollback via previous code and full regeneration or candidate disablement. Define exact cutoff, bye/cancellation, teamless/transfer, career eligibility and precision semantics with fixtures before implementation; TD/NonTD uses the same respective denominators. No silent reinterpretation of old V2 receipts or consumer cutover without complete season-aware replay and exact legacy parity or explicitly approved deltas. This bounded internal-candidate correction is not a general exception to immutable productive model/version rules. Season totals and rate-based views support different roster strategies; positional demand and league-wide replacement context are separate from draft-local Steal/Bust, and actual team contribution or counterfactual lineup impact is supplemental. Reuse existing optimizer semantics for team context rather than inventing a second performance metric; criticality research does not activate a salary change.
+      Target Performance Score is the equal-weight combination of qualified played and eligible season-window point rates; actual roster exposure is a separate diagnostic perspective. Positional Combined Ranking is the existing equal-weight combination of competition ranks for an explicitly defined population, not a second performance calculation.
       PlayerValuation remains responsible for selected salary, grading and ranking models; consume common facts and preserve current Salary/SalaryProjected and model parameters unless an intentional delta is separately approved.
       Draft Review and Analytics shall consume the same facts; Robert classifies the DraftReview-v1 participation mismatch as a bug to correct, with explicit old/new contract and replay evidence and unchanged pick identity. Starter/elite uses qualified league-wide Combined_Pos ranks against actual historical starter demand; total production remains separately available.
       Distinguish REG WeekFinal / final scoring evidence from source seasonal freeze, including 2026 provisional windows. No new Source or league-rule semantics.
@@ -4137,6 +4137,23 @@ decisions:
         - The weekly partitions grow by the position fields (about 1 KB each).
 
   - id: ADR-129
+    title: Hall of Fame player rankings are published by the products (awards-v8, best-team-v3)
+    status: accepted
+    amends: [ADR-124]
+    context: >-
+      Most Championship Rings and Most Team of the Week picks were ranked and cut to ten inside the App publishers, a second owner of selection logic (Issue #1919, Opus re-review 2026-12-29).
+    decision: >-
+      Robert released variant A on 2026-12-29: new immutable models awards-v8 (awards-v7 plus RankingDepth and the published Rankings championship-rings and starter-rings in player-honor-history) and best-team-v3
+      (best-team-v2 plus the published MostAppearances in the history). Rankings are computed over the complete aggregation with competition places; depth is a model parameter. App publishers validate and add display fields only.
+      A separate record Most Starter Rings uses the starter-rings ranking; Most Championship Rings stays unchanged. All seasons switch together in data-meta by hand after the code is merged and the existing writers regenerate.
+      No new writer, write prefix, workflow or permission. Rollback: data-meta back to awards-v7 and best-team-v2, then regenerate.
+    consequences:
+      positive:
+        - One owner of the rankings; App tiles display published places only.
+      negative:
+        - Until the data-meta switch and regeneration the ranking tiles stay hidden.
+
+  - id: ADR-130
     title: Weekly player awards have exactly one winner (weekly-recap-v3)
     status: accepted
     amends: [ADR-086, ADR-126]

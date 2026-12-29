@@ -40,6 +40,18 @@ describe('SeasonAwardsComponent', () => {
     TestBed.inject(MatDialog).closeAll();
   });
 
+  it('owner subject swaps the icons and shows the owner name instead of the team name', () => {
+    const fixture = TestBed.createComponent(SeasonAwardsComponent);
+    fixture.componentInstance.awards = [{ ...award('Alpha', 'A'), teamName: 'Team Alpha', teamAvatar: 'team.png', ownerAvatar: 'owner.png' }];
+    fixture.componentInstance.subject = 'owner';
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.season-award__team-avatar img')?.getAttribute('src')).toBe('owner.png');
+    expect(el.querySelector('.season-award__owner-avatar img')?.getAttribute('src')).toBe('team.png');
+    expect(el.querySelector('.season-award__team')?.textContent).toContain('Owner Alpha');
+    expect(el.textContent).not.toContain('Team Alpha');
+  });
+
   it('renders nothing for an empty or missing list', () => {
     expect(render([]).querySelector('.season-awards')).toBeNull();
     expect(render(null).querySelector('.season-awards')).toBeNull();
