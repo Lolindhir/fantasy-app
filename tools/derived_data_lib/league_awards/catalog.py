@@ -335,6 +335,10 @@ def definitions() -> list[dict[str, Any]]:
         "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
         "SeasonChance": "{ChanceWholePercent}% pregame win chance",
     }
+    # league-records-v2 keeps the Biggest Upset selection of v1 (ADR-100): the same presentation applies, otherwise the tile is omitted.
+    upset_rules = by_id["biggest-upset"]["RulePresentations"]
+    if "league-records-v2" not in [rule["RuleID"] for rule in upset_rules]:
+        upset_rules.append({**copy.deepcopy(upset_rules[0]), "RuleID": "league-records-v2"})
     return result
 
 
