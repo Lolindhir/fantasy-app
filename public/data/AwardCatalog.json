@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:f40d900637f43765414c7aa4c6bbd13f3b393be2a674139665c45ef6ee8dc40a",
+  "CatalogRevision": "sha256:8fe412ae30f1252d0fa59dc11591cb3c5ec99aaccbc248e75e7dd1e1e8a68d45",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -1702,6 +1702,15 @@
           ]
         },
         {
+          "RuleID": "weekly-recap-v4",
+          "Description": "Highest-scoring player of the week",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            }
+          ]
+        },
+        {
           "RuleID": "player-award-history-v1",
           "Description": null,
           "MetricDefinitions": [],
@@ -1757,6 +1766,21 @@
         },
         {
           "RuleID": "weekly-recap-v3",
+          "Description": "Decided a win that would otherwise have been lost",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "swing"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "weekly-recap-v4",
           "Description": "Decided a win that would otherwise have been lost",
           "MetricDefinitions": [
             {
@@ -1834,6 +1858,18 @@
           ]
         },
         {
+          "RuleID": "weekly-recap-v4",
+          "Description": "Big week, but the team still lost",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
           "RuleID": "player-award-history-v1",
           "Description": null,
           "MetricDefinitions": [],
@@ -1889,6 +1925,21 @@
         },
         {
           "RuleID": "weekly-recap-v3",
+          "Description": "Bench player who would have flipped a lost matchup",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "gain"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "weekly-recap-v4",
           "Description": "Bench player who would have flipped a lost matchup",
           "MetricDefinitions": [
             {
