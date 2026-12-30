@@ -18,7 +18,7 @@ from data_roots import DATA_DERIVED_ROOT, data_derived_dir
 from league_standings_sources import manifest as league_manifest, manifest_seasons, current_season
 from player_week_fantasy import build_scoring_profile_identity, SCORING_FINGERPRINT_VERSION
 from derived_data_lib.player_performance_product import (
-    CONTRACT_VERSION, PRODUCT, Identity, Reader, read_view, profile_directory, _json,
+    CONTRACT_VERSION, CONTRACT_REVISION, PRODUCT, Identity, Reader, read_view, profile_directory, _json, _read_index,
 )
 from player_performance_sources import build_season, verify_revision, validate_target, write_candidate
 
@@ -86,7 +86,7 @@ class Catalogue:
                              and identity.nfl_season in self.windows(p)}))
 
     def bytes(self) -> bytes:
-        return _json({"Product": PRODUCT, "ContractVersion": CONTRACT_VERSION,
+        return _json({"Product": PRODUCT, "ContractVersion": CONTRACT_VERSION, "ContractRevision": CONTRACT_REVISION,
                       "CanonicalLeagueID": self.league_id, "CurrentLeagueSeason": self.current_season,
                       "FingerprintVersion": SCORING_FINGERPRINT_VERSION,
                       "HistoryDepth": scoring.HISTORY_DEPTH,
@@ -176,8 +176,29 @@ def prepare_league(repo: Path, out: Path, league_id: str, scope: str, *,
     path = profile_directory(out, league_id) / "profiles.json"
     if path.resolve() != path:
         raise ValueError("Symlink in catalogue path")
-    if scope == "current" and out == data_derived_dir(repo) and not path.is_file():
-        raise ValueError("PlayerPerformance requires all-demand first publication before current refresh")
+    if scope == "current" and out == data_derived_dir(repo):
+        try:
+            existing = read_catalogue(out, league_id)
+            if set(catalogue.requests("all")) - set(existing.requests("all")):
+                raise ValueError("New profile demand requires full rebuild")
+            current = catalogue.requests("current")
+            for identity in catalogue.requests("all"):
+                index = _read_index(identity.path(out), identity)
+                # Full prior corrected publication must be coherent. Validate
+                # index-bound shard/view bytes and revision, not just filenames
+                # or corrected headers. Current build will verify source reuse.
+                Reader(out, identity, index["ThroughWeek"])
+                for cut in index["Views"]["Cutoffs"]:
+                    read_view(out, identity, cut)
+                if identity not in current:
+                    demanded = set(catalogue.cutoffs(identity))
+                    available = {cut for cut in demanded if cut <= index["ThroughWeek"]}
+                    unavailable = demanded - available
+                    if (not available <= set(index["Views"]["Cutoffs"]) or
+                            not unavailable <= set(index["Views"]["UnavailableCutoffs"])):
+                        raise ValueError("New historical cutoff requires full rebuild")
+        except (ValueError, KeyError, OSError) as exc:
+            raise ValueError("PlayerPerformance requires corrected all-demand first publication before current refresh") from exc
     candidates = []
     for identity, profile_season in catalogue.requests(scope).items():
         start = perf_counter()

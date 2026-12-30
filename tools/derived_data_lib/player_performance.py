@@ -77,6 +77,68 @@ def relevant_game(position: str, row: WeekEvidence) -> bool | None:
     return is_fantasy_game(position, row.offense_snaps, 0, row.points)
 
 
+
+def season_window_reference(team_games: Mapping[str, int], through_week: int,
+                            *, career_eligible: bool | None,
+                            reference_team: str | None) -> int | None:
+    """Season-production reference; never use actual individual roster exposure.
+
+    Counts come from the canonical final REG schedule through the requested cut.
+    The reference team is the latest proven as-of team, not today's team and not
+    the sum of a player's separate stints. For a traded player the reference is
+    one team-season schedule, not an individual opportunity count. If no team
+    can be proved, return the common league count only when all teams agree.
+    Pre-career/unknown eligibility is not a negative performance sample.
+    """
+    if type(through_week) is not int or through_week < 0:
+        raise ValueError("Invalid season reference cutoff")
+    if career_eligible is not None and type(career_eligible) is not bool:
+        raise ValueError("Career eligibility must be explicit or unknown")
+    if any(not isinstance(team, str) or not team or type(games) is not int
+           or not 0 <= games <= through_week for team, games in team_games.items()):
+        raise ValueError("Invalid team schedule counts")
+    if career_eligible is not True:
+        return None
+    if reference_team is not None:
+        if reference_team not in team_games:
+            raise ValueError("Reference team is outside season schedule")
+        return team_games[reference_team]
+    counts = set(team_games.values())
+    return next(iter(counts)) if len(counts) == 1 else None
+
+
+def schedule_window_counts(games: Sequence[Mapping], through_week: int) -> dict[str, int]:
+    """Count actual scheduled REG games by team up to an explicit final cutoff.
+
+    The canonical schedule contains only scheduled games (historically
+    cancelled games such as 2022 BUF/CIN W17 are absent). Future game outcomes
+    and future player-team associations are never used. The team universe is
+    the season schedule; missing/duplicate or malformed schedule rows fail closed.
+    """
+    if type(through_week) is not int or through_week < 0:
+        raise ValueError("Invalid season reference cutoff")
+    team_weeks: set[tuple[str, int]] = set()
+    counts: dict[str, int] = {}
+    for game in games:
+        if game.get("GameType") != "REG":
+            continue
+        week = game.get("Week")
+        home, away = game.get("HomeTeam"), game.get("AwayTeam")
+        if (type(week) is not int or week < 1 or not isinstance(home, str)
+                or not isinstance(away, str) or not home or not away or home == away):
+            raise ValueError("Invalid regular schedule game")
+        for team in (home, away):
+            counts.setdefault(team, 0)
+            if week <= through_week:
+                if (team, week) in team_weeks:
+                    raise ValueError("Duplicate scheduled team/week")
+                team_weeks.add((team, week))
+                counts[team] += 1
+    if not counts:
+        raise ValueError("Missing regular schedule")
+    return dict(sorted(counts.items()))
+
+
 def rate(points: float | None, games: int | None) -> float | None:
     return None if points is None or not games else points / games
 
@@ -96,7 +158,7 @@ def _touchdown_share(total: float | None, touchdown: float | None) -> float | No
 
 def touchdown_metrics(total: float | None, relevant: float | None, touchdown: float | None,
                       relevant_touchdown: float | None, games: int | None,
-                      potential: int | None) -> dict[str, float | None]:
+                      potential: int | None, *, season_window: int | None = None) -> dict[str, float | None]:
     """One split projection for season views and homogeneous cumulative facts."""
     non_td = _residual(total, touchdown)
     relevant_non_td = _residual(relevant, relevant_touchdown)
@@ -107,8 +169,12 @@ def touchdown_metrics(total: float | None, relevant: float | None, touchdown: fl
         "relevant_non_touchdown_points": relevant_non_td,
         "touchdown_points_per_game": rate(relevant_touchdown, games),
         "non_touchdown_points_per_game": rate(relevant_non_td, games),
-        "touchdown_points_per_potential_game": rate(relevant_touchdown, potential),
-        "non_touchdown_points_per_potential_game": rate(relevant_non_td, potential),
+        "touchdown_points_per_potential_game": rate(relevant_touchdown, season_window),
+        "non_touchdown_points_per_potential_game": rate(relevant_non_td, season_window),
+        "touchdown_points_per_roster_opportunity_game": rate(relevant_touchdown, potential),
+        "non_touchdown_points_per_roster_opportunity_game": rate(relevant_non_td, potential),
+        "touchdown_points_per_season_window_game": rate(relevant_touchdown, season_window),
+        "non_touchdown_points_per_season_window_game": rate(relevant_non_td, season_window),
         "touchdown_point_share": _touchdown_share(total, touchdown),
     }
 
@@ -134,7 +200,7 @@ class PerformanceFacts:
     relevant_points: float | None
     fantasy_games: int | None
     nfl_games: int | None
-    potential_games: int | None
+    roster_opportunity_games: int | None
     missing_points_weeks: int
     unknown_fantasy_weeks: int
     unknown_nfl_weeks: int
@@ -148,7 +214,8 @@ class PerformanceFacts:
     @property
     def touchdown_metrics(self) -> dict[str, float | None]:
         return touchdown_metrics(self.total_points, self.relevant_points, self.touchdown_points,
-                                 self.relevant_touchdown_points, self.fantasy_games, self.potential_games)
+                                 self.relevant_touchdown_points, self.fantasy_games, self.roster_opportunity_games,
+                                 season_window=self.season_window_games)
 
     @property
     def coverage(self) -> str:
@@ -166,15 +233,19 @@ class PerformanceFacts:
 
     @property
     def points_per_potential_game(self) -> float | None:
-        return rate(self.relevant_points, self.potential_games)
+        return self.points_per_season_window_game
 
     @property
     def performance_score(self) -> float | None:
-        return qualified_score(self.relevant_points, self.fantasy_games, self.potential_games)
+        return self.season_window_score
 
     @property
-    def roster_opportunity_games(self) -> int | None:
-        return self.potential_games
+    def potential_games(self) -> int | None:
+        return self.season_window_games
+
+    @property
+    def points_per_roster_opportunity_game(self) -> float | None:
+        return rate(self.relevant_points, self.roster_opportunity_games)
 
     @property
     def season_window_games(self) -> int | None:
@@ -323,22 +394,23 @@ def cumulative(facts: Sequence[PerformanceFacts]) -> dict:
         return sequential_sum(values) if name.endswith("_points") else sum(values)
 
     raw, relevant = combine("total_points"), combine("relevant_points")
-    games, potential = combine("fantasy_games"), combine("potential_games")
+    games, potential = combine("fantasy_games"), combine("roster_opportunity_games")
     reference = combine("season_window_games")
-    ppg, pppg = rate(relevant, games), rate(relevant, potential)
+    ppg, pppg = rate(relevant, games), rate(relevant, reference)
     return {
         "windows": tuple(f.window for f in ordered),
         "total_points": raw, "relevant_points": relevant,
-        "fantasy_games": games, "potential_games": potential,
+        "fantasy_games": games, "potential_games": reference,
         "nfl_games": combine("nfl_games"),
         "points_per_game": ppg, "points_per_potential_game": pppg,
         "roster_opportunity_games": potential,
+        "points_per_roster_opportunity_game": rate(relevant, potential),
         "season_window_games": reference,
         "points_per_season_window_game": rate(relevant, reference),
         "season_window_score": qualified_score(relevant, games, reference),
-        "performance_score": qualified_score(relevant, games, potential),
+        "performance_score": qualified_score(relevant, games, reference),
         **touchdown_metrics(raw, relevant, combine("touchdown_points"),
-                           combine("relevant_touchdown_points"), games, potential),
+                           combine("relevant_touchdown_points"), games, potential, season_window=reference),
         "unknown_touchdown_weeks": combine("unknown_touchdown_weeks"),
         "unknown_relevant_touchdown_weeks": combine("unknown_relevant_touchdown_weeks"),
     }

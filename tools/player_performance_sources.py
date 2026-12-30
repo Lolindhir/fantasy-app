@@ -20,7 +20,7 @@ from derived_data_lib.nfl_player_availability import (
     PRODUCT as AVAILABILITY_PRODUCT, PRODUCT_VERSION as AVAILABILITY_VERSION,
     verify_population_witness,
 )
-from derived_data_lib.player_performance import relevant_game
+from derived_data_lib.player_performance import relevant_game, schedule_window_counts
 from derived_data_lib.player_performance_evidence import qualify_week
 from derived_data_lib.player_performance_product import (
     Identity, PlayerWeek, POSITIONS, Reader, read_view, season_files, week_bytes, _read_index, _decode_week, _hash,
@@ -128,7 +128,7 @@ def _qualified_rows(week, positions, availability, schedule, snap_covered, score
 
 # Explicit version plus implementation receipts: a changed scorer/qualification
 # cannot silently reuse previously scored weekly evidence even if inputs match.
-EVIDENCE_REVISION = 2
+EVIDENCE_REVISION = 3
 
 
 def evidence_revision() -> str:
@@ -157,7 +157,9 @@ class SeasonInputs:
     @property
     def revision(self) -> str:
         return _semantic_hash({"Identity": self.identity.header(), "Last": self.last, "End": self.end,
-                              "WeekSourceHashes": self.source_hashes, "Revision": EVIDENCE_REVISION})
+                              "WeekSourceHashes": self.source_hashes, "Revision": EVIDENCE_REVISION,
+                              "SeasonWindowTeamGames": [schedule_window_counts(list(self.schedule.values()), cut)
+                                                        for cut in range(self.end + 1)]})
 
 
 @dataclass(frozen=True)
@@ -254,6 +256,17 @@ def reusable_weeks(derived_root: Path | None, inputs: SeasonInputs) -> dict[int,
     base = inputs.identity.path(derived_root)
     if not (base / "index.json").is_file():
         return {}
+    # A recognized pre-fix V2 receipt is a planned full regeneration, not
+    # a reusable cache. Refuse unknown revisions and regressed finality.
+    raw_index = json.loads((base / "index.json").read_bytes())
+    if isinstance(raw_index, dict) and "ContractRevision" not in raw_index:
+        previous_identity = {k: v for k, v in inputs.identity.header().items() if k != "ContractRevision"}
+        if (any(raw_index.get(k) != v for k, v in previous_identity.items()) or
+                set(raw_index) != set(previous_identity) | {"LastRegularWeek", "ThroughWeek", "Weeks", "Views"} or
+                type(raw_index.get("ThroughWeek")) is not int or
+                not 0 <= raw_index["ThroughWeek"] <= inputs.end):
+            raise ValueError("Invalid pre-fix V2 receipt or regressed finality")
+        return {}
     index = _read_index(base, inputs.identity)
     if index["ThroughWeek"] > inputs.end:
         raise ValueError("Finality prefix regressed; explicit repair required")
@@ -299,7 +312,9 @@ def build_season(repo_root: Path, league_id: str, profile_season: int, nfl_seaso
             encoded[week] = week_bytes(inputs.identity, week, rows, inputs.source_hashes[week])
     return CandidateSeason(inputs.identity, inputs.end, inputs.last,
                            season_files(inputs.identity, encoded, last_regular_week=inputs.last,
-                                        view_cutoffs=view_cutoffs),
+                                        view_cutoffs=view_cutoffs,
+                                        schedule_counts={cut: schedule_window_counts(list(inputs.schedule.values()), cut)
+                                                         for cut in range(inputs.end + 1)}),
                            dict(sorted(counts.items())), inputs.revision, tuple(sorted(changed)))
 
 

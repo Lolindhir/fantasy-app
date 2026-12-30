@@ -59,7 +59,7 @@ ADR-125 / #2065: the candidate format and bounded producer are described in
 `.ai-context/manual/player-performance.yaml`. The path is
 `data-derived/player-performance/<CanonicalLeagueID>/v2/<SettingsHashHex>/<NFLSeason>/`.
 The catalogue records dynamic league-profile demand; the reader isolates scoring identities and
-uses the central qualified performance core. Current refreshes reuse matching verified week receipts; the weekly history writer covers all configured profile demands. Source-only upstream reconstruction validates freshness before writes. The restore inventory rebuilds V2 after Availability; V1 is retained inert and excluded only from active restore comparisons. V2 requires an all-demand first publication before a production current refresh. The new direct TD and NonTD facts reuse actual scoring contributions without changing qualification or existing consumers.
+uses the central qualified performance core. Current refreshes reuse matching verified week receipts; the weekly history writer covers all configured profile demands. Source-only upstream reconstruction validates freshness before writes. The restore inventory rebuilds V2 after Availability; V1 is retained inert and excluded only from active restore comparisons. V2 revision 2 corrects the season-potential denominator before consumer activation; actual roster exposure remains separately measurable. It requires a complete all-demand rebuild and corrected receipt/catalogue before production current refresh; pre-fix V2 receipts are never reused. Direct TD and NonTD facts reuse actual scoring contributions and both denominators without changing qualification or existing consumers.
 
 ## NFL Injury report trajectories
 

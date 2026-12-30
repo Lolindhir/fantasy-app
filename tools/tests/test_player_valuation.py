@@ -331,6 +331,63 @@ class SnapshotTests(unittest.TestCase):
 class PlayerPerformanceShadowTests(unittest.TestCase):
     """Inactive shared-core coverage; the public valuation path stays unchanged."""
 
+
+    def test_season_reference_uses_as_of_schedule_not_roster_duration(self):
+        from derived_data_lib.player_performance import schedule_window_counts, season_window_reference
+
+        def game(week, home, away, kind="REG"):
+            return {"Week": week, "HomeTeam": home, "AwayTeam": away, "GameType": kind}
+
+        # AAA and BBB have already had their bye at the early cut; CCC and
+        # DDD have not. The latter pair's scheduled W3 match is cancelled
+        # (absent from the canonical schedule). Postseason never counts.
+        games = [game(1, "AAA", "BBB"), game(1, "CCC", "DDD"),
+                 game(2, "CCC", "DDD"), game(3, "AAA", "BBB"),
+                 game(4, "AAA", "CCC"), game(4, "BBB", "DDD"),
+                 game(5, "AAA", "BBB", "POST")]
+        early = schedule_window_counts(games, 2)
+        self.assertEqual({"AAA": 1, "BBB": 1, "CCC": 2, "DDD": 2}, early)
+        self.assertEqual(1, season_window_reference(early, 2, career_eligible=True, reference_team="AAA"))
+        self.assertEqual(2, season_window_reference(early, 2, career_eligible=True, reference_team="CCC"))
+        self.assertIsNone(season_window_reference(early, 2, career_eligible=True, reference_team=None))
+        equal = schedule_window_counts(games, 3)
+        self.assertEqual(2, season_window_reference(equal, 3, career_eligible=True, reference_team=None))
+        for eligible in (False, None):
+            self.assertIsNone(season_window_reference(equal, 3, career_eligible=eligible, reference_team="AAA"))
+        self.assertEqual(3, season_window_reference(schedule_window_counts(games, 5), 5,
+                                                    career_eligible=True, reference_team="CCC"))
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            schedule_window_counts(games + [game(1, "AAA", "CCC")], 2)
+        with self.assertRaisesRegex(ValueError, "outside"):
+            season_window_reference(early, 2, career_eligible=True, reference_team="unknown")
+
+    def test_explicit_season_reference_preserves_roster_and_td_perspectives(self):
+        from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, cumulative
+        from dataclasses import replace
+
+        rows = [WeekEvidence(1, True, 40, 1, 0, True, True, 12),
+                WeekEvidence(2, True, 0, 0, 0, False, False, 0),
+                WeekEvidence(3, True, 0, 0, 0, False, False, 0)]
+        window = Window("test", "hash", 2030, 3, "p", "WR", True, 3)
+        short = aggregate(window, rows)
+        rostered = aggregate(window, [rows[0], replace(rows[1], opportunity=True),
+                                     replace(rows[2], opportunity=True)])
+        self.assertEqual((1, 3), (short.roster_opportunity_games, rostered.roster_opportunity_games))
+        self.assertEqual((40, 40/3), (short.points_per_roster_opportunity_game,
+                                      rostered.points_per_roster_opportunity_game))
+        self.assertEqual(short.season_window_score, rostered.season_window_score)
+        self.assertAlmostEqual((40+40/3)/2, short.season_window_score)
+        self.assertEqual(4, short.touchdown_metrics["touchdown_points_per_season_window_game"])
+        self.assertEqual(12, short.touchdown_metrics["touchdown_points_per_roster_opportunity_game"])
+        self.assertAlmostEqual(28/3, short.touchdown_metrics["non_touchdown_points_per_season_window_game"])
+        unknown = aggregate(window, rows[:1])
+        self.assertIsNone(unknown.season_window_score)
+        self.assertIsNone(unknown.touchdown_metrics["touchdown_points_per_season_window_game"])
+        later = aggregate(replace(window, nfl_season=2031), rows)
+        joined = cumulative([short, later])
+        self.assertAlmostEqual(short.season_window_score, joined["season_window_score"])
+        self.assertEqual(4, joined["touchdown_points_per_season_window_game"])
+
     def test_touchdown_split_uses_unchanged_qualification_and_denominators(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, relevant_game
         from dataclasses import replace
@@ -339,7 +396,7 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
                 WeekEvidence(2, True, 0, 1, 0, True, True, 6),  # cancelling contributions
                 WeekEvidence(3, True, 0, 0, 0, False, True, 0),
                 WeekEvidence(4, True, 0, 0, 0, False, False, 0)]
-        window = Window("test", "hash", 2030, 4, "p", "WR")
+        window = Window("test", "hash", 2030, 4, "p", "WR", False, 3)
         facts = aggregate(window, rows)
         legacy = aggregate(window, [replace(r, touchdown_points=None) for r in rows])
         for name in ("total_points", "relevant_points", "fantasy_games", "nfl_games",
@@ -384,9 +441,9 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
     def test_touchdown_split_share_and_cumulative_follow_raw_sums(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, cumulative
 
-        first = aggregate(Window("test", "hash", 2029, 1, "p", "WR", True),
+        first = aggregate(Window("test", "hash", 2029, 1, "p", "WR", True, 1),
                           [WeekEvidence(1, True, 20, 1, 0, True, True, 12)])
-        second = aggregate(Window("test", "hash", 2030, 2, "p", "WR"),
+        second = aggregate(Window("test", "hash", 2030, 2, "p", "WR", False, 2),
                            [WeekEvidence(1, True, 10, 1, 0, True, True, 0),
                             WeekEvidence(2, True, 0, 0, 0, False, True, 0)])
         result = cumulative([first, second])
@@ -453,7 +510,7 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
     def test_explicit_final_evidence_separates_fantasy_nfl_and_potential_games(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
 
-        window = Window("test-league", "sha256:test", 2030, 5, "p1", "WR")
+        window = Window("test-league", "sha256:test", 2030, 5, "p1", "WR", False, 4)
         facts = aggregate(window, [
             WeekEvidence(1, True, 8.4, 10, 0, True, True),
             WeekEvidence(2, True, 0, 0, 0, True, True),  # scoreless ST-only
@@ -485,7 +542,7 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
         self.assertIsNone(facts.performance_score)
         self.assertEqual(2, facts.missing_points_weeks)
         self.assertEqual("partial", facts.coverage)
-        no_games = aggregate(Window("test-league", "sha256:test", 2030, 1, "p2", "RB"),
+        no_games = aggregate(Window("test-league", "sha256:test", 2030, 1, "p2", "RB", False, 1),
                              [WeekEvidence(1, True, 0, 0, 0, False, True)])
         self.assertEqual(0, no_games.total_points)
         self.assertEqual(0, no_games.fantasy_games)
@@ -503,12 +560,12 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
             WeekEvidence(3, True, 0, 0, 0, False, False),
         ])
         self.assertEqual((1, 2, 3), (first.fantasy_games, first.roster_opportunity_games, first.season_window_games))
-        self.assertEqual(30, first.performance_score)
+        self.assertAlmostEqual((40 + 40 / 3) / 2, first.performance_score)
         self.assertAlmostEqual((40 + 40 / 3) / 2, first.season_window_score)
         zero = aggregate(Window("test", "hash", 2030, 1, "p", "WR", False, 1),
                          [WeekEvidence(1, True, 0, 0, 0, False, False)])
         self.assertIsNone(zero.points_per_game)
-        self.assertIsNone(zero.points_per_potential_game)
+        self.assertEqual(0, zero.points_per_potential_game)
         self.assertEqual((0, 0), (zero.performance_score, zero.season_window_score))
         result = cumulative([first, zero])
         self.assertEqual((1, 2, 4), (result["fantasy_games"], result["roster_opportunity_games"], result["season_window_games"]))
@@ -565,9 +622,9 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
     def test_cumulative_uses_denominator_sums_and_requires_explicit_homogeneous_profile(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate, cumulative
 
-        first = aggregate(Window("test", "hash", 2029, 1, "p1", "WR", True),
+        first = aggregate(Window("test", "hash", 2029, 1, "p1", "WR", True, 1),
                           [WeekEvidence(1, True, 20, 1, 0, True, True)])
-        second = aggregate(Window("test", "hash", 2030, 3, "p1", "WR"), [
+        second = aggregate(Window("test", "hash", 2030, 3, "p1", "WR", False, 3), [
             WeekEvidence(1, True, 10, 1, 0, True, True),
             WeekEvidence(2, True, 0, 0, 0, False, True),
             WeekEvidence(3, True, 0, 1, 0, True, True),
@@ -630,7 +687,8 @@ class PlayerPerformanceProductTests(unittest.TestCase):
 
     def write(self, weeks, last=3, view_cutoffs=()):
         from derived_data_lib.player_performance_product import season_files
-        files = season_files(self.identity, weeks, last_regular_week=last, view_cutoffs=view_cutoffs)
+        files = season_files(self.identity, weeks, last_regular_week=last, view_cutoffs=view_cutoffs,
+                             schedule_counts={cut: {"AAA": cut, "BBB": cut} for cut in range(len(weeks)+1)})
         for relative, content in files.items():
             path = self.identity.path(self.root) / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -669,6 +727,57 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "contract"):
             season_files(self.identity, {1: _json(v1)}, last_regular_week=3)
 
+
+    def test_corrected_v2_distinguishes_roster_absence_and_reference(self):
+        from derived_data_lib.player_performance_product import read_view, _json, Reader
+        weeks = {1: self.encoded(1, self.row(1, 40, 1, True, True, td=12)),
+                 2: self.encoded(2, self.row(2, td=0)),
+                 3: self.encoded(3, self.row(3, td=0))}
+        self.write(weeks)
+        reader = self.reader(3)
+        f = reader.facts("p", "WR")
+        self.assertEqual((1, 3, 40, 40/3), (f.roster_opportunity_games, f.season_window_games,
+                   f.points_per_roster_opportunity_game, f.points_per_potential_game))
+        v = read_view(self.root, self.identity, 3)
+        row = dict(zip(v["Columns"], v["Rows"][0]))
+        self.assertAlmostEqual((40+40/3)/2, row["PerformanceScore"])
+        self.assertEqual((4, 12), (row["TouchdownPointsPerPotentialGame"],
+                                  row["TouchdownPointsPerRosterOpportunityGame"]))
+        base = self.identity.path(self.root)
+        prior = json.loads((base / "index.json").read_bytes())
+        prior.pop("ContractRevision")
+        prior.pop("SeasonWindowTeamGames")
+        (base / "index.json").write_bytes(_json(prior))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            Reader(self.root, self.identity, 3)
+        with self.assertRaisesRegex(ValueError, "identity"):
+            read_view(self.root, self.identity, 3)
+
+
+    def test_as_of_reference_team_survives_no_team_and_changes_only_on_observed_trade(self):
+        from dataclasses import replace
+        from derived_data_lib.player_performance_product import season_files, Reader, read_view
+        # AAA has a W2 bye; BBB does not. No-team is not the same as
+        # an unknown points observation: here explicit final zeros are provided.
+        weeks = {1: self.encoded(1, self.row(1, 20, 1, True, True, td=6)),
+                 2: self.encoded(2, replace(self.row(2, td=0), team=None, game_id=None)),
+                 3: self.encoded(3, replace(self.row(3, td=0), team="BBB"))}
+        schedule = {0: {"AAA": 0, "BBB": 0}, 1: {"AAA": 1, "BBB": 1},
+                    2: {"AAA": 1, "BBB": 2}, 3: {"AAA": 2, "BBB": 3}}
+        files = season_files(self.identity, weeks, last_regular_week=3, view_cutoffs=(2,),
+                             schedule_counts=schedule)
+        for relative, content in files.items():
+            path = self.identity.path(self.root) / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(content)
+        early = Reader(self.root, self.identity, 2).facts("p", "WR")
+        later = Reader(self.root, self.identity, 3).facts("p", "WR")
+        self.assertEqual((1, 3), (early.season_window_games, later.season_window_games))
+        self.assertEqual((20, 20/3), (early.points_per_potential_game, later.points_per_potential_game))
+        v = read_view(self.root, self.identity, 2)
+        self.assertEqual(1, dict(zip(v["Columns"], v["Rows"][0]))["SeasonWindowGames"])
+        self.assertIsNone(Reader(self.root, self.identity, 2).facts("precareer", "WR").season_window_games)
+
     def test_v2_view_rejects_split_inconsistency_with_matching_checksum(self):
         from derived_data_lib.player_performance_product import read_view, _json, _hash
         self.write({1: self.encoded(1, self.row(1, 4, 1, True, True, td=6))})
@@ -700,6 +809,68 @@ class PlayerPerformanceProductTests(unittest.TestCase):
             build.assert_not_called()
         self.assertEqual(b"untouched V1", old_catalogue.read_bytes())
         self.assertFalse((output / "player-performance" / "test-league" / "v2").exists())
+
+
+
+    def test_pre_fix_v2_cache_is_rebuild_only_and_unknown_revision_rejected(self):
+        from collections import Counter
+        from dataclasses import replace
+        from player_performance_sources import SeasonInputs, reusable_weeks
+        from derived_data_lib.player_performance_product import _json
+        inputs = SeasonInputs(self.identity, 3, 1, {}, {}, {}, set(), {}, {},
+                              {1: self.source}, Counter())
+        self.write({1: self.encoded(1, self.row(1))})
+        path = self.identity.path(self.root) / "index.json"
+        old = json.loads(path.read_bytes())
+        old.pop("ContractRevision")
+        old.pop("SeasonWindowTeamGames")
+        path.write_bytes(_json(old))
+        self.assertEqual({}, reusable_weeks(self.root, inputs))
+        with self.assertRaisesRegex(ValueError, "regressed"):
+            reusable_weeks(self.root, replace(inputs, end=0))
+        old["ContractRevision"] = 9999
+        path.write_bytes(_json(old))
+        with self.assertRaisesRegex(ValueError, "identity"):
+            reusable_weeks(self.root, inputs)
+
+    def test_prefixed_v2_catalogue_does_not_authorize_corrected_current_refresh(self):
+        from unittest.mock import patch
+        from data_roots import data_derived_dir
+        from player_performance_profiles import Catalogue, Profile, prepare_league
+        from derived_data_lib.player_performance_product import profile_directory, _json
+        catalogue = Catalogue("test-league", 2024, (Profile(2024, self.identity.settings_hash, 17, 1),))
+        output = data_derived_dir(self.root)
+        path = profile_directory(output, "test-league") / "profiles.json"
+        path.parent.mkdir(parents=True)
+        old = json.loads(catalogue.bytes())
+        old.pop("ContractRevision")
+        path.write_bytes(_json(old))
+        with patch("player_performance_profiles.discover", return_value=catalogue), \
+             patch("player_performance_profiles.build_season") as build:
+            with self.assertRaisesRegex(ValueError, "corrected all-demand"):
+                prepare_league(self.root, output, "test-league", "current")
+            build.assert_not_called()
+        self.assertEqual(_json(old), path.read_bytes())
+
+
+    def test_corrected_current_guard_requires_explicit_historical_unavailable_cutoffs(self):
+        from unittest.mock import patch
+        from data_roots import data_derived_dir
+        from player_performance_profiles import Catalogue, Profile, prepare_league
+        catalogue = Catalogue("test-league", 2024, (Profile(2024, self.identity.settings_hash, 17, 1),))
+        output = data_derived_dir(self.root)
+        prior_index = {"ThroughWeek": 15, "Views": {"Cutoffs": [15], "UnavailableCutoffs": []}}
+        with (patch("player_performance_profiles.discover", return_value=catalogue),
+              patch("player_performance_profiles.read_catalogue", return_value=catalogue),
+              patch("player_performance_profiles._read_index", return_value=prior_index),
+              patch("player_performance_profiles.Reader") as reader,
+              patch("player_performance_profiles.read_view") as view,
+              patch("player_performance_profiles.build_season") as build):
+            with self.assertRaisesRegex(ValueError, "corrected all-demand"):
+                prepare_league(self.root, output, "test-league", "current")
+            reader.assert_called()
+            view.assert_called()
+            build.assert_not_called()
 
     def test_candidate_profiles_deduplicate_hash_but_keep_distinct_league_windows(self):
         from player_performance_profiles import Catalogue, Profile, read_catalogue, open_league_window
@@ -764,6 +935,17 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertEqual(1, coverage["ambiguous-position"])
         self.assertEqual(1, coverage["missing-position"])
 
+
+    def test_unresolved_team_is_not_documented_nfl_absence(self):
+        from derived_data_lib.player_performance_evidence import qualify_week
+        unresolved = {"Team": None, "GameID": None, "State": "unknown", "Played": None,
+                      "Roster": {"Status": None}, "Participation": {"Evidence": "team-unresolved"}}
+        evidence = qualify_week(2, True, None, unresolved, {}, True, include_touchdown_points=True)
+        self.assertIsNone(evidence.points)
+        self.assertIsNone(evidence.opportunity)
+        self.assertIsNone(evidence.nfl_played)
+        self.assertIsNone(evidence.touchdown_points)
+
     def test_candidate_evidence_is_not_a_legacy_zero_fallback(self):
         from player_performance_sources import _qualified_rows
         schedule = {"g": {"Week": 1, "HomeTeam": "AAA", "AwayTeam": "BBB"}}
@@ -789,7 +971,7 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertEqual((40, 1, 2, 30), (facts.total_points, facts.fantasy_games,
                                           facts.potential_games, facts.performance_score))
         self.assertFalse(facts.window.season_complete)
-        self.assertIsNone(facts.season_window_games)
+        self.assertEqual(2, facts.season_window_games)
         self.assertEqual(140, self.reader(3).facts("p", "WR").total_points)
         self.assertTrue(self.reader(3).facts("p", "WR").window.season_complete)
 
@@ -890,7 +1072,8 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         from dataclasses import replace
         from unittest.mock import patch
         from player_performance_sources import SeasonInputs, build_season, verify_revision, reusable_weeks
-        inputs = SeasonInputs(self.identity, 3, 2, {}, {}, {1: {}, 2: {}}, set(),
+        inputs = SeasonInputs(self.identity, 3, 2, {}, {f"g{w}": {"GameType": "REG", "Week": w,
+                              "HomeTeam": "AAA", "AwayTeam": "BBB"} for w in range(1, 4)}, {1: {}, 2: {}}, set(),
                               {1: {"p": "WR"}, 2: {"p": "WR"}}, {1: set(), 2: set()},
                               {1: self.source, 2: self.source}, Counter())
         self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2))})
@@ -922,7 +1105,7 @@ class PlayerPerformanceProductTests(unittest.TestCase):
     def test_missing_player_is_unknown_but_explicit_no_game_is_zero(self):
         self.write({1: self.encoded(1, self.row(1)), 2: self.encoded(2, self.row(2, pid="other"))})
         zero = self.reader(1).facts("p", "WR")
-        self.assertEqual((0, 0, 0), (zero.total_points, zero.potential_games, zero.performance_score))
+        self.assertEqual((0, 1, 0), (zero.total_points, zero.potential_games, zero.performance_score))
         partial = self.reader(2).facts("p", "WR")
         self.assertEqual("partial", partial.coverage)
         self.assertIsNone(partial.total_points)
@@ -1131,6 +1314,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
             coverage = Counter()
             split_coverage = Counter()
             parity_weeks = parity_week_rows = parity_views = parity_view_rows = 0
+            corrected_changes = Counter()
             # Explicit V1 migration witness: independent published bytes, never used as V2 materializer input.
             # Deliberately pinned to V1 until separately authorized retirement.
             v1_root = REPO_ROOT / "data-derived" / "player-performance" / self.league_id / "v1"
@@ -1139,9 +1323,21 @@ class MaterializerIntegrationTests(unittest.TestCase):
                 raw = path.read_bytes()
                 self.assertEqual(expected_hash, "sha256:" + sha256(raw).hexdigest(), str(path))
                 return json.loads(raw)
-            def assert_legacy_rows(old, new_columns, new_rows, context):
+            def assert_legacy_rows(old, new_columns, new_rows, context, *, season_view=False):
                 self.assertEqual(old["Columns"], list(new_columns[:len(old["Columns"])]), context)
                 projected = [row[:len(old["Columns"])] for row in new_rows]
+                if season_view:
+                    # Preserve every unchanged legacy metric and compare the old
+                    # roster-denominator score with its explicitly named rate.
+                    # Only the two intentionally corrected semantics are remapped.
+                    from derived_data_lib.player_performance import qualified_score
+                    for projected_row, new_row in zip(projected, new_rows):
+                        v = dict(zip(new_columns, new_row))
+                        projected_row[old["Columns"].index("PointsPerPotentialGame")] = v["PointsPerRosterOpportunityGame"]
+                        projected_row[old["Columns"].index("PerformanceScore")] = qualified_score(
+                            v["RelevantPoints"], v["FantasyGames"], v["RosterOpportunityGames"])
+                        for field in ("PointsPerPotentialGame", "PerformanceScore"):
+                            corrected_changes[field] += v[field] != projected_row[old["Columns"].index(field)]
                 # Provide a bounded, actionable diagnostic without dumping full player inventories.
                 old_rows = {row[0]: row for row in old["Rows"]}
                 new_rows_by_player = {row[0]: row for row in projected}
@@ -1175,10 +1371,12 @@ class MaterializerIntegrationTests(unittest.TestCase):
                     for window in old_views["Windows"]:
                         cut = window["ThroughWeek"]
                         # Arbitrary old cutoffs remain reconstructible even when V2's compact demand moved.
-                        rows = _view_rows(identity, old_reader.weeks, cut, old_reader.last_regular_week)
+                        exact_reader = Reader(out, identity, cut)
+                        rows = _view_rows(identity, old_reader.weeks, cut, old_reader.last_regular_week,
+                                          exact_reader.team_games)
                         parity_view_rows += assert_legacy_rows(
                             {"Columns": old_views["Columns"], "Rows": window["Rows"]}, VIEW_COLUMNS, rows,
-                            f"{identity.nfl_season}/view-{cut}")
+                            f"{identity.nfl_season}/view-{cut}", season_view=True)
                         parity_views += 1
                     cutoffs = set(catalogue.cutoffs(identity))
                     cutoffs.add(summary["ThroughWeek"])
@@ -1198,7 +1396,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
                                 continue
                             f = reader.facts(row[0], row[1])
                             self.assertEqual([f.total_points, f.relevant_points, f.fantasy_games,
-                                              f.nfl_games, f.potential_games, f.points_per_game,
+                                              f.nfl_games, f.roster_opportunity_games, f.points_per_game,
                                               f.points_per_potential_game, f.performance_score],
                                              [v[k] for k in ("TotalPoints", "RelevantPoints", "FantasyGames",
                                               "NFLGames", "RosterOpportunityGames", "PointsPerGame",
@@ -1239,6 +1437,8 @@ class MaterializerIntegrationTests(unittest.TestCase):
             print("PlayerPerformance V1/V2 legacy parity:", json.dumps({
                 "Weeks": parity_weeks, "WeeklyRows": parity_week_rows, "Views": parity_views,
                 "ViewRows": parity_view_rows, "SplitCoverage": dict(split_coverage),
+                "Note": "Legacy view parity maps prior roster-potential rate/score to the explicit roster perspective",
+                "CorrectedFieldDiffs": dict(corrected_changes),
             }, sort_keys=True), flush=True)
             print("PlayerPerformance candidate measurement:", json.dumps({
                 "SeasonIdentities": len(requests), "ViewRows": row_count, "Coverage": dict(coverage),
