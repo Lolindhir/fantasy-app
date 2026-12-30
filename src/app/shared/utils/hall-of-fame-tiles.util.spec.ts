@@ -1,19 +1,34 @@
 import type { LeagueRecordsReadModel } from '../../core/models/league-records.models';
-import { buildRecordTiles, recordKeys } from './hall-of-fame-tiles.util';
+import type { AwardCatalogReadModel } from '../../core/models/award-catalog.models';
+import { buildRecordTiles, recordDefinitions } from './hall-of-fame-tiles.util';
 import { buildMostRingsTile, buildMostStarterRingsTile, buildMostTotwTile, buildSeasonRingsTile } from './hall-of-fame-extra-tiles.util';
+
+const recordItem = (group: string, key: string, subject: string, order: number, caption?: string) => ({
+  DefinitionID: `record-${key}`, Kind: 'record', SubjectKind: subject, PeriodKind: 'all-time', Record: { Group: group, Key: key, Caption: caption },
+  Display: { Name: key, Plural: null, Description: `${key} description`, Icon: { Kind: 'unicode', CodePoints: ['1F3C6'] },
+    Category: { ID: 'league-record', Name: 'Records', Order: 1 }, Order: order },
+  RulePresentations: []
+});
+const catalog = { Definitions: [
+  recordItem('League', 'LongestWinStreak', 'team', 3, 'wins in a row'), recordItem('League', 'HighestScore', 'team', 2),
+  recordItem('Players', 'HighestPlayerScore', 'player', 4)
+] } as unknown as AwardCatalogReadModel;
 
 describe('buildRecordTiles', () => {
   const ctx = { league: { Season: '2026' }, teams: [], lookup: null, nflLogos: new Map() } as never;
 
   it('builds no tile for missing records and no tile when the published scope has no rows', () => {
-    expect(buildRecordTiles(null, 'League', ctx)).toEqual([]);
+    expect(buildRecordTiles(null, 'League', ctx, catalog)).toEqual([]);
     const empty = { Records: { League: {}, Owners: {}, Players: {} } } as unknown as LeagueRecordsReadModel;
-    expect(buildRecordTiles(empty, 'League', ctx)).toEqual([]);
+    expect(buildRecordTiles(empty, 'League', ctx, catalog)).toEqual([]);
   });
 
-  it('only knows the record keys of its group', () => {
-    expect(recordKeys('League')).not.toContain('HighestPlayerScore');
-    expect(recordKeys('Players')).toContain('HighestPlayerScore');
+  it('takes the records of a group from the catalogue in published order and shows none without a catalogue entry', () => {
+    expect(recordDefinitions(catalog, 'League').map(item => item.key)).toEqual(['HighestScore', 'LongestWinStreak']);
+    expect(recordDefinitions(catalog, 'League')[1].caption).toBe('wins in a row');
+    expect(recordDefinitions(catalog, 'Players').map(item => item.key)).toEqual(['HighestPlayerScore']);
+    expect(recordDefinitions(null, 'League')).toEqual([]);
+    expect(buildRecordTiles(null, 'League', ctx, null)).toEqual([]);
   });
 });
 
@@ -29,7 +44,7 @@ describe('tied team records', () => {
   }) as unknown as LeagueRecordsReadModel;
 
   it('lists every tied holder of place 1 on the tile', () => {
-    const tile = buildRecordTiles(records([row(1, 2, 2024), row(1, 1, 2025), row(1, 3, 2026), row(4, 4, 2025)]), 'League', ctx)
+    const tile = buildRecordTiles(records([row(1, 2, 2024), row(1, 1, 2025), row(1, 3, 2026), row(4, 4, 2025)]), 'League', ctx, catalog)
       .find(item => item.key === 'record-League-LongestWinStreak')!;
     expect(tile.teams!.map(holder => holder.team.TeamID)).toEqual([2, 1, 3]);
     expect(tile.team!.TeamID).toBe(2);
@@ -37,7 +52,7 @@ describe('tied team records', () => {
   });
 
   it('keeps a single holder without a tie list', () => {
-    const tile = buildRecordTiles(records([row(1, 2, 2024), row(2, 1, 2025)]), 'League', ctx)[0];
+    const tile = buildRecordTiles(records([row(1, 2, 2024), row(2, 1, 2025)]), 'League', ctx, catalog)[0];
     expect(tile.teams).toBeUndefined();
   });
 });

@@ -2,6 +2,7 @@ import type { FantasyTeamSummary, LeagueSummary } from '../../core/models/league
 import type {
   LeagueRecordEntry, LeagueRecordPlayerSubject, LeagueRecordRow, LeagueRecordScope, LeagueRecordTeamSubject, LeagueRecordsReadModel
 } from '../../core/models/league-records.models';
+import { awardIconText, type AwardCatalogReadModel } from '../../core/models/award-catalog.models';
 import type { TeamSeasonLookup } from '../services/team-season.service';
 import { DEFAULT_TEAM_AVATAR_SRC } from './championship.util';
 import {
@@ -14,6 +15,7 @@ export type RecordGroup = 'League' | 'Owners' | 'Players';
 /** Who a record is held by: a team of its season, its manager, or a player. */
 export type RecordSubjectKind = 'team' | 'owner' | 'player';
 
+/** Presentation of one generic record, read from the published award catalogue; nothing about a record is declared in the frontend. */
 interface RecordDefinition {
   group: RecordGroup;
   key: string;
@@ -25,26 +27,26 @@ interface RecordDefinition {
   caption?: string;
 }
 
-/**
- * Catalog of the published record keys in display order. Texts name no model rule or number; the published unit decides the value format.
- * The group and subject kind of a record are declared here, never derived from its key or its rows.
- */
-export const RECORD_CATALOG: readonly RecordDefinition[] = [
-  { group: 'League', key: 'HighestScore', subject: 'team', icon: '🚀', title: 'Highest Score', description: 'The most points a team has scored in a single matchup.' },
-  { group: 'League', key: 'BiggestWin', subject: 'team', icon: '💥', title: 'Biggest Win', description: 'The largest winning margin in a single matchup.' },
-  { group: 'League', key: 'ClosestWin', subject: 'team', icon: '🤏', title: 'Closest Win', description: 'The narrowest winning margin in a single matchup.' },
-  { group: 'League', key: 'LongestWinStreak', subject: 'team', icon: '🔥', title: 'Longest Win Streak', description: 'The longest run of consecutive wins.', caption: 'wins in a row' },
-  { group: 'League', key: 'BestRecord', subject: 'team', icon: '📈', title: 'Best Regular-Season Record', description: 'The best regular-season win percentage of a team in one season.' },
-  { group: 'League', key: 'MostPointsPerGame', subject: 'team', icon: '🎯', title: 'Most Points per Game', description: 'The highest regular-season scoring average of a team in one season.', caption: 'pts / game' },
-  { group: 'League', key: 'MostUpsetWins', subject: 'team', icon: '🐺', title: 'Most Upset Wins', description: 'The most wins as the underdog in one season, measured by the pregame win chance.', caption: 'upset wins' },
-  { group: 'Owners', key: 'BestLineupEfficiency', subject: 'owner', icon: '🧠', title: 'Best Lineup Efficiency', description: 'The share of the best possible lineup points that a manager actually started in one season.' },
-  { group: 'Players', key: 'HighestPlayerScore', subject: 'player', icon: '⭐', title: 'Highest Player Score', description: 'The most points a single player has scored for a team in one week.' },
-  { group: 'Players', key: 'MostStarterPoints', subject: 'player', icon: '🏅', title: 'Most Starter Points in a Season', description: 'The most points a player has scored in the starting lineup of a team in one season.' }
-];
+const RECORD_GROUPS: readonly string[] = ['League', 'Owners', 'Players'];
+const RECORD_SUBJECTS: readonly string[] = ['team', 'owner', 'player'];
 
-/** Keys of one group in display order. */
-export function recordKeys(group: RecordGroup): string[] {
-  return RECORD_CATALOG.filter(item => item.group === group).map(item => item.key);
+/**
+ * Generic record definitions of one group in published display order. A record that the catalogue does not describe is not shown,
+ * and a new catalogue entry appears without a frontend change.
+ */
+export function recordDefinitions(catalog: AwardCatalogReadModel | null | undefined, group: RecordGroup): RecordDefinition[] {
+  return (catalog?.Definitions ?? [])
+    .filter(item => item.Kind === 'record' && item.Record?.Group === group && RECORD_SUBJECTS.includes(item.SubjectKind))
+    .sort((left, right) => left.Display.Order - right.Display.Order)
+    .map(item => ({
+      group, key: item.Record!.Key, subject: item.SubjectKind as RecordSubjectKind, icon: awardIconText(item.Display.Icon),
+      title: item.Display.Name, description: item.Display.Description ?? '', caption: item.Record!.Caption
+    }));
+}
+
+/** Group names the catalogue may reference. */
+export function isRecordGroup(value: string): value is RecordGroup {
+  return RECORD_GROUPS.includes(value);
 }
 
 export interface RecordTileContext {
@@ -126,17 +128,23 @@ function detailRow(
 }
 
 /** Tiles of one record group. Holder = place 1 of the regular-season scope (ties all shown); the dialog lists the Top-N of both scopes. */
-export function buildRecordTiles(records: LeagueRecordsReadModel | null, group: RecordGroup, ctx: RecordTileContext): HallOfFameHighlight[] {
-  return tilesOf(records, group, ctx, RECORD_CATALOG.filter(item => item.group === group));
+export function buildRecordTiles(
+  records: LeagueRecordsReadModel | null, group: RecordGroup, ctx: RecordTileContext, catalog: AwardCatalogReadModel | null | undefined
+): HallOfFameHighlight[] {
+  return tilesOf(records, group, ctx, recordDefinitions(catalog, group));
 }
 
-/** Biggest Upset has its own tile layout; only its Top-N dialog comes from the published ranking. */
-const UPSET_RECORD: RecordDefinition = {
-  group: 'League', key: 'BiggestUpset', subject: 'team', icon: '🌪️', title: 'Biggest Upset', description: 'The win with the lowest pregame win chance.'
-};
-
-export function buildUpsetDetail(records: LeagueRecordsReadModel | null, ctx: RecordTileContext): HallOfFameDetail | undefined {
-  return tilesOf(records, 'League', ctx, [UPSET_RECORD])[0]?.detail;
+/** Biggest Upset has its own tile layout; only its Top-N dialog comes from the published ranking. Its texts come from the catalogue. */
+export function buildUpsetDetail(
+  records: LeagueRecordsReadModel | null, ctx: RecordTileContext, catalog: AwardCatalogReadModel | null | undefined
+): HallOfFameDetail | undefined {
+  const item = catalog?.Definitions.find(definition => definition.DefinitionID === 'biggest-upset');
+  if (!item) return undefined;
+  const definition: RecordDefinition = {
+    group: 'League', key: 'BiggestUpset', subject: 'team', icon: awardIconText(item.Display.Icon), title: item.Display.Name,
+    description: item.Display.Description ?? item.RulePresentations[0]?.Description ?? ''
+  };
+  return tilesOf(records, 'League', ctx, [definition])[0]?.detail;
 }
 
 function tilesOf(records: LeagueRecordsReadModel | null, group: RecordGroup, ctx: RecordTileContext, definitions: readonly RecordDefinition[]): HallOfFameHighlight[] {
