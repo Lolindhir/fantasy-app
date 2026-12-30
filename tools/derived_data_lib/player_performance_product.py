@@ -18,8 +18,8 @@ from .player_performance import (
 )
 
 PRODUCT = "player-performance"
-# Internal V2 denominator-bugfix receipt. Pre-fix V2 had no revision field.
-CONTRACT_REVISION = 2
+# Internal V2 evidence/coverage bugfix receipt. Revision 2 is rebuild-only.
+CONTRACT_REVISION = 3
 POSITIONS = frozenset(("QB", "RB", "WR", "TE", "K"))
 
 
@@ -110,7 +110,42 @@ ROW_COLUMNS = ("CanonicalPlayerID", "Position", "EvidenceFinal", "Points", "Offe
                "Reason", "Team", "GameID", "TouchdownPoints")
 
 
-def week_bytes(identity: Identity, week: int, rows: Sequence[PlayerWeek], source_hash: str) -> bytes:
+def _string_set(values) -> list[str]:
+    if (not isinstance(values, list) or any(not isinstance(v, str) or not v for v in values)
+            or values != sorted(set(values))):
+        raise ValueError("Invalid absence witness identity/token set")
+    return values
+
+
+def _validate_absence(proof: dict | None, row_ids: set[str]) -> None:
+    if proof is None:
+        return
+    if not isinstance(proof, dict) or set(proof) != {"ExcludedIDs", "UnresolvedPfrTokens"}:
+        raise ValueError("Invalid absence witness")
+    if row_ids.intersection(_string_set(proof["ExcludedIDs"])):
+        raise ValueError("Absence exclusions overlap materialized evidence")
+    _string_set(proof["UnresolvedPfrTokens"])
+
+
+def _token_index(tokens: dict) -> dict:
+    if not isinstance(tokens, dict) or any(not isinstance(pid, str) or not pid for pid in tokens):
+        raise ValueError("Invalid PFR token index")
+    for own in tokens.values():
+        if not _string_set(own):
+            raise ValueError("Empty PFR token index entry")
+    return tokens
+
+
+def _proven_absent(player_id: str, proof: dict | None, pfr_tokens: Mapping[str, list[str]]) -> bool:
+    if proof is None or player_id in proof["ExcludedIDs"]:
+        return False
+    unresolved = proof["UnresolvedPfrTokens"]
+    own = pfr_tokens.get(player_id)
+    return not unresolved or bool(own and not set(own).intersection(unresolved))
+
+
+def week_bytes(identity: Identity, week: int, rows: Sequence[PlayerWeek], source_hash: str,
+               absence: dict | None = None) -> bytes:
     _number(week, 1, 25)
     _digest(source_hash)
     if any(row.evidence.week != week for row in rows):
@@ -118,8 +153,9 @@ def week_bytes(identity: Identity, week: int, rows: Sequence[PlayerWeek], source
     ordered = sorted(rows, key=lambda row: row.player_id)
     if len({r.player_id for r in ordered}) != len(ordered):
         raise ValueError("Duplicate player evidence")
+    _validate_absence(absence, {r.player_id for r in ordered})
     return _json({**identity.header(), "Week": week, "SourceHash": source_hash,
-                  "Columns": list(ROW_COLUMNS), "Rows": [r.row() for r in ordered]})
+                  "Columns": list(ROW_COLUMNS), "Rows": [r.row() for r in ordered], "Absence": absence})
 
 
 def _decode_week(identity: Identity, week: int, raw: bytes) -> dict[str, PlayerWeek]:
@@ -144,7 +180,7 @@ def _decode_week(identity: Identity, week: int, raw: bytes) -> dict[str, PlayerW
         if pid in result or (result and pid <= next(reversed(result))):
             raise ValueError("Duplicate or unordered player evidence")
         result[pid] = row
-    if week_bytes(identity, week, list(result.values()), data["SourceHash"]) != raw:
+    if week_bytes(identity, week, list(result.values()), data["SourceHash"], data.get("Absence")) != raw:
         raise ValueError("Noncanonical week encoding")
     return result
 
@@ -175,8 +211,14 @@ VIEW_COLUMNS = ("CanonicalPlayerID", "Position", "Coverage", "KnownPoints",
 
 
 def _facts(identity: Identity, through_week: int, last_regular_week: int, player_id: str,
-           position: str, rows: Sequence[PlayerWeek], team_games: Mapping[str, int]) -> PerformanceFacts:
-    if position not in POSITIONS or any(row.position != position for row in rows):
+           position: str, rows: Sequence[PlayerWeek], team_games: Mapping[str, int],
+           absence: Mapping[int, dict | None] | None = None,
+           pfr_tokens: Mapping[str, list[str]] | None = None, *, valuation: bool = False) -> PerformanceFacts:
+    # Non-K positions use the same fantasy qualification predicate. Only a
+    # valuation consumer may explicitly request this projection, not a position benchmark.
+    if position not in POSITIONS or any(
+            row.position != position and (not valuation or (row.position == "K") != (position == "K"))
+            for row in rows):
         raise ValueError("Different or unsupported weekly position; explicit position policy required")
     # A season player may have rostered, non-rostered or unknown weeks. Only
     # accepted, as-of player evidence qualifies the season. A missing row stays
@@ -187,13 +229,23 @@ def _facts(identity: Identity, through_week: int, last_regular_week: int, player
                                 relevant_game(position, row.evidence) is True for row in accepted))
     season_window_games = season_window_reference(team_games, through_week,
         career_eligible=True if eligible else None, reference_team=teams[-1] if teams else None)
+    evidence = [row.evidence for row in rows]
+    observed = {row.week for row in evidence}
+    # Only an identity observed by this cutoff can use an absence witness.
+    # No season eligibility, team or historical position is inferred from absence.
+    if rows:
+        evidence.extend(WeekEvidence(w, True, 0, 0, 0, False, False, 0)
+                        for w in range(1, through_week + 1)
+                        if w not in observed and _proven_absent(
+                            player_id, (absence or {}).get(w), pfr_tokens or {}))
     return aggregate(Window(identity.league_id, identity.settings_hash, identity.nfl_season,
                             through_week, player_id, position, through_week == last_regular_week,
-                            season_window_games), [row.evidence for row in rows])
+                            season_window_games), evidence)
 
 
 def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], cut: int,
-               last_regular_week: int, team_games: Mapping[str, int]) -> list:
+               last_regular_week: int, team_games: Mapping[str, int],
+               absence: Mapping[int, dict | None], pfr_tokens: Mapping[str, list[str]]) -> list:
     by_player: dict[str, list[PlayerWeek]] = {}
     for week, players in weeks.items():
         if week <= cut:
@@ -208,7 +260,7 @@ def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], c
             result.append([pid, None, "position-ambiguous"] + [None] * (len(VIEW_COLUMNS) - 3))
             continue
         position = next(iter(positions))
-        f = _facts(identity, cut, last_regular_week, pid, position, rows, team_games)
+        f = _facts(identity, cut, last_regular_week, pid, position, rows, team_games, absence, pfr_tokens)
         split = f.touchdown_metrics
         result.append([pid, position, f.coverage, f.known_points, f.known_relevant_points,
                        f.total_points, f.relevant_points, f.fantasy_games, f.nfl_games,
@@ -223,7 +275,8 @@ def _view_rows(identity: Identity, weeks: Mapping[int, dict[str, PlayerWeek]], c
 
 def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
                  last_regular_week: int, view_cutoffs: Sequence[int] = (),
-                 schedule_counts: Mapping[int, Mapping[str, int]] | None = None) -> dict[str, bytes]:
+                 schedule_counts: Mapping[int, Mapping[str, int]] | None = None,
+                 pfr_tokens: dict | None = None) -> dict[str, bytes]:
     """Build a deterministic complete set of files, to be staged by a future materializer.
 
     Only the contiguous source-final regular-season prefix may be published.
@@ -238,10 +291,13 @@ def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
     files = {}
     manifest = []
     decoded = {}
+    absence = {}
+    pfr_tokens = _token_index(pfr_tokens or {})
     for week in ordered:
         raw = weeks[week]
         rows = _decode_week(identity, week, raw)
         decoded[week] = rows
+        absence[week] = json.loads(raw)["Absence"]
         path = f"weeks/{week:02d}.json"
         files[path] = raw
         manifest.append({"Week": week, "Hash": _hash(raw), "Rows": len(rows)})
@@ -254,11 +310,13 @@ def season_files(identity: Identity, weeks: Mapping[int, bytes], *,
     _validate_schedule_counts(team_games, end)
     views = _json({**identity.header(), "Columns": list(VIEW_COLUMNS),
                    "Windows": [{"ThroughWeek": cut, "SeasonComplete": cut == last_regular_week,
-                                "Rows": _view_rows(identity, decoded, cut, last_regular_week, team_games[cut])}
+                                "Rows": _view_rows(identity, decoded, cut, last_regular_week, team_games[cut],
+                                                   absence, pfr_tokens)}
                                for cut in available]})
     files["views.json"] = views
     files["index.json"] = _json({**identity.header(), "LastRegularWeek": last_regular_week,
                                  "ThroughWeek": end, "Weeks": manifest, "SeasonWindowTeamGames": team_games,
+                                 "PfrTokens": pfr_tokens,
                                  "Views": {"Hash": _hash(views), "Cutoffs": available,
                                            "UnavailableCutoffs": sorted(requested - set(available))}})
     return files
@@ -282,15 +340,17 @@ def _read_index(base: Path, identity: Identity) -> dict:
     index_raw = (base / "index.json").read_bytes()
     index = json.loads(index_raw)
     if (not isinstance(index, dict) or type(index.get("ContractVersion")) is not int
+            or type(index.get("ContractRevision")) is not int
             or any(index.get(k) != v for k, v in identity.header().items())):
         raise ValueError("Index identity mismatch")
     last = _number(index.get("LastRegularWeek"), 1, 25)
     end = _number(index.get("ThroughWeek"), 0, last)
     _validate_schedule_counts(index.get("SeasonWindowTeamGames"), end)
+    _token_index(index.get("PfrTokens"))
     entries = index.get("Weeks")
     if not isinstance(entries, list) or len(entries) != end:
         raise ValueError("Invalid index week inventory")
-    if (set(index) != set(identity.header()) | {"LastRegularWeek", "ThroughWeek", "Weeks", "Views", "SeasonWindowTeamGames"}
+    if (set(index) != set(identity.header()) | {"LastRegularWeek", "ThroughWeek", "Weeks", "Views", "SeasonWindowTeamGames", "PfrTokens"}
             or _json(index) != index_raw):
         raise ValueError("Noncanonical index encoding")
     for week, entry in enumerate(entries, 1):
@@ -395,7 +455,7 @@ class Reader:
     """Read exactly an explicitly selected league, scoring hash, NFL season and cutoff.
 
     The caller must resolve freshness and approved profile demand separately.
-    An absent player row is evidence unknown, never a zero. A missing or corrupt
+    An absent player row is unknown unless covered by the explicit absence witness. A missing or corrupt
     included shard is a broken product, not an absent player.
     """
     def __init__(self, derived_root: Path, identity: Identity, through_week: int):
@@ -409,6 +469,8 @@ class Reader:
         self.last_regular_week = last
         self.season_complete = through_week == last
         self.weeks = {}
+        self.absence = {}
+        self.pfr_tokens = index["PfrTokens"]
         for week, entry in enumerate(index["Weeks"], 1):
             if week > through_week:
                 continue
@@ -419,8 +481,27 @@ class Reader:
             if len(rows) != entry["Rows"]:
                 raise ValueError("Week row count mismatch")
             self.weeks[week] = rows
+            self.absence[week] = json.loads(raw)["Absence"]
 
     def facts(self, player_id: str, position: str) -> PerformanceFacts:
         rows = [players[player_id] for players in self.weeks.values() if player_id in players]
         return _facts(self.identity, self.through_week, self.last_regular_week, player_id,
-                      position, rows, self.team_games)
+                      position, rows, self.team_games, self.absence, self.pfr_tokens)
+
+    def valuation_facts(self, player_id: str, position: str) -> PerformanceFacts:
+        """Explicit same-class projection, preserving positional ambiguity in normal views."""
+        rows = [players[player_id] for players in self.weeks.values() if player_id in players]
+        return _facts(self.identity, self.through_week, self.last_regular_week, player_id,
+                      position, rows, self.team_games, self.absence, self.pfr_tokens, valuation=True)
+
+    def absence_proven(self, player_id: str) -> bool:
+        """Whole-window absence proof, distinct from career eligibility or a zero score.
+
+        The caller must supply a verified canonical identity. A window with any
+        observed row, unsupported/ambiguous evidence, or zero elapsed weeks is
+        not an entirely absent window.
+        """
+        return bool(self.through_week and all(
+            player_id not in self.weeks[w] and _proven_absent(
+                player_id, self.absence.get(w), self.pfr_tokens)
+            for w in range(1, self.through_week + 1)))

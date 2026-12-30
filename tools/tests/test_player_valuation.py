@@ -507,6 +507,45 @@ class PlayerPerformanceShadowTests(unittest.TestCase):
             self.assertEqual(0, current[0][2030]["q"][1].pop("touchdown_points"))
             self.assertEqual(legacy, current)
 
+    def test_coverage_qualified_non_offense_snap_only_zero_stat_line(self):
+        from unittest.mock import patch
+        import players_league_scoring as scoring_module
+        from derived_data_lib.player_performance_evidence import qualify_week
+        from derived_data_lib.player_performance import relevant_game
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder)
+            stats, snaps, fumbles = (root / "01.json", root / "snaps.json", root / "fumbles.json")
+            for path in (stats, snaps, fumbles):
+                path.touch()
+            data = {stats: {"Week": 1, "Records": []},
+                    snaps: {"Records": [{"CanonicalPlayerID": p, "GameID": "g", "OffenseSnaps": 0,
+                                         "SpecialTeamsSnaps": 6} for p in ("p", "f")]},
+                    fumbles: {"Records": [{"CanonicalPlayerID": "f"}]}}
+            def route(repo, dataset, season, week):
+                return snaps if dataset == scoring_module.canonical_routing.SNAP_DATASET else fumbles
+            args = (root, (2030,), 2030, {1}, {"p", "f"}, {})
+            with patch.object(scoring_module, "_partition_files", return_value=[stats]), \
+                 patch.object(scoring_module, "read_json", side_effect=data.__getitem__), \
+                 patch.object(scoring_module.canonical_routing, "week_partition_read_path", side_effect=route):
+                legacy = scoring_module.build_weekly_scores(*args)
+                current = scoring_module.build_weekly_scores(*args, include_touchdown_points=True,
+                                                              zero_stat_participation_weeks={(2030, 1)})
+            self.assertFalse(legacy[0][2030].get("p"))
+            self.assertFalse(current[0][2030].get("f"))
+            row = current[0][2030]["p"][1]
+            schedule = {"g": {"Week": 1, "HomeTeam": "AAA", "AwayTeam": "BBB"}}
+            av = {"Team": "AAA", "GameID": "g", "Played": True, "Roster": {"Status": "ACT"}}
+            evidence = qualify_week(1, True, row, av, schedule, True, include_touchdown_points=True)
+            self.assertEqual((0, True, True, 0), (evidence.points, evidence.nfl_played,
+                                                evidence.opportunity, evidence.touchdown_points))
+            self.assertFalse(relevant_game("WR", evidence))
+            self.assertFalse(relevant_game("K", evidence))
+            for contrary in ({**av, "GameID": "other"}, {**av, "Team": "CCC"},
+                             {**av, "Played": False}, {**av, "Participation": {"Evidence": "bye"}}):
+                rejected = qualify_week(1, True, row, contrary, schedule, True)
+                self.assertFalse(rejected.final)
+                self.assertIsNone(rejected.points)
+
     def test_explicit_final_evidence_separates_fantasy_nfl_and_potential_games(self) -> None:
         from derived_data_lib.player_performance import Window, WeekEvidence, aggregate
 
@@ -685,10 +724,11 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         from derived_data_lib.player_performance_product import week_bytes
         return week_bytes(self.identity, week, rows, self.source)
 
-    def write(self, weeks, last=3, view_cutoffs=()):
+    def write(self, weeks, last=3, view_cutoffs=(), pfr_tokens=None):
         from derived_data_lib.player_performance_product import season_files
         files = season_files(self.identity, weeks, last_regular_week=last, view_cutoffs=view_cutoffs,
-                             schedule_counts={cut: {"AAA": cut, "BBB": cut} for cut in range(len(weeks)+1)})
+                             schedule_counts={cut: {"AAA": cut, "BBB": cut} for cut in range(len(weeks)+1)},
+                             pfr_tokens=pfr_tokens)
         for relative, content in files.items():
             path = self.identity.path(self.root) / relative
             path.parent.mkdir(parents=True, exist_ok=True)
@@ -753,6 +793,73 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "identity"):
             read_view(self.root, self.identity, 3)
 
+
+    def test_coverage_witness_qualifies_only_explicitly_absent_players(self):
+        from derived_data_lib.player_performance_product import week_bytes, read_view
+        proof = {"ExcludedIDs": ["excluded"], "UnresolvedPfrTokens": ["unknown"]}
+        weeks = {1: week_bytes(self.identity, 1, [], self.source, proof),
+                 2: self.encoded(2, self.row(2, 8, 2, True, True, pid="p", td=6),
+                                 self.row(2, 8, 2, True, True, pid="excluded", td=6),
+                                 self.row(2, 8, 2, True, True, pid="gap", td=6),
+                                 self.row(2, 8, 2, True, True, pid="could-be", td=6))}
+        self.write(weeks, view_cutoffs=(1,), pfr_tokens={"p": ["own"], "excluded": ["own"],
+                                                       "could-be": ["unknown"]})
+        r = self.reader(2)
+        f = r.facts("p", "WR")
+        self.assertEqual((8, 1, 1, 1, 2, 6), (f.total_points, f.fantasy_games, f.nfl_games,
+                         f.roster_opportunity_games, f.season_window_games, f.touchdown_points))
+        self.assertEqual("complete", f.coverage)
+        for pid in ("excluded", "gap", "could-be"):
+            self.assertIsNone(r.facts(pid, "WR").total_points)
+        self.assertIsNone(self.reader(1).facts("p", "WR").season_window_games)
+        self.assertEqual([], read_view(self.root, self.identity, 1)["Rows"])
+        self.assertIsNone(r.facts("never-observed", "WR").total_points)
+        self.assertFalse(r.absence_proven("never-observed"))
+        self.assertFalse(r.absence_proven("p"))
+        # A completely covered, entirely absent player has no production but
+        # is still not an observed career season.
+        self.write({1: week_bytes(self.identity, 1, [], self.source,
+                                 {"ExcludedIDs": [], "UnresolvedPfrTokens": []})})
+        absent = self.reader(1)
+        self.assertTrue(absent.absence_proven("never-observed"))
+        self.assertIsNone(absent.facts("never-observed", "WR").season_window_games)
+        # Rebuild the original two-week fixture for the compact-view checks.
+        self.write(weeks, view_cutoffs=(1,), pfr_tokens={"p": ["own"], "excluded": ["own"],
+                                                       "could-be": ["unknown"]})
+        v = read_view(self.root, self.identity, 2)
+        row = dict(zip(v["Columns"], next(row for row in v["Rows"] if row[0] == "p")))
+        self.assertEqual(f.performance_score, row["PerformanceScore"])
+        with self.assertRaisesRegex(ValueError, "overlap"):
+            week_bytes(self.identity, 2, [self.row(2, pid="excluded")], self.source, proof)
+
+    def test_absence_proof_requires_partition_coverage_and_known_identity_gaps(self):
+        from player_performance_sources import absence_witness
+        schedule = {"g": {"Week": 1, "GameID": "g", "HomeTeam": "AAA", "AwayTeam": "BBB"}}
+        rosters = [{"Team": "AAA", "CanonicalPlayerID": "omitted"}, {"Team": "BBB", "CanonicalPlayerID": "p"}]
+        stats = [{"CanonicalPlayerID": "p", "Stats": {"game_id": "g"}}]
+        snaps = [{"GameID": "g", "CanonicalPlayerID": None, "SourceIDs": {"PFR": "unknown"}}]
+        def make(rosters=rosters, stats=stats, snaps=snaps, fumbles=(), present=True, covered=True):
+            return absence_witness(1, schedule, rosters, stats, snaps, fumbles, {"report-only": {}},
+                                   {"p": "WR"}, partitions_present=present, snap_covered=covered)
+        self.assertEqual({"ExcludedIDs": ["omitted", "report-only"], "UnresolvedPfrTokens": ["unknown"]}, make())
+        self.assertIsNone(make(rosters=rosters[:1]))
+        self.assertIsNone(make(stats=[]))
+        self.assertIsNone(make(snaps=[{"GameID": "g"}]))
+        self.assertIsNone(make(fumbles=[{"CanonicalPlayerID": None}]))
+        self.assertIsNone(make(present=False))
+        self.assertIsNone(make(covered=False))
+
+    def test_valuation_position_projection_does_not_change_position_view(self):
+        from derived_data_lib.player_performance_product import read_view
+        self.write({1: self.encoded(1, self.row(1, 4, 1, True, True, position="TE", td=0)),
+                    2: self.encoded(2, self.row(2, 8, 2, True, True, position="RB", td=6))})
+        r = self.reader(2)
+        with self.assertRaisesRegex(ValueError, "position"):
+            r.facts("p", "RB")
+        self.assertEqual(6, r.valuation_facts("p", "WR").points_per_game)
+        with self.assertRaisesRegex(ValueError, "position"):
+            r.valuation_facts("p", "K")
+        self.assertEqual("position-ambiguous", read_view(self.root, self.identity, 2)["Rows"][0][2])
 
     def test_as_of_reference_team_survives_no_team_and_changes_only_on_observed_trade(self):
         from dataclasses import replace
@@ -824,10 +931,16 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         old = json.loads(path.read_bytes())
         old.pop("ContractRevision")
         old.pop("SeasonWindowTeamGames")
+        old.pop("PfrTokens")
         path.write_bytes(_json(old))
         self.assertEqual({}, reusable_weeks(self.root, inputs))
         with self.assertRaisesRegex(ValueError, "regressed"):
             reusable_weeks(self.root, replace(inputs, end=0))
+        # Revision 2 was a real published format: rebuild, never reuse.
+        old["ContractRevision"] = 2
+        old["SeasonWindowTeamGames"] = [{"AAA": 0, "BBB": 0}, {"AAA": 1, "BBB": 1}]
+        path.write_bytes(_json(old))
+        self.assertEqual({}, reusable_weeks(self.root, inputs))
         old["ContractRevision"] = 9999
         path.write_bytes(_json(old))
         with self.assertRaisesRegex(ValueError, "identity"):
@@ -1315,6 +1428,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
             split_coverage = Counter()
             parity_weeks = parity_week_rows = parity_views = parity_view_rows = 0
             corrected_changes = Counter()
+            absence_corrected = Counter()
             # Explicit V1 migration witness: independent published bytes, never used as V2 materializer input.
             # Deliberately pinned to V1 until separately authorized retirement.
             v1_root = REPO_ROOT / "data-derived" / "player-performance" / self.league_id / "v1"
@@ -1358,13 +1472,36 @@ class MaterializerIntegrationTests(unittest.TestCase):
                     old_end = old_index["ThroughWeek"]
                     self.assertLessEqual(old_end, summary["ThroughWeek"], "V2 finality regressed")
                     old_reader = Reader(out, identity, old_end)
+                    legacy_weeks = {}
                     for entry in old_index["Weeks"]:
                         week = entry["Week"]
                         file = f"weeks/{week:02d}.json"
                         old = verified_json(old_base / file, entry["Hash"])
                         self.assertEqual(entry["Rows"], len(old["Rows"]))
                         new = json.loads((identity.path(out) / file).read_bytes())
-                        parity_week_rows += assert_legacy_rows(old, new["Columns"], new["Rows"],
+                        from dataclasses import replace
+                        prior = {row[0]: dict(zip(old["Columns"], row)) for row in old["Rows"]}
+                        normalized = []
+                        legacy_weeks[week] = dict(old_reader.weeks[week])
+                        for row in new["Rows"]:
+                            v = dict(zip(new["Columns"], row))
+                            if v["Reason"] == "zero-stat-participation":
+                                previous = prior[v["CanonicalPlayerID"]]
+                                self.assertEqual((True, True, None, None, None, None, "partial-evidence"),
+                                                 tuple(previous[k] for k in ("NFLPlayed", "RosterOpportunity",
+                                                 "Points", "OffenseSnaps", "KickAttempts", "FantasyRelevant", "Reason")))
+                                self.assertEqual((0, 0, 0, False, 0), tuple(v[k] for k in ("Points",
+                                                 "OffenseSnaps", "KickAttempts", "FantasyRelevant", "TouchdownPoints")))
+                                for k in ("Points", "OffenseSnaps", "KickAttempts", "FantasyRelevant", "Reason"):
+                                    v[k] = previous[k]
+                                pid = row[0]
+                                current = legacy_weeks[week][pid]
+                                legacy_weeks[week][pid] = replace(current, reason=previous["Reason"],
+                                    evidence=replace(current.evidence, points=None, offense_snaps=None,
+                                                     kick_attempts=None, touchdown_points=None))
+                                absence_corrected["ZeroStatRows"] += 1
+                            normalized.append([v[k] for k in new["Columns"]])
+                        parity_week_rows += assert_legacy_rows(old, new["Columns"], normalized,
                                                               f"{identity.nfl_season}/W{week}")
                         parity_weeks += 1
                     old_views = verified_json(old_base / "views.json", old_index["Views"]["Hash"])
@@ -1372,8 +1509,8 @@ class MaterializerIntegrationTests(unittest.TestCase):
                         cut = window["ThroughWeek"]
                         # Arbitrary old cutoffs remain reconstructible even when V2's compact demand moved.
                         exact_reader = Reader(out, identity, cut)
-                        rows = _view_rows(identity, old_reader.weeks, cut, old_reader.last_regular_week,
-                                          exact_reader.team_games)
+                        rows = _view_rows(identity, legacy_weeks, cut, old_reader.last_regular_week,
+                                          exact_reader.team_games, {}, {})
                         parity_view_rows += assert_legacy_rows(
                             {"Columns": old_views["Columns"], "Rows": window["Rows"]}, VIEW_COLUMNS, rows,
                             f"{identity.nfl_season}/view-{cut}", season_view=True)
@@ -1438,7 +1575,7 @@ class MaterializerIntegrationTests(unittest.TestCase):
                 "Weeks": parity_weeks, "WeeklyRows": parity_week_rows, "Views": parity_views,
                 "ViewRows": parity_view_rows, "SplitCoverage": dict(split_coverage),
                 "Note": "Legacy view parity maps prior roster-potential rate/score to the explicit roster perspective",
-                "CorrectedFieldDiffs": dict(corrected_changes),
+                "CorrectedFieldDiffs": dict(corrected_changes), "EvidenceCorrections": dict(absence_corrected),
             }, sort_keys=True), flush=True)
             print("PlayerPerformance candidate measurement:", json.dumps({
                 "SeasonIdentities": len(requests), "ViewRows": row_count, "Coverage": dict(coverage),

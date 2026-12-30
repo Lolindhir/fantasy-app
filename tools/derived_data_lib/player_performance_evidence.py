@@ -11,6 +11,8 @@ def qualify_week(week, final, row, availability, schedule, snap_covered, ambiguo
     if not final or ambiguous:
         return WeekEvidence(week, False)
     td = row.get("touchdown_points") if include_touchdown_points and row else None
+    if row and row.get("zero_stat_game_id") and availability is None:
+        return WeekEvidence(week, False)
     if availability is None:
         return WeekEvidence(week, True, row["points"] if row else None,
                             row["snaps"] if row and row["snaps"] > 0 else None,
@@ -22,6 +24,11 @@ def qualify_week(week, final, row, availability, schedule, snap_covered, ambiguo
     game = schedule.get(availability.get("GameID"))
     valid_game = bool(game and game["Week"] == week and
                       availability.get("Team") in (game["HomeTeam"], game["AwayTeam"]))
+    if row and row.get("zero_stat_game_id") and (not valid_game or no_game or played is not True
+            or availability.get("GameID") != row["zero_stat_game_id"]):
+        # Positive snap evidence contradicts the availability/schedule input.
+        # Do not silently downgrade it to a no-game/known zero.
+        return WeekEvidence(week, False)
     if no_game:
         if played is True or (row and any(row[k] != 0 for k in ("points", "snaps", "kick_attempts"))):
             return WeekEvidence(week, False)

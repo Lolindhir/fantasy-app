@@ -122,6 +122,7 @@ def build_weekly_scores(
     ambiguous_evidence: dict[str, list[tuple[int, int]]] | None = None,
     season_types: tuple[str, ...] = ("REG",),
     *, include_touchdown_points: bool = False,
+    zero_stat_participation_weeks: set[tuple[int, int]] | None = None,
 ) -> tuple[dict[int, dict[str, dict[int, dict[str, float | None]]]], Counter, Counter]:
     """weekly[season][cid][week] = {points, snaps, kick_attempts, attempts, td_*}.
 
@@ -130,6 +131,8 @@ def build_weekly_scores(
     special-teams fumble evidence is ambiguous is not scored; it is listed there as
     {CanonicalPlayerID: [(season, week)]} and the caller decides (Players: identity-style hold).
     Without the collector the ambiguity raises. The opt-in TD split keeps the legacy row shape unchanged.
+    The optional coverage-qualified weeks permit explicit non-offense snap-only zero-stat lines
+    for the shared performance owner; the default sparse legacy export/GameHistory is unchanged.
     """
     weekly: dict[int, dict[str, dict[int, dict[str, float | None]]]] = {s: defaultdict(dict) for s in seasons}
     unsupported: Counter = Counter()
@@ -144,12 +147,15 @@ def build_weekly_scores(
             elif payload.get("Finalized") is not True:
                 raise ValueError(f"Historical player-stats partition is not finalized: {stats_file}")
             snaps: dict[str, int] = defaultdict(int)
+            snap_rows: dict[str, list[dict]] = defaultdict(list)
             snap_path = canonical_routing.week_partition_read_path(
                 repo_root, canonical_routing.SNAP_DATASET, season, int(stats_file.stem))
             if snap_path.exists():
                 for record in read_json(snap_path)["Records"]:
                     if record.get("CanonicalPlayerID") in wanted:
                         snaps[record["CanonicalPlayerID"]] += int(record.get("OffenseSnaps") or 0)
+                        if (season, week) in (zero_stat_participation_weeks or ()) and record.get("GameType", "REG") == "REG":
+                            snap_rows[record["CanonicalPlayerID"]].append(record)
             events: dict[str, list[dict[str, Any]]] = defaultdict(list)
             events_path = canonical_routing.week_partition_read_path(
                 repo_root, canonical_routing.FUMBLE_DATASET, season, int(stats_file.stem))
@@ -160,10 +166,12 @@ def build_weekly_scores(
                 if events_ok:
                     for event in events_payload["Records"]:
                         events[event.get("CanonicalPlayerID")].append(event)
+            stat_ids = set()
             for record in payload["Records"]:
                 cid = record.get("CanonicalPlayerID")
                 if cid not in wanted or record.get("SeasonType", "REG") not in season_types:
                     continue
+                stat_ids.add(cid)
                 try:
                     result = score_record(record, scoring, special_teams_fumble_events=events[cid] if events_ok else None)
                 except ValueError as error:
@@ -188,11 +196,18 @@ def build_weekly_scores(
                     weekly[season][cid][week]["touchdown_points"] = touchdown_points(result)
             # snap-only games: nflverse omits all-zero stat lines
             for cid, snap_total in snaps.items():
-                if snap_total > 0 and week not in weekly[season][cid]:
+                observations = snap_rows.get(cid, [])
+                snap = observations[0] if len(observations) == 1 else {}
+                non_offense = (snap_total == 0 and cid not in stat_ids and events_ok and not events.get(cid)
+                               and snap.get("OffenseSnaps") == 0 and snap.get("GameID")
+                               and sum(int(snap.get(k) or 0) for k in ("DefenseSnaps", "SpecialTeamsSnaps")) > 0)
+                if (snap_total > 0 or non_offense) and week not in weekly[season][cid]:
                     weekly[season][cid][week] = {
                         "points": 0.0, "snaps": snap_total, "kick_attempts": 0.0, "attempts": 0.0,
                         "td_pass": 0.0, "td_rec": 0.0, "td_rush": 0.0,
                     }
+                    if non_offense:
+                        weekly[season][cid][week]["zero_stat_game_id"] = snap["GameID"]
                     if include_touchdown_points:
                         # The existing scorer's explicit all-zero stat-line convention.
                         weekly[season][cid][week]["touchdown_points"] = 0.0
