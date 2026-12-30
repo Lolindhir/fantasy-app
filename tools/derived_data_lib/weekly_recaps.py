@@ -31,6 +31,7 @@ from .historical_pregame_inputs import (
 from .matchup_context import (
     MatchupContextError,
     canonical_pairings,
+    canonical_pairings_detailed,
     collection,
     participant_order_from_standings,
     standings_product,
@@ -645,6 +646,54 @@ def resolve_with_skips(repo_root: Path, league_id: str, season: int) -> tuple[di
     return model, skipped
 
 
+def bye_starter_identities(
+    repo_root: Path, season: int, week: int, facts: list[dict[str, Any]],
+    identity_map: dict[str, dict[str, dict[str, str]]], schedule: list[Any], team_key: TeamKey,
+) -> dict[str, dict[str, dict[str, str]]]:
+    """Identity map extended by starters whose NFL team has a bye this week (weekly-recap-v4, ADR-131).
+
+    A starter without a weekly-roster row is resolved only when the most recent earlier weekly roster of the same season
+    names his team and the canonical schedule confirms that this team has no game in the week; any other missing
+    identity stays untouched and remains an evidence gap in :func:`build_week_recap`.
+    """
+    missing: list[tuple[str, str]] = []
+    for matchup in facts:
+        for team in matchup["Teams"]:
+            for player in team["Players"]:
+                if not player["IsStarter"]:
+                    continue
+                player_id, canonical_id = _text(player["PlayerID"]), _text(player.get("CanonicalPlayerID"))
+                if (canonical_id and canonical_id in identity_map["ByCanonical"]) or (player_id and player_id in identity_map["ByPlayer"]):
+                    continue
+                if player_id and not DEFENSE_ID.fullmatch(player_id.upper()):
+                    missing.append((player_id, canonical_id))
+    if not missing:
+        return identity_map
+    by_canonical, by_player = dict(identity_map["ByCanonical"]), dict(identity_map["ByPlayer"])
+    for player_id, canonical_id in missing:
+        for earlier in range(week - 1, 0, -1):
+            try:
+                earlier_map = roster_identity_map(_weekly_roster_rows(repo_root, season, earlier))
+            except EvidenceGap:
+                continue
+            identity = (earlier_map["ByCanonical"].get(canonical_id) if canonical_id else None) or earlier_map["ByPlayer"].get(player_id)
+            if identity is None:
+                continue
+            team_abbr = identity["TeamAbbr"]
+            if team_abbr == "" or identity["Position"] == "":
+                break
+            try:
+                has_bye = _week_game_for_team(team_abbr, week, schedule, team_key) is None
+            except EvidenceGap:
+                has_bye = False
+            if has_bye:
+                if identity.get("CanonicalPlayerID"):
+                    by_canonical[identity["CanonicalPlayerID"]] = identity
+                by_player[player_id] = {**identity, "PlayerID": player_id}
+            break
+    return {"ByCanonical": by_canonical, "ByPlayer": by_player}
+
+
 def resolve_core_with_skips(
     repo_root: Path, league_id: str, season: int, *,
     eligibility_evidence: dict[int, dict[str, Any]] | None = None,
@@ -682,7 +731,7 @@ def resolve_core_with_skips(
         raise WeeklyRecapsError(str(exc)) from exc
 
     season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
-    pending: list[tuple[int, list[Any], list[dict[str, Any]]]] = []
+    pending: list[tuple[int, list[Any], list[dict[str, Any]], set[str]]] = []
     for week in range(int(finality["StartWeek"]), scored + 1):
         rows = _load_matchup_rows(season_dir, week)
         if eligibility_evidence is not None:
@@ -693,18 +742,27 @@ def resolve_core_with_skips(
         if not rows:
             continue
         try:
-            pairings, malformed = canonical_pairings(season, week, rows, order)
+            pairings, defective, idle = canonical_pairings_detailed(season, week, rows, order)
         except MatchupContextError as exc:
             raise WeeklyRecapsError(str(exc)) from exc
+        malformed = bool(defective or idle)
         if eligibility_evidence is not None:
             eligibility_evidence[week].update(
                 MalformedPairings=malformed,
                 Pairings=[{"FantasyMatchupID": pairing["FantasyMatchupID"],
                            "TeamIDs": [p["TeamID"] for p in pairing["Participants"]]}
                           for pairing in pairings])
-        if not pairings or malformed:
+        if not pairings or defective:
             continue
-        pending.append((week, rows, pairings))
+        pending.append((week, rows, pairings, set(idle)))
+    if not pending:
+        return empty, [], {}
+    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
+    recap_model = get_model(model_for(metadata, season, "WeeklyRecap"), "weekly-recap")
+    # Teams without a matchup ID are planned byes; only models that declare it evaluate such weeks (ADR-131).
+    idle_allowed = bool(getattr(recap_model, "IDLE_TEAMS_ALLOWED", False))
+    bye_allowed = bool(getattr(recap_model, "BYE_STARTERS_ALLOWED", False))
+    pending = [item for item in pending if idle_allowed or not item[3]]
     if not pending:
         return empty, [], {}
 
@@ -715,16 +773,14 @@ def resolve_core_with_skips(
     schedule_document = _read(canonical_routing.season_partition_path(repo_root, canonical_routing.SCHEDULE_DATASET, season), "WeeklyRecaps canonical NFL schedule")
     canonical_schedule = collection(value_of(schedule_document, "Games"))
     team_key = make_team_key(NflTeamRegistry.load(repo_root))
-    metadata = load_league_metadata(league_id, data_meta_root(repo_root))
     team_range_model = get_model(model_for(metadata, season, "TeamRange"), "team-range")
     win_prob_model = get_model(model_for(metadata, season, "WinProb"), "win-prob")
-    recap_model = get_model(model_for(metadata, season, "WeeklyRecap"), "weekly-recap")
     roster_positions = _read(season_dir / "league.json", "Canonical league") .get("RosterPositions") if recap_model.PLAYER_AWARDS else []
 
     weeks: list[dict[str, Any]] = []
     skipped: list[tuple[int, str]] = []
     award_inputs: dict[int, PlayerAwardInputs] = {}
-    for week, rows, pairings in pending:
+    for week, rows, pairings, idle_teams in pending:
         team_values = {str(p["TeamID"]): p["TeamID"] for pairing in pairings for p in pairing["Participants"]}
         matchup_ids = {pairing["FantasyMatchupID"] for pairing in pairings}
         try:
@@ -736,6 +792,8 @@ def resolve_core_with_skips(
             evidence["State"] = "weekly-roster-unavailable"
         try:
             identity_map = roster_identity_map(_weekly_roster_rows(repo_root, season, week))
+            if bye_allowed:
+                identity_map = bye_starter_identities(repo_root, season, week, facts, identity_map, schedule, team_key)
             recap = build_week_recap(
                 week,
                 matchup_ids,
@@ -752,7 +810,7 @@ def resolve_core_with_skips(
             skipped.append((week, str(exc)))
             continue
         team_awards, performance = team_awards_and_performance(
-            repo_root, league_id, season, week, rows, set(team_values), identity_map,
+            repo_root, league_id, season, week, rows, set(team_values) | idle_teams, identity_map,
             project_awards=include_team_awards,
         )
         if include_team_awards:

@@ -14,6 +14,7 @@ from typing import Any
 from data_roots import DATA_DERIVED_ROOT
 from ..models.fixed_awards import legacy_v1, legend_v1, manager_history_v1, player_history_v1, player_honor_history_v1
 from . import adapters, catalog, contracts
+from .catalog import _weekly_recap_models
 
 
 def _occurrence(result: dict, winner: dict) -> dict:
@@ -578,7 +579,7 @@ def render_player_leader_reasons(document: dict) -> dict[str, str]:
             continue
         definition = definitions[definition_id]
         rule = next((item for item in definition["RulePresentations"]
-                     if item["RuleID"] in ("weekly-recap-v3", "weekly-recap-v2")), None)
+                     if item["RuleID"] in _weekly_recap_models()), None)
         if rule is None or not rule["Description"]:
             continue
         reasons[alias] = catalog.render_text(definition_id, player_history_v1.MODEL_ID, "LeaderReason", {

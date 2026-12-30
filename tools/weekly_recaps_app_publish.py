@@ -29,6 +29,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from derived_data_lib.product_errors import LifecycleError  # noqa: E402
 from data_roots import data_derived_dir  # noqa: E402
 from derived_data_lib.product_errors import WeeklyRecapsError  # noqa: E402
+from derived_data_lib.models import registry  # noqa: E402
 from derived_data_lib.league_awards import adapters, contracts, history, storage  # noqa: E402
 from league_metadata import list_league_ids, model_for, load_league_metadata
 from data_roots import data_meta_dir  # noqa: E402
@@ -105,7 +106,7 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
             contracts.validate_complete_partition(doc, contracts.Scope.from_manifest(lineage, year),
                 selected_models={"WeeklyRecap": model_for(metadata, year, "WeeklyRecap")})
         has_fields = any(
-            doc["Models"]["WeeklyRecap"] in ("weekly-recap-v2", "weekly-recap-v3") and any(
+            registry.weekly_recap_player_awards(doc["Models"]["WeeklyRecap"]) and any(
                 row["Product"] == contracts.weekly_eligibility_source(doc) and row["State"] == "evaluated"
                 for row in doc["Coverage"]["Sources"])
             for doc in documents.values())
@@ -134,7 +135,7 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
         # Preserve the legacy no-delivery rule before any eligible v2 week.
         # Distinguish legitimately disabled/not-yet-scored from unavailable
         # evidence, and never replace a coherent snapshot with unknown zero.
-        v2 = [doc for doc in documents.values() if doc["Models"]["WeeklyRecap"] in ("weekly-recap-v2", "weekly-recap-v3")]
+        v2 = [doc for doc in documents.values() if registry.weekly_recap_player_awards(doc["Models"]["WeeklyRecap"])]
         if not has_fields:
             if any(doc["Coverage"]["ExpectedWeeks"] for doc in v2):
                 warn("PlayerAwardHistory held", "No eligible v2 recap weeks; award evidence unavailable")

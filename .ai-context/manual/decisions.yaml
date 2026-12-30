@@ -4170,3 +4170,17 @@ decisions:
       negative:
         - The last-resort key (player ID) is arbitrary but deterministic and is reached only when every in-week criterion is equal.
         - Historical weekly award winners may change where v2 shared an award.
+
+  - id: ADR-131
+    title: Weekly player awards also cover weeks with idle teams and bye starters (weekly-recap-v4)
+    status: accepted
+    amends: [ADR-130]
+    context: >-
+      Issue #1919: weekly player awards were missing for playoff weeks with idle teams and for one week with a bye starter, because a team without a matchup ID made the whole week malformed and a starter without a weekly-roster row was an evidence gap.
+    decision: >-
+      Robert released packages 1 and 2 on 2026-12-30. The immutable model weekly-recap-v4 keeps every criterion and tiebreaker of weekly-recap-v3. A team without any matchup ID is a planned bye and does not block the week; a defective pairing still excludes it with a reason. A starter whose most recent earlier same-season roster names a team that has a bye in the canonical schedule is resolved from that roster; any other missing identity stays an evidence gap. Best Manager and Best Coach continue over all teams. An award without a qualifier is a valid empty result. All seasons switch together in data-meta after the code is merged and the existing writers regenerate (ADR-127). No new writer, write prefix, workflow or permission. Rollback: data-meta back to weekly-recap-v3 and regenerate.
+    consequences:
+      positive:
+        - Weekly awards exist for every league-scored week; shadow comparison shows only the previously missing weeks are added, all other weeks unchanged.
+      negative:
+        - Awards without a winner need an App display (separate UI step).

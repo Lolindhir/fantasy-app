@@ -286,6 +286,22 @@ class PairingTests(unittest.TestCase):
         pairings, found = mc.canonical_pairings(SEASON, 1, [row(1, "NFLP-1", 10.0), row(2, "NFLP-2", 7.0), malformed], ORDER)
         self.assertEqual((1, True), (len(pairings), found))
 
+    def test_a_team_without_matchup_id_is_idle_not_defective(self):
+        idle = row(3, "NFLP-3", 4.0)
+        idle["ProviderMappings"][0]["ProviderMatchupID"] = None
+        idle["CanonicalLeagueMatchupID"] = None
+        order = {"1": 0, "2": 1, "3": 2}
+        pairings, defective, idle_ids = mc.canonical_pairings_detailed(
+            SEASON, 1, [row(1, "NFLP-1", 10.0), row(2, "NFLP-2", 7.0), idle], order)
+        self.assertEqual((1, False, ["3"]), (len(pairings), defective, idle_ids))
+        _, flagged = mc.canonical_pairings(SEASON, 1, [row(1, "NFLP-1", 10.0), row(2, "NFLP-2", 7.0), idle], order)
+        self.assertTrue(flagged)
+
+    def test_a_group_with_one_participant_is_defective(self):
+        malformed = row(1, "NFLP-1", 5.0, matchup=9, clmup="clmup-malformed")
+        _, defective, idle_ids = mc.canonical_pairings_detailed(SEASON, 1, [row(1, "NFLP-1", 10.0), row(2, "NFLP-2", 7.0), malformed], ORDER)
+        self.assertEqual((True, []), (defective, idle_ids))
+
     def test_a_team_missing_from_the_neutral_order_fails_closed(self):
         with self.assertRaises(mc.MatchupContextError):
             mc.canonical_pairings(SEASON, 1, [row(1, "NFLP-1", 1.0), row(3, "NFLP-3", 2.0)], ORDER)
