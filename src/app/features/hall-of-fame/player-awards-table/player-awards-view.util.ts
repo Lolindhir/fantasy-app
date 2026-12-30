@@ -1,5 +1,5 @@
 import type { PlayerAwardHistoryPlayer, PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../core/models/player-award-history.models';
-import type { PlayerIdentitySummary } from '../../../core/models/player.models';
+import type { NFLTeam, PlayerIdentitySummary } from '../../../core/models/player.models';
 import { playerAwardHistoryKeys, playerAwardHistoryPresentations } from '../../../shared/utils/player-award-view.util';
 import type { AwardCatalogReadModel, WeeklyPlayerAwardPresentation } from '../../../core/models/award-catalog.models';
 
@@ -31,7 +31,8 @@ export interface PlayerAwardsView {
  * Joins the generator's rankings (all-time Players, per-season Seasons[].Players) with the current player records.
  * Nothing is counted or ranked here: order and counts come from the generator; ties share a rank number by equal totals.
  */
-export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | null | undefined, players: readonly PlayerIdentitySummary[], catalog: AwardCatalogReadModel | null = null): PlayerAwardsView {
+export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | null | undefined, players: readonly PlayerIdentitySummary[], catalog: AwardCatalogReadModel | null = null, nflTeams: readonly NFLTeam[] = []): PlayerAwardsView {
+  const nflTeamById = new Map(nflTeams.map(team => [team.Abv, team] as [string, NFLTeam]));
   const currentById = new Map(players.map(player => [String(player.ID), player]));
   const refById = new Map<string, PlayerAwardHistoryPlayer>((history?.Players ?? []).map(player => [String(player.PlayerID), player]));
 
@@ -52,8 +53,9 @@ export function buildPlayerAwardsView(history: PlayerAwardHistoryReadModel | nul
         name: current?.Name || ref?.Name || `Player ${item.PlayerID}`,
         position: current?.Position || ref?.Position || null,
         picture: current?.Picture || ref?.Picture || null,
-        teamLogo: current?.TeamNFL?.Logo || null,
-        teamAbbr: current?.TeamNFL?.ID || null,
+        // One team source: the published latest team of the player refs, like the record tiles.
+        teamLogo: (ref?.NflTeam ? nflTeamById.get(ref.NflTeam)?.Logo : null) || null,
+        teamAbbr: ref?.NflTeam || null,
         counts: item.Counts,
         total: item.Total,
         interactive: current !== null || ref !== undefined
