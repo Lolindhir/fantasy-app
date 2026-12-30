@@ -20,6 +20,8 @@ export interface PlayerAwardHistoryPlayer {
   Name: string;
   Position: string | null;
   Picture?: string | null;
+  /** Latest NFL team abbreviation from the published player refs; absent in older documents. */
+  NflTeam?: string | null;
   Counts: Record<PlayerAwardKey, number>;
   Total: number;
   Entries: PlayerAwardHistoryEntry[];

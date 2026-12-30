@@ -4,7 +4,7 @@ import { of, Subject, throwError } from 'rxjs';
 
 import type { PlayerAwardHistoryReadModel, PlayerAwardKey } from '../../../core/models/player-award-history.models';
 import { parseAwardCatalog } from '../../../core/models/award-catalog.models';
-import type { Player, PlayerIdentitySummary } from '../../../core/models/player.models';
+import type { NFLTeam, Player, PlayerIdentitySummary } from '../../../core/models/player.models';
 import { DataService, type LeagueWithPlayers } from '../../../core/services/data.service';
 import { PlayerAwardsTabComponent } from './player-awards-tab';
 import { ALL_TIME, buildPlayerAwardsView } from './player-awards-view.util';
@@ -22,19 +22,21 @@ const history: PlayerAwardHistoryReadModel = {
     { Season: 2024, Weeks: [1], Players: [{ PlayerID: 'b', Counts: counts(2), Total: 2 }, { PlayerID: 'a', Counts: counts(1), Total: 1 }, { PlayerID: 'c', Counts: counts(1), Total: 1 }] },
     { Season: 2025, Weeks: [1], Players: [{ PlayerID: 'a', Counts: counts(1), Total: 1 }] }
   ],
-  Players: [refs('a', 3), refs('b', 2), refs('gone', 1), refs('c', 0)]
+  Players: [refs('a', 3, { NflTeam: 'KC' }), refs('b', 2), refs('gone', 1), refs('c', 0)]
 };
 
 const current = (id: string): PlayerIdentitySummary => ({ ID: id, Name: `Current ${id}`, Position: 'RB', Picture: 'pic', TeamNFL: { ID: 'KC', Logo: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' } } as unknown as PlayerIdentitySummary);
 
 describe('player awards view', () => {
   it('keeps the generator order, shares ranks by equal totals and prefers the current record', () => {
-    const view = buildPlayerAwardsView(history, [current('a')]);
+    const view = buildPlayerAwardsView(history, [current('a')], null, [{ Abv: 'KC', Logo: 'kc-logo' } as NFLTeam]);
     expect(view.seasons).toEqual(['2025', '2024']);
     const rows = view.rows('2024');
     expect(rows.map(row => [row.playerId, row.rank])).toEqual([['b', 1], ['a', 2], ['c', 2]]);
     expect(rows[1].name).toBe('Current a');
     expect(rows[1].teamAbbr).toBe('KC');
+    expect(rows[1].teamLogo).toBe('kc-logo'); // published team, not the current Players.json team
+    expect(rows[0].teamAbbr).toBeNull();
     expect(rows[0].name).toBe('Ref b');
     expect(rows[0].interactive).toBeTrue(); // published history reference: reduced detail
     expect(rows[1].interactive).toBeTrue();
@@ -56,13 +58,14 @@ describe('player awards view', () => {
 describe('PlayerAwardsTabComponent', () => {
   function create(awards: PlayerAwardHistoryReadModel | null, identitiesFail = false, catalogFail = false) {
     const dataService = jasmine.createSpyObj<DataService>('DataService', [
-      'getLeagueWithPlayers', 'getPlayerIdentitySummaries', 'getPlayerAwardHistory', 'getAwardCatalog'
+      'getLeagueWithPlayers', 'getPlayerIdentitySummaries', 'getPlayerAwardHistory', 'getAwardCatalog', 'getNflTeams'
     ]);
     const fullPlayer = { ...current('a'), Salary: 123 } as Player;
     dataService.getLeagueWithPlayers.and.returnValue(of({ players: [fullPlayer] } as LeagueWithPlayers));
     dataService.getPlayerIdentitySummaries.and.returnValue(identitiesFail
       ? throwError(() => new Error('identities unavailable')) : of([current('a')]));
     dataService.getPlayerAwardHistory.and.returnValue(of(awards));
+    dataService.getNflTeams.and.returnValue(of([{ Abv: 'KC', Logo: 'data:image/gif;base64,R0lGODlhAQABAAAAACw=' } as NFLTeam]));
     dataService.getAwardCatalog.and.returnValue(catalogFail ? throwError(() => new Error('unavailable')) : of(parseAwardCatalog({
       SchemaVersion: 1, Product: 'season-awards', Partition: 'catalog', CatalogRevision: 'test',
       Definitions: [{ DefinitionID: 'bonus-award', Kind: 'award', SubjectKind: 'player', PeriodKind: 'week',

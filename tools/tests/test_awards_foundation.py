@@ -488,6 +488,7 @@ class ScratchPartitionTests(unittest.TestCase):
                     publish, "model_for", return_value="weekly-recap-v2"), patch(
                     "derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo") as resolver:
                 resolver.return_value.resolve.return_value = {}
+                resolver.return_value.profile.return_value = {"Team": "KC"}
                 writer = Writer(root, datetime(2026, 1, 1, tzinfo=timezone.utc))
                 publish.write_award_history(root, w.scope.league, writer)
                 writer.finish()
@@ -495,6 +496,7 @@ class ScratchPartitionTests(unittest.TestCase):
                 actual = json.loads(target.read_text())
                 self.assertEqual({}, actual.pop("LeaderReasons"))  # no names in this resolver fixture
                 actual.pop("Managers", None)  # additive manager rows (C5 P5) are covered in test_awards_v4_manager
+                self.assertEqual({"KC"}, {row.pop("NflTeam") for row in actual["Players"]})  # additive display team from the player refs
                 self.assertEqual(expected, actual)
                 before = target.read_bytes()
                 writer = Writer(root, datetime(2026, 1, 2, tzinfo=timezone.utc))
@@ -538,6 +540,7 @@ class ScratchPartitionTests(unittest.TestCase):
                     publish, "model_for", return_value="weekly-recap-v2"), patch(
                     "derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo") as resolver:
                 resolver.return_value.resolve.return_value = {}
+                resolver.return_value.profile.return_value = {"Team": "KC"}
                 # First fill with a nonempty current prefix and historical ties.
                 complete = history.weekly_history(lineage, {season: doc, current: lagged}, current)
                 put(current_path, lagged)
@@ -552,6 +555,7 @@ class ScratchPartitionTests(unittest.TestCase):
                 actual = json.loads(before)
                 self.assertEqual({}, actual.pop("LeaderReasons"))
                 actual.pop("Managers", None)  # additive manager rows (C5 P5), see test_awards_v4_manager
+                self.assertEqual({"KC"}, {row.pop("NflTeam") for row in actual["Players"]})  # additive display team from the player refs
                 self.assertEqual(expected, actual)
                 self.assertEqual(2, len(actual["Seasons"]))
                 self.assertGreater(sum(p["Total"] for p in actual["Players"]), 0)
@@ -663,6 +667,7 @@ class ScratchPartitionTests(unittest.TestCase):
                                     model_for=lambda *_: "weekly-recap-v2"), \
                      patch("derived_data_lib.league_player_refs_product.PlayerRefsIndex.from_repo") as resolver:
                     resolver.return_value.resolve.return_value = {}
+                    resolver.return_value.profile.return_value = {"Team": "KC"}
 
                     def materialize(scope):
                         return award_materializer.materialize(root, "weekly-awards", scope, league=league,
@@ -697,6 +702,8 @@ class ScratchPartitionTests(unittest.TestCase):
                     result = json.loads(target.read_text())
                     self.assertEqual({}, result.pop("LeaderReasons"))
                     result.pop("Managers", None)  # additive manager rows (C5 P5)
+                    for row in result["Players"]:
+                        row.pop("NflTeam")  # additive display team from the player refs
                     expected = weekly_recaps.player_award_history(
                         {year: candidate(year, source_receipts=True)[1] for year in years}, lambda pid, year: {})
                     self.assertEqual(expected, result)

@@ -119,6 +119,12 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
             return resolver.resolve(pid, year)
 
         document = history.render_player_history(lineage, summary, documents, refs)
+        # Additive display field: latest NFL team from the persisted player refs, the same source as the league record tiles (null stays null).
+        if resolver is None:
+            resolver = PlayerRefsIndex.from_repo(repo_root, league_id)
+        for entry in document.get("Players") or []:
+            canonical = entry.get("CanonicalPlayerID")
+            entry["NflTeam"] = resolver.profile(canonical)["Team"] if canonical else None
         # A partial neutral aggregate is valid evidence for the other writer,
         # but the legacy App contract has no way to disclose partial all-time
         # counts. Validate the entire aggregate first, then hold delivery.

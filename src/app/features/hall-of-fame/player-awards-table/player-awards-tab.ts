@@ -46,8 +46,9 @@ export class PlayerAwardsTabComponent {
         ])];
         return forkJoin({
           players: this.dataService.getPlayerIdentitySummaries(ids).pipe(catchError(() => of([]))),
-          catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null)))
-        }).pipe(map(({ players, catalog }) => ({ view: buildPlayerAwardsView(history, players, catalog) })));
+          catalog: this.dataService.getAwardCatalog().pipe(catchError(() => of(null))),
+          nflTeams: this.dataService.getNflTeams().pipe(catchError(() => of([])))
+        }).pipe(map(({ players, catalog, nflTeams }) => ({ view: buildPlayerAwardsView(history, players, catalog, nflTeams) })));
       }),
       catchError(() => of(null))
     ),
