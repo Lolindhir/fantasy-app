@@ -13,6 +13,8 @@ export interface AwardCatalogDefinition {
   Kind: string;
   SubjectKind: string;
   PeriodKind: string;
+  /** Address of a generic league record in the published league-records product (Group and Key), with its optional value caption. */
+  Record?: { Group: string; Key: string; Caption?: string };
   Display: {
     Name: string;
     Plural: string | null;
@@ -62,6 +64,9 @@ function validDefinition(value: unknown): value is AwardCatalogDefinition {
       || !nonempty(value['SubjectKind']) || !nonempty(value['PeriodKind'])) return false;
   if (value['LegacyPlayerAlias'] !== undefined && (!nonempty(value['LegacyPlayerAlias'])
       || value['Kind'] !== 'award' || value['SubjectKind'] !== 'player' || value['PeriodKind'] !== 'week')) return false;
+  const ref = value['Record'];
+  if (ref !== undefined && (!record(ref) || value['Kind'] !== 'record' || !nonempty(ref['Group']) || !nonempty(ref['Key'])
+      || (ref['Caption'] !== undefined && !nonempty(ref['Caption'])))) return false;
   const display = value['Display'];
   const rules = value['RulePresentations'];
   if (!record(display) || !nonempty(display['Name']) || !nullableText(display['Plural'])

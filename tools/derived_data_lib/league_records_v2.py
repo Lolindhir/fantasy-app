@@ -18,6 +18,27 @@ MODEL_ID = "league-records-v2"
 REGULAR, PLAYOFFS = "Regular", "Playoffs"
 
 
+# Published record keys per group: (unit, better direction, basis). The presentation catalogue (league_awards.catalog)
+# must define every key except the special Biggest Upset layout; tools/tests/test_awards_foundation.py pins that.
+RECORD_SPEC: dict[str, dict[str, tuple[str, str, str]]] = {
+    "League": {
+        "HighestScore": ("points", "high", "team-week"),
+        "BiggestWin": ("points", "high", "winner-margin"),
+        "ClosestWin": ("points", "low", "winner-margin"),
+        "LongestWinStreak": ("games", "high", "team-season"),
+        "BestRecord": ("win-percentage", "high", "team-season"),
+        "MostPointsPerGame": ("points", "high", "team-season"),
+        "MostUpsetWins": ("games", "high", "team-season"),
+        "BiggestUpset": ("probability", "low", "winner-pregame-win-probability"),
+    },
+    "Owners": {"BestLineupEfficiency": ("percent", "high", "team-season")},
+    "Players": {
+        "HighestPlayerScore": ("points", "high", "player-week-starter"),
+        "MostStarterPoints": ("points", "high", "player-season-starter"),
+    },
+}
+
+
 def _num(value: Any) -> bool:
     return type(value) in (int, float) and math.isfinite(value)
 
@@ -252,21 +273,7 @@ def build(league_id: str, expected_seasons: list[int], inputs: Mapping[int, Mapp
 
     records = {
         "BiggestUpset": v1["Records"]["BiggestUpset"],
-        "League": group({
-            "HighestScore": ("points", "high", "team-week"),
-            "BiggestWin": ("points", "high", "winner-margin"),
-            "ClosestWin": ("points", "low", "winner-margin"),
-            "LongestWinStreak": ("games", "high", "team-season"),
-            "BestRecord": ("win-percentage", "high", "team-season"),
-            "MostPointsPerGame": ("points", "high", "team-season"),
-            "MostUpsetWins": ("games", "high", "team-season"),
-            "BiggestUpset": ("probability", "low", "winner-pregame-win-probability"),
-        }),
-        "Owners": group({"BestLineupEfficiency": ("percent", "high", "team-season")}),
-        "Players": group({
-            "HighestPlayerScore": ("points", "high", "player-week-starter"),
-            "MostStarterPoints": ("points", "high", "player-season-starter"),
-        }),
+        **{name: group(spec) for name, spec in RECORD_SPEC.items()},
     }
     return {
         "SchemaVersion": SCHEMA_VERSION, "Product": PRODUCT, "CanonicalLeagueID": league_id, "Model": MODEL_ID,
