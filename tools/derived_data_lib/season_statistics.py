@@ -19,7 +19,7 @@ from team_week_performance_sources import WeekSourceNotReady, resolve_slots_from
 from weekly_lineup_optimizer import ScoredPlayer, maximize_lineup
 
 from .fantasy_game_context import canonical_matchup_facts
-from .historical_pregame_context import debut_source, pregame_context
+from .historical_pregame_context import debut_source, extend_identity_for_byes, pregame_context
 from .historical_pregame import historical_team_projection, raw_matchup_probability
 from .models.registry import get_model
 from .playoff_series import build_playoff_series, real_seeds_from_standings
@@ -274,10 +274,12 @@ def build_weeks(
         except EvidenceGap:
             identity_map = None
         projections = _pwf_projections(repo_root, league_id, season, week) if identity_map is not None else {}
+        context = pregame_context(repo_root, season, week, team_range_model, debuts)
+        identity_map = extend_identity_for_byes(repo_root, season, week, facts, identity_map, context)
         weeks.append({"Week": week, "Games": week_games(
             facts, identity_map, projections, team_range_model, win_prob_model,
             _lineup_slots(season_dir, identity_map), _efficiency_actual(repo_root, league_id, season, week), roster_by_team,
-            pregame_context(repo_root, season, week, team_range_model, debuts),
+            context,
         )})
     return weeks
 

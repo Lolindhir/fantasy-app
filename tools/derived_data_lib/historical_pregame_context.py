@@ -49,3 +49,40 @@ def pregame_context(
         return None
     priors = debuts.priors(season, week, int(team_range_model.ROOKIE_PRIOR_MIN_GAMES)) if debuts is not None else {}
     return {"ByeTeams": bye_teams(repo_root, season, week), "RookiePriors": priors}
+
+
+def extend_identity_for_byes(
+    repo_root: Path, season: int, week: int, facts: list[dict[str, Any]], identity_map: dict[str, dict[str, dict[str, str]]] | None,
+    context: dict[str, Any] | None,
+) -> dict[str, dict[str, dict[str, str]]] | None:
+    """Identity map plus starters without a weekly-roster row whose NFL team has a bye (resolved from the latest earlier roster of the season).
+
+    Only with a pregame context. A starter stays unresolved unless an earlier roster names his team and that team is a bye team this week.
+    """
+    if context is None or identity_map is None or not context.get("ByeTeams"):
+        return identity_map
+    from .historical_pregame_inputs import EvidenceGap, _weekly_roster_rows, roster_identity_map
+
+    by_canonical, by_player = dict(identity_map["ByCanonical"]), dict(identity_map["ByPlayer"])
+    for matchup in facts:
+        for team in matchup["Teams"]:
+            for player in team["Players"]:
+                if not player["IsStarter"]:
+                    continue
+                player_id, canonical_id = _text(player["PlayerID"]), _text(player.get("CanonicalPlayerID"))
+                if (canonical_id and canonical_id in by_canonical) or (player_id and player_id in by_player):
+                    continue
+                for earlier in range(week - 1, 0, -1):
+                    try:
+                        earlier_map = roster_identity_map(_weekly_roster_rows(repo_root, season, earlier))
+                    except EvidenceGap:
+                        continue
+                    identity = (earlier_map["ByCanonical"].get(canonical_id) if canonical_id else None) or earlier_map["ByPlayer"].get(player_id)
+                    if identity is None:
+                        continue
+                    if identity.get("TeamAbbr", "").upper() in context["ByeTeams"] and identity.get("Position"):
+                        if identity.get("CanonicalPlayerID"):
+                            by_canonical[identity["CanonicalPlayerID"]] = identity
+                        by_player[player_id] = {**identity, "PlayerID": player_id}
+                    break
+    return {"ByCanonical": by_canonical, "ByPlayer": by_player}

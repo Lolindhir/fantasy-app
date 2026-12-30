@@ -69,10 +69,16 @@ class DebutObservations:
             if not (stats.exists() and snaps.exists()):
                 self._weeks[key] = []
             else:
-                observed, _ = build_scored_played_games(
-                    self.repo_root, season=season, scoring=self.scoring, first_week=week, last_week=week
-                )
-                self._weeks[key] = observed[week]
+                try:
+                    observed, _ = build_scored_played_games(
+                        self.repo_root, season=season, scoring=self.scoring, first_week=week, last_week=week
+                    )
+                    self._weeks[key] = observed[week]
+                except ValueError as error:
+                    # A partition that is not finalized yet (running season) is no evidence; fewer debut games, never a guess.
+                    if "not finalized" not in str(error):
+                        raise
+                    self._weeks[key] = []
         return self._weeks[key]
 
     def before(self, season: int, week: int) -> list[dict[str, Any]]:
