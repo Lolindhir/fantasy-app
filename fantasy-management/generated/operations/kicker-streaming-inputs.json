@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "dataset_id": "kicker-streaming-inputs",
-  "generated_at": "2026-12-29T04:22:32.880184Z",
-  "input_fingerprint": "efb8adfab675ec9626da76e82164a3ba688e96fc5ff46fc897b3e01fe534e1a7",
+  "generated_at": "2026-12-30T04:22:50.302277Z",
+  "input_fingerprint": "83d63de56b03eff387375e30f212aafdec04ab49feea86902abd521ccffe20f1",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants"
@@ -90,7 +90,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -111,9 +111,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -155,7 +155,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -165,25 +165,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 9,
-            "percentile": 75.76,
+            "rank": 7,
+            "percentile": 82.35,
             "games_played": 2,
             "fgm": 4,
             "fga": 5,
             "longest_field_goal": null,
             "fg_1_19_made": 0.036,
             "fg_1_19_attempts": 0.036,
-            "fg_20_29_made": 0.998,
+            "fg_20_29_made": 0.999,
             "fg_20_29_attempts": 1.04,
             "fg_30_39_made": 1.18,
             "fg_30_39_attempts": 1.2,
             "fg_40_49_made": 1.15,
             "fg_40_49_attempts": 1.28,
-            "fg_50_plus_made": 0.771,
-            "fg_50_plus_attempts": 0.771,
+            "fg_50_plus_made": 0.772,
+            "fg_50_plus_attempts": 0.772,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 18.542,
+            "projected_fantasy_points": 18.544,
             "projected_fantasy_points_per_game": 9.3,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -193,7 +193,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -203,8 +203,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 84.66,
-          "percentile_spread": 17.79,
+          "consensus_percentile": 87.95,
+          "percentile_spread": 11.2,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -212,35 +212,35 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
-        "coverage_status": "not_listed_in_current_union",
-        "listed": false,
+        "coverage_status": "listed_in_current_union",
+        "listed": true,
         "add": {
           "status": "not_listed",
           "rank": null,
           "count": null
         },
         "drop": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
+          "status": "listed",
+          "rank": 90,
+          "count": 14048
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 20.097,
-          "points_max": 20.868,
-          "provider_projected_fantasy_points": 18.542,
+          "points_min": 20.105,
+          "points_max": 20.877,
+          "provider_projected_fantasy_points": 18.544,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -250,10 +250,10 @@
               "points": 0.108
             },
             "20_29": {
-              "made": 0.998,
+              "made": 0.999,
               "attempts": 1.04,
-              "misses": 0.04200000000000004,
-              "points": 2.994
+              "misses": 0.041000000000000036,
+              "points": 2.997
             },
             "30_39": {
               "made": 1.18,
@@ -268,11 +268,11 @@
               "points": 4.6
             },
             "50_plus": {
-              "made": 0.771,
-              "attempts": 0.771,
+              "made": 0.772,
+              "attempts": 0.772,
               "misses": 0.0,
-              "points_min": 3.855,
-              "points_max": 4.626,
+              "points_min": 3.86,
+              "points_max": 4.632,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -348,7 +348,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -369,9 +369,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -413,7 +413,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -423,25 +423,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 25,
-            "percentile": 27.27,
+            "rank": 24,
+            "percentile": 32.35,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.027,
             "fg_1_19_attempts": 0.027,
-            "fg_20_29_made": 0.736,
-            "fg_20_29_attempts": 0.744,
-            "fg_30_39_made": 1.22,
+            "fg_20_29_made": 0.735,
+            "fg_20_29_attempts": 0.743,
+            "fg_30_39_made": 1.21,
             "fg_30_39_attempts": 1.23,
             "fg_40_49_made": 1.03,
             "fg_40_49_attempts": 1.23,
-            "fg_50_plus_made": 0.468,
-            "fg_50_plus_attempts": 0.468,
+            "fg_50_plus_made": 0.467,
+            "fg_50_plus_attempts": 0.467,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 14.936,
+            "projected_fantasy_points": 14.934,
             "projected_fantasy_points_per_game": 7.5,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -451,7 +451,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -461,8 +461,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 13.63,
-          "percentile_spread": 27.27,
+          "consensus_percentile": 16.18,
+          "percentile_spread": 32.35,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -470,21 +470,21 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
-        "coverage_status": "not_listed_in_current_union",
-        "listed": false,
+        "coverage_status": "listed_in_current_union",
+        "listed": true,
         "add": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
+          "status": "listed",
+          "rank": 81,
+          "count": 6604
         },
         "drop": {
           "status": "not_listed",
@@ -496,9 +496,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 17.409,
-          "points_max": 17.877,
-          "provider_projected_fantasy_points": 14.936,
+          "points_min": 17.371,
+          "points_max": 17.838,
+          "provider_projected_fantasy_points": 14.934,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -508,16 +508,16 @@
               "points": 0.081
             },
             "20_29": {
-              "made": 0.736,
-              "attempts": 0.744,
+              "made": 0.735,
+              "attempts": 0.743,
               "misses": 0.008000000000000007,
-              "points": 2.208
+              "points": 2.205
             },
             "30_39": {
-              "made": 1.22,
+              "made": 1.21,
               "attempts": 1.23,
-              "misses": 0.010000000000000009,
-              "points": 3.66
+              "misses": 0.020000000000000018,
+              "points": 3.63
             },
             "40_49": {
               "made": 1.03,
@@ -526,11 +526,11 @@
               "points": 4.12
             },
             "50_plus": {
-              "made": 0.468,
-              "attempts": 0.468,
+              "made": 0.467,
+              "attempts": 0.467,
               "misses": 0.0,
-              "points_min": 2.34,
-              "points_max": 2.808,
+              "points_min": 2.335,
+              "points_max": 2.802,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -606,7 +606,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -627,9 +627,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -671,7 +671,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -681,25 +681,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "canonical_identity_alias_normalized_name_position",
-            "rank": 24,
-            "percentile": 30.3,
+            "rank": 20,
+            "percentile": 44.12,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.046,
-            "fg_1_19_attempts": 0.046,
-            "fg_20_29_made": 0.688,
-            "fg_20_29_attempts": 0.695,
-            "fg_30_39_made": 1.15,
-            "fg_30_39_attempts": 1.29,
-            "fg_40_49_made": 0.85,
-            "fg_40_49_attempts": 1.2,
-            "fg_50_plus_made": 0.531,
-            "fg_50_plus_attempts": 0.531,
+            "fg_1_19_made": 0.047,
+            "fg_1_19_attempts": 0.047,
+            "fg_20_29_made": 0.703,
+            "fg_20_29_attempts": 0.71,
+            "fg_30_39_made": 1.18,
+            "fg_30_39_attempts": 1.32,
+            "fg_40_49_made": 0.87,
+            "fg_40_49_attempts": 1.22,
+            "fg_50_plus_made": 0.543,
+            "fg_50_plus_attempts": 0.543,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 15.062,
+            "projected_fantasy_points": 15.086,
             "projected_fantasy_points_per_game": 7.5,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -709,7 +709,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -719,8 +719,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 40.95,
-          "percentile_spread": 21.31,
+          "consensus_percentile": 47.86,
+          "percentile_spread": 7.49,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -728,12 +728,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -754,41 +754,41 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 16.707,
-          "points_max": 17.238,
-          "provider_projected_fantasy_points": 15.062,
+          "points_min": 16.985,
+          "points_max": 17.528,
+          "provider_projected_fantasy_points": 15.086,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.046,
-              "attempts": 0.046,
+              "made": 0.047,
+              "attempts": 0.047,
               "misses": 0.0,
-              "points": 0.138
+              "points": 0.141
             },
             "20_29": {
-              "made": 0.688,
-              "attempts": 0.695,
+              "made": 0.703,
+              "attempts": 0.71,
               "misses": 0.007000000000000006,
-              "points": 2.064
+              "points": 2.109
             },
             "30_39": {
-              "made": 1.15,
-              "attempts": 1.29,
+              "made": 1.18,
+              "attempts": 1.32,
               "misses": 0.14000000000000012,
-              "points": 3.45
+              "points": 3.54
             },
             "40_49": {
-              "made": 0.85,
-              "attempts": 1.2,
+              "made": 0.87,
+              "attempts": 1.22,
               "misses": 0.35,
-              "points": 3.4
+              "points": 3.48
             },
             "50_plus": {
-              "made": 0.531,
-              "attempts": 0.531,
+              "made": 0.543,
+              "attempts": 0.543,
               "misses": 0.0,
-              "points_min": 2.655,
-              "points_max": 3.186,
+              "points_min": 2.715,
+              "points_max": 3.258,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -864,7 +864,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -885,9 +885,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -929,7 +929,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -939,26 +939,26 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 2,
-            "percentile": 96.97,
-            "games_played": 3,
-            "fgm": 5,
-            "fga": 6,
+            "rank": 35,
+            "percentile": 0.0,
+            "games_played": 2,
+            "fgm": 0,
+            "fga": 0,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.049,
-            "fg_1_19_attempts": 0.05,
-            "fg_20_29_made": 1.55,
-            "fg_20_29_attempts": 1.59,
-            "fg_30_39_made": 1.8,
-            "fg_30_39_attempts": 1.97,
-            "fg_40_49_made": 1.39,
-            "fg_40_49_attempts": 1.89,
-            "fg_50_plus_made": 0.457,
-            "fg_50_plus_attempts": 0.457,
-            "xpm": 8,
-            "xpa": 8,
-            "projected_fantasy_points": 23.914,
-            "projected_fantasy_points_per_game": 8,
+            "fg_1_19_made": 0,
+            "fg_1_19_attempts": 0,
+            "fg_20_29_made": 0,
+            "fg_20_29_attempts": 0,
+            "fg_30_39_made": 0,
+            "fg_30_39_attempts": 0,
+            "fg_40_49_made": 0,
+            "fg_40_49_attempts": 0,
+            "fg_50_plus_made": 0,
+            "fg_50_plus_attempts": 0,
+            "xpm": 0,
+            "xpa": 0,
+            "projected_fantasy_points": 0,
+            "projected_fantasy_points_per_game": 0,
             "league_scoring": {
               "status": "position_specific_elsewhere",
               "core_points": null,
@@ -967,7 +967,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -977,7 +977,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 96.97,
+          "consensus_percentile": 0.0,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -986,21 +986,21 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
-        "coverage_status": "listed_in_current_union",
-        "listed": true,
+        "coverage_status": "not_listed_in_current_union",
+        "listed": false,
         "add": {
-          "status": "listed",
-          "rank": 82,
-          "count": 2121
+          "status": "not_listed",
+          "rank": null,
+          "count": null
         },
         "drop": {
           "status": "not_listed",
@@ -1011,49 +1011,49 @@
       },
       "league_scoring_projection": {
         "cbs_sports": {
-          "status": "bounded",
-          "points_min": 26.042,
-          "points_max": 26.499,
-          "provider_projected_fantasy_points": 23.914,
-          "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
+          "status": "exact",
+          "points_min": 0.0,
+          "points_max": 0.0,
+          "provider_projected_fantasy_points": 0.0,
+          "reason": "Available CBS distance buckets map exactly to current league scoring",
           "components": {
             "1_19": {
-              "made": 0.049,
-              "attempts": 0.05,
-              "misses": 0.0010000000000000009,
-              "points": 0.147
+              "made": 0.0,
+              "attempts": 0.0,
+              "misses": 0.0,
+              "points": 0.0
             },
             "20_29": {
-              "made": 1.55,
-              "attempts": 1.59,
-              "misses": 0.040000000000000036,
-              "points": 4.65
+              "made": 0.0,
+              "attempts": 0.0,
+              "misses": 0.0,
+              "points": 0.0
             },
             "30_39": {
-              "made": 1.8,
-              "attempts": 1.97,
-              "misses": 0.16999999999999993,
-              "points": 5.4
+              "made": 0.0,
+              "attempts": 0.0,
+              "misses": 0.0,
+              "points": 0.0
             },
             "40_49": {
-              "made": 1.39,
-              "attempts": 1.89,
-              "misses": 0.5,
-              "points": 5.56
+              "made": 0.0,
+              "attempts": 0.0,
+              "misses": 0.0,
+              "points": 0.0
             },
             "50_plus": {
-              "made": 0.457,
-              "attempts": 0.457,
+              "made": 0.0,
+              "attempts": 0.0,
               "misses": 0.0,
-              "points_min": 2.285,
-              "points_max": 2.742,
+              "points_min": 0.0,
+              "points_max": 0.0,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
-              "made": 8.0,
-              "attempts": 8.0,
+              "made": 0.0,
+              "attempts": 0.0,
               "misses": 0.0,
-              "points": 8.0
+              "points": 0.0
             }
           }
         },
@@ -1108,7 +1108,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -1129,9 +1129,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -1173,7 +1173,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -1211,7 +1211,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -1230,12 +1230,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -1327,7 +1327,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -1348,9 +1348,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -1392,7 +1392,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -1402,25 +1402,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 23,
-            "percentile": 33.33,
+            "rank": 22,
+            "percentile": 38.24,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.025,
             "fg_1_19_attempts": 0.025,
-            "fg_20_29_made": 0.693,
-            "fg_20_29_attempts": 0.77,
-            "fg_30_39_made": 0.916,
-            "fg_30_39_attempts": 0.935,
+            "fg_20_29_made": 0.69,
+            "fg_20_29_attempts": 0.767,
+            "fg_30_39_made": 0.913,
+            "fg_30_39_attempts": 0.932,
             "fg_40_49_made": 1.07,
             "fg_40_49_attempts": 1.31,
-            "fg_50_plus_made": 0.535,
-            "fg_50_plus_attempts": 0.535,
+            "fg_50_plus_made": 0.532,
+            "fg_50_plus_attempts": 0.532,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 15.07,
+            "projected_fantasy_points": 15.064,
             "projected_fantasy_points_per_game": 7.5,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -1430,7 +1430,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -1440,8 +1440,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 45.7,
-          "percentile_spread": 24.73,
+          "consensus_percentile": 48.15,
+          "percentile_spread": 19.82,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -1449,12 +1449,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -1467,17 +1467,17 @@
         },
         "drop": {
           "status": "listed",
-          "rank": 89,
-          "count": 3073
+          "rank": 81,
+          "count": 16044
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 16.857,
-          "points_max": 17.392,
-          "provider_projected_fantasy_points": 15.07,
+          "points_min": 16.824,
+          "points_max": 17.356,
+          "provider_projected_fantasy_points": 15.064,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -1487,16 +1487,16 @@
               "points": 0.075
             },
             "20_29": {
-              "made": 0.693,
-              "attempts": 0.77,
+              "made": 0.69,
+              "attempts": 0.767,
               "misses": 0.07700000000000007,
-              "points": 2.079
+              "points": 2.07
             },
             "30_39": {
-              "made": 0.916,
-              "attempts": 0.935,
+              "made": 0.913,
+              "attempts": 0.932,
               "misses": 0.019000000000000017,
-              "points": 2.748
+              "points": 2.739
             },
             "40_49": {
               "made": 1.07,
@@ -1505,11 +1505,11 @@
               "points": 4.28
             },
             "50_plus": {
-              "made": 0.535,
-              "attempts": 0.535,
+              "made": 0.532,
+              "attempts": 0.532,
               "misses": 0.0,
-              "points_min": 2.675,
-              "points_max": 3.21,
+              "points_min": 2.66,
+              "points_max": 3.192,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -1585,7 +1585,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -1606,9 +1606,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -1650,7 +1650,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -1660,25 +1660,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 5,
-            "percentile": 87.88,
+            "rank": 2,
+            "percentile": 97.06,
             "games_played": 2,
             "fgm": 4,
             "fga": 5,
             "longest_field_goal": null,
             "fg_1_19_made": 0.035,
             "fg_1_19_attempts": 0.035,
-            "fg_20_29_made": 0.966,
-            "fg_20_29_attempts": 0.976,
-            "fg_30_39_made": 1.16,
-            "fg_30_39_attempts": 1.17,
-            "fg_40_49_made": 1.39,
-            "fg_40_49_attempts": 1.54,
-            "fg_50_plus_made": 0.747,
-            "fg_50_plus_attempts": 0.747,
+            "fg_20_29_made": 0.953,
+            "fg_20_29_attempts": 0.963,
+            "fg_30_39_made": 1.14,
+            "fg_30_39_attempts": 1.15,
+            "fg_40_49_made": 1.37,
+            "fg_40_49_attempts": 1.52,
+            "fg_50_plus_made": 0.736,
+            "fg_50_plus_attempts": 0.736,
             "xpm": 6,
             "xpa": 7,
-            "projected_fantasy_points": 19.494,
+            "projected_fantasy_points": 19.472,
             "projected_fantasy_points_per_game": 9.7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -1688,7 +1688,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -1698,8 +1698,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 77.81,
-          "percentile_spread": 20.14,
+          "consensus_percentile": 82.4,
+          "percentile_spread": 29.32,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -1707,12 +1707,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -1733,9 +1733,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 20.778,
-          "points_max": 21.525,
-          "provider_projected_fantasy_points": 19.494,
+          "points_min": 20.544,
+          "points_max": 21.28,
+          "provider_projected_fantasy_points": 19.472,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -1745,29 +1745,29 @@
               "points": 0.105
             },
             "20_29": {
-              "made": 0.966,
-              "attempts": 0.976,
+              "made": 0.953,
+              "attempts": 0.963,
               "misses": 0.010000000000000009,
-              "points": 2.898
+              "points": 2.859
             },
             "30_39": {
-              "made": 1.16,
-              "attempts": 1.17,
+              "made": 1.14,
+              "attempts": 1.15,
               "misses": 0.010000000000000009,
-              "points": 3.48
+              "points": 3.42
             },
             "40_49": {
-              "made": 1.39,
-              "attempts": 1.54,
-              "misses": 0.15000000000000013,
-              "points": 5.56
+              "made": 1.37,
+              "attempts": 1.52,
+              "misses": 0.1499999999999999,
+              "points": 5.48
             },
             "50_plus": {
-              "made": 0.747,
-              "attempts": 0.747,
+              "made": 0.736,
+              "attempts": 0.736,
               "misses": 0.0,
-              "points_min": 3.735,
-              "points_max": 4.482,
+              "points_min": 3.68,
+              "points_max": 4.416,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -1843,7 +1843,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -1864,9 +1864,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -1908,7 +1908,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -1918,26 +1918,26 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 18,
-            "percentile": 48.48,
+            "rank": 13,
+            "percentile": 64.71,
             "games_played": 2,
             "fgm": 4,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.028,
             "fg_1_19_attempts": 0.028,
-            "fg_20_29_made": 0.886,
-            "fg_20_29_attempts": 0.972,
+            "fg_20_29_made": 0.881,
+            "fg_20_29_attempts": 0.967,
             "fg_30_39_made": 1.09,
             "fg_30_39_attempts": 1.11,
             "fg_40_49_made": 1.11,
             "fg_40_49_attempts": 1.23,
-            "fg_50_plus_made": 0.434,
-            "fg_50_plus_attempts": 0.434,
-            "xpm": 4,
+            "fg_50_plus_made": 0.432,
+            "fg_50_plus_attempts": 0.432,
+            "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 16.868,
-            "projected_fantasy_points_per_game": 8.4,
+            "projected_fantasy_points": 17.864,
+            "projected_fantasy_points_per_game": 8.9,
             "league_scoring": {
               "status": "position_specific_elsewhere",
               "core_points": null,
@@ -1946,7 +1946,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -1956,8 +1956,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 37.14,
-          "percentile_spread": 22.67,
+          "consensus_percentile": 45.26,
+          "percentile_spread": 38.9,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -1965,12 +1965,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -1991,9 +1991,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 15.622,
-          "points_max": 16.056,
-          "provider_projected_fantasy_points": 16.868,
+          "points_min": 17.597,
+          "points_max": 18.029,
+          "provider_projected_fantasy_points": 17.864,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -2003,10 +2003,10 @@
               "points": 0.084
             },
             "20_29": {
-              "made": 0.886,
-              "attempts": 0.972,
+              "made": 0.881,
+              "attempts": 0.967,
               "misses": 0.08599999999999997,
-              "points": 2.658
+              "points": 2.643
             },
             "30_39": {
               "made": 1.09,
@@ -2021,18 +2021,18 @@
               "points": 4.44
             },
             "50_plus": {
-              "made": 0.434,
-              "attempts": 0.434,
+              "made": 0.432,
+              "attempts": 0.432,
               "misses": 0.0,
-              "points_min": 2.17,
-              "points_max": 2.604,
+              "points_min": 2.16,
+              "points_max": 2.592,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
-              "made": 4.0,
+              "made": 5.0,
               "attempts": 5.0,
-              "misses": 1.0,
-              "points": 3.0
+              "misses": 0.0,
+              "points": 5.0
             }
           }
         },
@@ -2101,7 +2101,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -2122,9 +2122,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -2166,7 +2166,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -2176,25 +2176,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 22,
-            "percentile": 36.36,
+            "rank": 21,
+            "percentile": 41.18,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.025,
-            "fg_1_19_attempts": 0.025,
-            "fg_20_29_made": 1.01,
-            "fg_20_29_attempts": 1.02,
-            "fg_30_39_made": 0.82,
-            "fg_30_39_attempts": 0.976,
-            "fg_40_49_made": 0.942,
-            "fg_40_49_attempts": 1.23,
-            "fg_50_plus_made": 0.536,
-            "fg_50_plus_attempts": 0.536,
+            "fg_1_19_made": 0.026,
+            "fg_1_19_attempts": 0.026,
+            "fg_20_29_made": 1.02,
+            "fg_20_29_attempts": 1.03,
+            "fg_30_39_made": 0.83,
+            "fg_30_39_attempts": 0.988,
+            "fg_40_49_made": 0.953,
+            "fg_40_49_attempts": 1.24,
+            "fg_50_plus_made": 0.543,
+            "fg_50_plus_attempts": 0.543,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 15.072,
+            "projected_fantasy_points": 15.086,
             "projected_fantasy_points_per_game": 7.5,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -2204,7 +2204,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -2214,7 +2214,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 36.36,
+          "consensus_percentile": 41.18,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -2223,12 +2223,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -2236,54 +2236,54 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 56,
-          "count": 3912
+          "rank": 54,
+          "count": 14048
         },
         "drop": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
+          "status": "listed",
+          "rank": 83,
+          "count": 15640
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 17.013,
-          "points_max": 17.549,
-          "provider_projected_fantasy_points": 15.072,
+          "points_min": 17.155,
+          "points_max": 17.698,
+          "provider_projected_fantasy_points": 15.086,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.025,
-              "attempts": 0.025,
+              "made": 0.026,
+              "attempts": 0.026,
               "misses": 0.0,
-              "points": 0.075
+              "points": 0.078
             },
             "20_29": {
-              "made": 1.01,
-              "attempts": 1.02,
+              "made": 1.02,
+              "attempts": 1.03,
               "misses": 0.010000000000000009,
-              "points": 3.03
+              "points": 3.06
             },
             "30_39": {
-              "made": 0.82,
-              "attempts": 0.976,
-              "misses": 0.15600000000000003,
-              "points": 2.46
+              "made": 0.83,
+              "attempts": 0.988,
+              "misses": 0.15800000000000003,
+              "points": 2.49
             },
             "40_49": {
-              "made": 0.942,
-              "attempts": 1.23,
-              "misses": 0.28800000000000003,
-              "points": 3.768
+              "made": 0.953,
+              "attempts": 1.24,
+              "misses": 0.28700000000000003,
+              "points": 3.812
             },
             "50_plus": {
-              "made": 0.536,
-              "attempts": 0.536,
+              "made": 0.543,
+              "attempts": 0.543,
               "misses": 0.0,
-              "points_min": 2.68,
-              "points_max": 3.216,
+              "points_min": 2.715,
+              "points_max": 3.258,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -2345,7 +2345,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -2366,9 +2366,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -2410,7 +2410,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -2421,24 +2421,24 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 32,
-            "percentile": 6.06,
+            "percentile": 8.82,
             "games_played": 2,
             "fgm": 3,
-            "fga": 4,
+            "fga": 3,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.025,
-            "fg_1_19_attempts": 0.025,
-            "fg_20_29_made": 0.936,
-            "fg_20_29_attempts": 0.945,
-            "fg_30_39_made": 0.817,
-            "fg_30_39_attempts": 0.827,
-            "fg_40_49_made": 0.722,
-            "fg_40_49_attempts": 0.829,
-            "fg_50_plus_made": 0.534,
-            "fg_50_plus_attempts": 0.534,
+            "fg_1_19_made": 0.023,
+            "fg_1_19_attempts": 0.023,
+            "fg_20_29_made": 0.872,
+            "fg_20_29_attempts": 0.881,
+            "fg_30_39_made": 0.761,
+            "fg_30_39_attempts": 0.77,
+            "fg_40_49_made": 0.673,
+            "fg_40_49_attempts": 0.772,
+            "fg_50_plus_made": 0.497,
+            "fg_50_plus_attempts": 0.497,
             "xpm": 3,
-            "xpa": 4,
-            "projected_fantasy_points": 13.068,
+            "xpa": 3,
+            "projected_fantasy_points": 12.994,
             "projected_fantasy_points_per_game": 6.5,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -2448,7 +2448,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -2458,8 +2458,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 22.39,
-          "percentile_spread": 32.65,
+          "consensus_percentile": 23.77,
+          "percentile_spread": 29.89,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -2467,12 +2467,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -2493,48 +2493,48 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 12.892,
-          "points_max": 13.426,
-          "provider_projected_fantasy_points": 13.068,
+          "points_min": 13.145,
+          "points_max": 13.642,
+          "provider_projected_fantasy_points": 12.994,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.025,
-              "attempts": 0.025,
+              "made": 0.023,
+              "attempts": 0.023,
               "misses": 0.0,
-              "points": 0.075
+              "points": 0.069
             },
             "20_29": {
-              "made": 0.936,
-              "attempts": 0.945,
-              "misses": 0.008999999999999897,
-              "points": 2.808
+              "made": 0.872,
+              "attempts": 0.881,
+              "misses": 0.009000000000000008,
+              "points": 2.616
             },
             "30_39": {
-              "made": 0.817,
-              "attempts": 0.827,
-              "misses": 0.010000000000000009,
-              "points": 2.451
+              "made": 0.761,
+              "attempts": 0.77,
+              "misses": 0.009000000000000008,
+              "points": 2.283
             },
             "40_49": {
-              "made": 0.722,
-              "attempts": 0.829,
-              "misses": 0.10699999999999998,
-              "points": 2.888
+              "made": 0.673,
+              "attempts": 0.772,
+              "misses": 0.09899999999999998,
+              "points": 2.692
             },
             "50_plus": {
-              "made": 0.534,
-              "attempts": 0.534,
+              "made": 0.497,
+              "attempts": 0.497,
               "misses": 0.0,
-              "points_min": 2.67,
-              "points_max": 3.204,
+              "points_min": 2.485,
+              "points_max": 2.982,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
               "made": 3.0,
-              "attempts": 4.0,
-              "misses": 1.0,
-              "points": 2.0
+              "attempts": 3.0,
+              "misses": 0.0,
+              "points": 3.0
             }
           }
         },
@@ -2603,7 +2603,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -2624,9 +2624,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -2668,36 +2668,36 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
           "cbs_sports": {
             "source_id": "cbs-sports-redraft-kicker-preseason",
-            "coverage_status": "not_listed",
+            "coverage_status": "listed",
             "applicable": true,
-            "listed": false,
-            "join_method": "missing",
-            "rank": null,
-            "percentile": null,
-            "games_played": null,
-            "fgm": null,
-            "fga": null,
+            "listed": true,
+            "join_method": "normalized_name_position",
+            "rank": 9,
+            "percentile": 76.47,
+            "games_played": 2,
+            "fgm": 4,
+            "fga": 5,
             "longest_field_goal": null,
-            "fg_1_19_made": null,
-            "fg_1_19_attempts": null,
-            "fg_20_29_made": null,
-            "fg_20_29_attempts": null,
-            "fg_30_39_made": null,
-            "fg_30_39_attempts": null,
-            "fg_40_49_made": null,
-            "fg_40_49_attempts": null,
-            "fg_50_plus_made": null,
-            "fg_50_plus_attempts": null,
-            "xpm": null,
-            "xpa": null,
-            "projected_fantasy_points": null,
-            "projected_fantasy_points_per_game": null,
+            "fg_1_19_made": 0.031,
+            "fg_1_19_attempts": 0.032,
+            "fg_20_29_made": 0.866,
+            "fg_20_29_attempts": 0.874,
+            "fg_30_39_made": 1.31,
+            "fg_30_39_attempts": 1.56,
+            "fg_40_49_made": 0.905,
+            "fg_40_49_attempts": 1.35,
+            "fg_50_plus_made": 0.669,
+            "fg_50_plus_attempts": 0.669,
+            "xpm": 5,
+            "xpa": 6,
+            "projected_fantasy_points": 18.338,
+            "projected_fantasy_points_per_game": 9.2,
             "league_scoring": {
               "status": "position_specific_elsewhere",
               "core_points": null,
@@ -2706,7 +2706,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -2715,9 +2715,9 @@
         },
         "summary": {
           "applicable_provider_count": 2,
-          "listed_provider_count": 1,
-          "consensus_percentile": 29.03,
-          "percentile_spread": null,
+          "listed_provider_count": 2,
+          "consensus_percentile": 52.75,
+          "percentile_spread": 47.44,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -2725,12 +2725,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -2750,12 +2750,51 @@
       },
       "league_scoring_projection": {
         "cbs_sports": {
-          "status": "not_available",
-          "points_min": null,
-          "points_max": null,
-          "provider_projected_fantasy_points": null,
-          "reason": "CBS Sports projection not listed for this player",
-          "components": {}
+          "status": "bounded",
+          "points_min": 17.586,
+          "points_max": 18.255,
+          "provider_projected_fantasy_points": 18.338,
+          "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
+          "components": {
+            "1_19": {
+              "made": 0.031,
+              "attempts": 0.032,
+              "misses": 0.0010000000000000009,
+              "points": 0.093
+            },
+            "20_29": {
+              "made": 0.866,
+              "attempts": 0.874,
+              "misses": 0.008000000000000007,
+              "points": 2.598
+            },
+            "30_39": {
+              "made": 1.31,
+              "attempts": 1.56,
+              "misses": 0.25,
+              "points": 3.93
+            },
+            "40_49": {
+              "made": 0.905,
+              "attempts": 1.35,
+              "misses": 0.44500000000000006,
+              "points": 3.62
+            },
+            "50_plus": {
+              "made": 0.669,
+              "attempts": 0.669,
+              "misses": 0.0,
+              "points_min": 3.345,
+              "points_max": 4.014,
+              "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
+            },
+            "extra_points": {
+              "made": 5.0,
+              "attempts": 6.0,
+              "misses": 1.0,
+              "points": 4.0
+            }
+          }
         },
         "fftoday": {
           "status": "bounded",
@@ -2822,7 +2861,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -2843,9 +2882,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -2887,7 +2926,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -2925,7 +2964,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -2944,12 +2983,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -3041,7 +3080,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -3062,9 +3101,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -3106,7 +3145,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -3116,25 +3155,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 7,
-            "percentile": 81.82,
+            "rank": 4,
+            "percentile": 91.18,
             "games_played": 2,
             "fgm": 4,
             "fga": 5,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.031,
-            "fg_1_19_attempts": 0.031,
-            "fg_20_29_made": 1.24,
-            "fg_20_29_attempts": 1.25,
-            "fg_30_39_made": 1.01,
-            "fg_30_39_attempts": 1.03,
-            "fg_40_49_made": 0.889,
-            "fg_40_49_attempts": 1.22,
-            "fg_50_plus_made": 0.657,
-            "fg_50_plus_attempts": 0.657,
+            "fg_1_19_made": 0.032,
+            "fg_1_19_attempts": 0.032,
+            "fg_20_29_made": 1.26,
+            "fg_20_29_attempts": 1.27,
+            "fg_30_39_made": 1.03,
+            "fg_30_39_attempts": 1.05,
+            "fg_40_49_made": 0.907,
+            "fg_40_49_attempts": 1.25,
+            "fg_50_plus_made": 0.671,
+            "fg_50_plus_attempts": 0.671,
             "xpm": 6,
             "xpa": 7,
-            "projected_fantasy_points": 19.314,
+            "projected_fantasy_points": 19.342,
             "projected_fantasy_points_per_game": 9.7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -3144,7 +3183,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -3154,8 +3193,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 79.62,
-          "percentile_spread": 4.4,
+          "consensus_percentile": 84.3,
+          "percentile_spread": 13.76,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -3163,12 +3202,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -3176,8 +3215,8 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 94,
-          "count": 1659
+          "rank": 57,
+          "count": 13047
         },
         "drop": {
           "status": "not_listed",
@@ -3189,41 +3228,41 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 18.684,
-          "points_max": 19.341,
-          "provider_projected_fantasy_points": 19.314,
+          "points_min": 18.949,
+          "points_max": 19.62,
+          "provider_projected_fantasy_points": 19.342,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.031,
-              "attempts": 0.031,
+              "made": 0.032,
+              "attempts": 0.032,
               "misses": 0.0,
-              "points": 0.093
+              "points": 0.096
             },
             "20_29": {
-              "made": 1.24,
-              "attempts": 1.25,
+              "made": 1.26,
+              "attempts": 1.27,
               "misses": 0.010000000000000009,
-              "points": 3.72
+              "points": 3.78
             },
             "30_39": {
-              "made": 1.01,
-              "attempts": 1.03,
+              "made": 1.03,
+              "attempts": 1.05,
               "misses": 0.020000000000000018,
-              "points": 3.03
+              "points": 3.09
             },
             "40_49": {
-              "made": 0.889,
-              "attempts": 1.22,
-              "misses": 0.33099999999999996,
-              "points": 3.556
+              "made": 0.907,
+              "attempts": 1.25,
+              "misses": 0.34299999999999997,
+              "points": 3.628
             },
             "50_plus": {
-              "made": 0.657,
-              "attempts": 0.657,
+              "made": 0.671,
+              "attempts": 0.671,
               "misses": 0.0,
-              "points_min": 3.285,
-              "points_max": 3.942,
+              "points_min": 3.355,
+              "points_max": 4.026,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -3299,7 +3338,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -3320,9 +3359,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -3364,7 +3403,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -3402,7 +3441,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -3421,12 +3460,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -3518,7 +3557,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -3539,9 +3578,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -3583,7 +3622,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -3621,7 +3660,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -3640,12 +3679,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -3737,7 +3776,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -3758,9 +3797,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -3802,7 +3841,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -3812,26 +3851,26 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 1,
-            "percentile": 100.0,
-            "games_played": 3,
-            "fgm": 5,
-            "fga": 6,
+            "rank": 23,
+            "percentile": 35.29,
+            "games_played": 2,
+            "fgm": 3,
+            "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.041,
-            "fg_1_19_attempts": 0.041,
-            "fg_20_29_made": 1.31,
-            "fg_20_29_attempts": 1.32,
-            "fg_30_39_made": 1.4,
-            "fg_30_39_attempts": 1.42,
-            "fg_40_49_made": 1.48,
-            "fg_40_49_attempts": 1.73,
-            "fg_50_plus_made": 0.861,
-            "fg_50_plus_attempts": 0.861,
-            "xpm": 9,
-            "xpa": 9,
-            "projected_fantasy_points": 25.722,
-            "projected_fantasy_points_per_game": 8.6,
+            "fg_1_19_made": 0.025,
+            "fg_1_19_attempts": 0.025,
+            "fg_20_29_made": 0.784,
+            "fg_20_29_attempts": 0.792,
+            "fg_30_39_made": 0.924,
+            "fg_30_39_attempts": 0.945,
+            "fg_40_49_made": 0.889,
+            "fg_40_49_attempts": 1.13,
+            "fg_50_plus_made": 0.523,
+            "fg_50_plus_attempts": 0.523,
+            "xpm": 5,
+            "xpa": 5,
+            "projected_fantasy_points": 15.046,
+            "projected_fantasy_points_per_game": 7.5,
             "league_scoring": {
               "status": "position_specific_elsewhere",
               "core_points": null,
@@ -3840,7 +3879,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -3850,8 +3889,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 80.64,
-          "percentile_spread": 38.71,
+          "consensus_percentile": 48.29,
+          "percentile_spread": 26.0,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -3859,74 +3898,74 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
         "coverage_status": "listed_in_current_union",
         "listed": true,
         "add": {
-          "status": "listed",
-          "rank": 80,
-          "count": 2208
+          "status": "not_listed",
+          "rank": null,
+          "count": null
         },
         "drop": {
           "status": "listed",
-          "rank": 57,
-          "count": 5616
+          "rank": 17,
+          "count": 68400
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 27.478,
-          "points_max": 28.339,
-          "provider_projected_fantasy_points": 25.722,
+          "points_min": 16.37,
+          "points_max": 16.893,
+          "provider_projected_fantasy_points": 15.046,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.041,
-              "attempts": 0.041,
+              "made": 0.025,
+              "attempts": 0.025,
               "misses": 0.0,
-              "points": 0.123
+              "points": 0.075
             },
             "20_29": {
-              "made": 1.31,
-              "attempts": 1.32,
-              "misses": 0.010000000000000009,
-              "points": 3.93
+              "made": 0.784,
+              "attempts": 0.792,
+              "misses": 0.008000000000000007,
+              "points": 2.352
             },
             "30_39": {
-              "made": 1.4,
-              "attempts": 1.42,
-              "misses": 0.020000000000000018,
-              "points": 4.2
+              "made": 0.924,
+              "attempts": 0.945,
+              "misses": 0.020999999999999908,
+              "points": 2.772
             },
             "40_49": {
-              "made": 1.48,
-              "attempts": 1.73,
-              "misses": 0.25,
-              "points": 5.92
+              "made": 0.889,
+              "attempts": 1.13,
+              "misses": 0.24099999999999988,
+              "points": 3.556
             },
             "50_plus": {
-              "made": 0.861,
-              "attempts": 0.861,
+              "made": 0.523,
+              "attempts": 0.523,
               "misses": 0.0,
-              "points_min": 4.305,
-              "points_max": 5.166,
+              "points_min": 2.615,
+              "points_max": 3.138,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
-              "made": 9.0,
-              "attempts": 9.0,
+              "made": 5.0,
+              "attempts": 5.0,
               "misses": 0.0,
-              "points": 9.0
+              "points": 5.0
             }
           }
         },
@@ -3995,7 +4034,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -4016,9 +4055,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -4060,7 +4099,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -4071,18 +4110,18 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 31,
-            "percentile": 9.09,
+            "percentile": 11.76,
             "games_played": 2,
             "fgm": 3,
             "fga": 3,
             "longest_field_goal": null,
             "fg_1_19_made": 0.021,
             "fg_1_19_attempts": 0.021,
-            "fg_20_29_made": 0.601,
+            "fg_20_29_made": 0.602,
             "fg_20_29_attempts": 0.608,
             "fg_30_39_made": 0.667,
             "fg_30_39_attempts": 0.693,
-            "fg_40_49_made": 0.872,
+            "fg_40_49_made": 0.873,
             "fg_40_49_attempts": 1.02,
             "fg_50_plus_made": 0.436,
             "fg_50_plus_attempts": 0.436,
@@ -4098,7 +4137,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -4108,8 +4147,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 22.28,
-          "percentile_spread": 26.39,
+          "consensus_percentile": 23.62,
+          "percentile_spread": 23.72,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -4117,12 +4156,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -4143,8 +4182,8 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 13.535,
-          "points_max": 13.971,
+          "points_min": 13.542,
+          "points_max": 13.978,
           "provider_projected_fantasy_points": 13.872,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
@@ -4155,10 +4194,10 @@
               "points": 0.063
             },
             "20_29": {
-              "made": 0.601,
+              "made": 0.602,
               "attempts": 0.608,
-              "misses": 0.007000000000000006,
-              "points": 1.803
+              "misses": 0.006000000000000005,
+              "points": 1.806
             },
             "30_39": {
               "made": 0.667,
@@ -4167,10 +4206,10 @@
               "points": 2.001
             },
             "40_49": {
-              "made": 0.872,
+              "made": 0.873,
               "attempts": 1.02,
-              "misses": 0.14800000000000002,
-              "points": 3.488
+              "misses": 0.14700000000000002,
+              "points": 3.492
             },
             "50_plus": {
               "made": 0.436,
@@ -4253,7 +4292,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -4274,9 +4313,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -4318,7 +4357,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -4328,26 +4367,26 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 19,
-            "percentile": 45.45,
+            "rank": 28,
+            "percentile": 20.59,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.028,
-            "fg_1_19_attempts": 0.028,
-            "fg_20_29_made": 0.843,
-            "fg_20_29_attempts": 0.932,
-            "fg_30_39_made": 0.977,
-            "fg_30_39_attempts": 1.16,
-            "fg_40_49_made": 0.932,
-            "fg_40_49_attempts": 1.2,
-            "fg_50_plus_made": 0.589,
-            "fg_50_plus_attempts": 0.589,
-            "xpm": 5,
+            "fg_1_19_made": 0.025,
+            "fg_1_19_attempts": 0.025,
+            "fg_20_29_made": 0.767,
+            "fg_20_29_attempts": 0.848,
+            "fg_30_39_made": 0.889,
+            "fg_30_39_attempts": 1.06,
+            "fg_40_49_made": 0.848,
+            "fg_40_49_attempts": 1.09,
+            "fg_50_plus_made": 0.536,
+            "fg_50_plus_attempts": 0.536,
+            "xpm": 4,
             "xpa": 5,
-            "projected_fantasy_points": 15.178,
-            "projected_fantasy_points_per_game": 7.6,
+            "projected_fantasy_points": 14.072,
+            "projected_fantasy_points_per_game": 7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
               "core_points": null,
@@ -4356,7 +4395,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -4366,7 +4405,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 45.45,
+          "consensus_percentile": 20.59,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -4375,12 +4414,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -4401,48 +4440,48 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 17.217,
-          "points_max": 17.806,
-          "provider_projected_fantasy_points": 15.178,
+          "points_min": 14.115,
+          "points_max": 14.651,
+          "provider_projected_fantasy_points": 14.072,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.028,
-              "attempts": 0.028,
+              "made": 0.025,
+              "attempts": 0.025,
               "misses": 0.0,
-              "points": 0.084
+              "points": 0.075
             },
             "20_29": {
-              "made": 0.843,
-              "attempts": 0.932,
-              "misses": 0.08900000000000008,
-              "points": 2.529
+              "made": 0.767,
+              "attempts": 0.848,
+              "misses": 0.08099999999999996,
+              "points": 2.301
             },
             "30_39": {
-              "made": 0.977,
-              "attempts": 1.16,
-              "misses": 0.18299999999999994,
-              "points": 2.931
+              "made": 0.889,
+              "attempts": 1.06,
+              "misses": 0.17100000000000004,
+              "points": 2.667
             },
             "40_49": {
-              "made": 0.932,
-              "attempts": 1.2,
-              "misses": 0.2679999999999999,
-              "points": 3.728
+              "made": 0.848,
+              "attempts": 1.09,
+              "misses": 0.2420000000000001,
+              "points": 3.392
             },
             "50_plus": {
-              "made": 0.589,
-              "attempts": 0.589,
+              "made": 0.536,
+              "attempts": 0.536,
               "misses": 0.0,
-              "points_min": 2.945,
-              "points_max": 3.534,
+              "points_min": 2.68,
+              "points_max": 3.216,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
-              "made": 5.0,
+              "made": 4.0,
               "attempts": 5.0,
-              "misses": 0.0,
-              "points": 5.0
+              "misses": 1.0,
+              "points": 3.0
             }
           }
         },
@@ -4497,7 +4536,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -4518,9 +4557,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -4562,7 +4601,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -4572,25 +4611,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 11,
-            "percentile": 69.7,
+            "rank": 10,
+            "percentile": 73.53,
             "games_played": 2,
             "fgm": 4,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.056,
-            "fg_1_19_attempts": 0.056,
-            "fg_20_29_made": 0.828,
-            "fg_20_29_attempts": 0.85,
-            "fg_30_39_made": 1.13,
-            "fg_30_39_attempts": 1.24,
-            "fg_40_49_made": 1.2,
-            "fg_40_49_attempts": 1.43,
-            "fg_50_plus_made": 0.639,
-            "fg_50_plus_attempts": 0.639,
+            "fg_1_19_made": 0.057,
+            "fg_1_19_attempts": 0.057,
+            "fg_20_29_made": 0.836,
+            "fg_20_29_attempts": 0.859,
+            "fg_30_39_made": 1.14,
+            "fg_30_39_attempts": 1.25,
+            "fg_40_49_made": 1.21,
+            "fg_40_49_attempts": 1.45,
+            "fg_50_plus_made": 0.646,
+            "fg_50_plus_attempts": 0.646,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 18.278,
+            "projected_fantasy_points": 18.292,
             "projected_fantasy_points_per_game": 9.1,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -4600,7 +4639,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -4610,8 +4649,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 80.01,
-          "percentile_spread": 20.62,
+          "consensus_percentile": 81.92,
+          "percentile_spread": 16.79,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -4619,12 +4658,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -4632,8 +4671,8 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 57,
-          "count": 3900
+          "rank": 31,
+          "count": 38120
         },
         "drop": {
           "status": "not_listed",
@@ -4645,41 +4684,41 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 19.037,
-          "points_max": 19.676,
-          "provider_projected_fantasy_points": 18.278,
+          "points_min": 19.169,
+          "points_max": 19.815,
+          "provider_projected_fantasy_points": 18.292,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.056,
-              "attempts": 0.056,
+              "made": 0.057,
+              "attempts": 0.057,
               "misses": 0.0,
-              "points": 0.168
+              "points": 0.171
             },
             "20_29": {
-              "made": 0.828,
-              "attempts": 0.85,
-              "misses": 0.02200000000000002,
-              "points": 2.484
+              "made": 0.836,
+              "attempts": 0.859,
+              "misses": 0.02300000000000002,
+              "points": 2.508
             },
             "30_39": {
-              "made": 1.13,
-              "attempts": 1.24,
+              "made": 1.14,
+              "attempts": 1.25,
               "misses": 0.1100000000000001,
-              "points": 3.39
+              "points": 3.42
             },
             "40_49": {
-              "made": 1.2,
-              "attempts": 1.43,
-              "misses": 0.22999999999999998,
-              "points": 4.8
+              "made": 1.21,
+              "attempts": 1.45,
+              "misses": 0.24,
+              "points": 4.84
             },
             "50_plus": {
-              "made": 0.639,
-              "attempts": 0.639,
+              "made": 0.646,
+              "attempts": 0.646,
               "misses": 0.0,
-              "points_min": 3.195,
-              "points_max": 3.834,
+              "points_min": 3.23,
+              "points_max": 3.876,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -4755,7 +4794,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -4776,9 +4815,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -4820,7 +4859,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -4831,24 +4870,24 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 14,
-            "percentile": 60.61,
+            "percentile": 61.76,
             "games_played": 2,
             "fgm": 4,
             "fga": 5,
             "longest_field_goal": null,
             "fg_1_19_made": 0.032,
             "fg_1_19_attempts": 0.032,
-            "fg_20_29_made": 0.887,
-            "fg_20_29_attempts": 0.896,
-            "fg_30_39_made": 1.53,
-            "fg_30_39_attempts": 1.55,
-            "fg_40_49_made": 0.927,
-            "fg_40_49_attempts": 1.15,
-            "fg_50_plus_made": 0.685,
-            "fg_50_plus_attempts": 0.685,
+            "fg_20_29_made": 0.883,
+            "fg_20_29_attempts": 0.891,
+            "fg_30_39_made": 1.52,
+            "fg_30_39_attempts": 1.54,
+            "fg_40_49_made": 0.923,
+            "fg_40_49_attempts": 1.14,
+            "fg_50_plus_made": 0.682,
+            "fg_50_plus_attempts": 0.682,
             "xpm": 4,
             "xpa": 4,
-            "projected_fantasy_points": 17.37,
+            "projected_fantasy_points": 17.364,
             "projected_fantasy_points_per_game": 8.7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -4858,7 +4897,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -4868,7 +4907,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 60.61,
+          "consensus_percentile": 61.76,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -4877,12 +4916,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -4890,22 +4929,22 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 79,
-          "count": 2225
+          "rank": 62,
+          "count": 11845
         },
         "drop": {
           "status": "listed",
-          "rank": 49,
-          "count": 6460
+          "rank": 25,
+          "count": 46600
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 18.48,
-          "points_max": 19.165,
-          "provider_projected_fantasy_points": 17.37,
+          "points_min": 18.407,
+          "points_max": 19.089,
+          "provider_projected_fantasy_points": 17.364,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -4915,29 +4954,29 @@
               "points": 0.096
             },
             "20_29": {
-              "made": 0.887,
-              "attempts": 0.896,
-              "misses": 0.009000000000000008,
-              "points": 2.661
+              "made": 0.883,
+              "attempts": 0.891,
+              "misses": 0.008000000000000007,
+              "points": 2.649
             },
             "30_39": {
-              "made": 1.53,
-              "attempts": 1.55,
+              "made": 1.52,
+              "attempts": 1.54,
               "misses": 0.020000000000000018,
-              "points": 4.59
+              "points": 4.56
             },
             "40_49": {
-              "made": 0.927,
-              "attempts": 1.15,
-              "misses": 0.22299999999999986,
-              "points": 3.708
+              "made": 0.923,
+              "attempts": 1.14,
+              "misses": 0.21699999999999986,
+              "points": 3.692
             },
             "50_plus": {
-              "made": 0.685,
-              "attempts": 0.685,
+              "made": 0.682,
+              "attempts": 0.682,
               "misses": 0.0,
-              "points_min": 3.425,
-              "points_max": 4.11,
+              "points_min": 3.41,
+              "points_max": 4.092,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -4999,7 +5038,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -5020,9 +5059,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -5064,7 +5103,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -5075,24 +5114,24 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 15,
-            "percentile": 57.58,
+            "percentile": 58.82,
             "games_played": 2,
             "fgm": 4,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.031,
             "fg_1_19_attempts": 0.031,
-            "fg_20_29_made": 0.979,
-            "fg_20_29_attempts": 1,
+            "fg_20_29_made": 0.975,
+            "fg_20_29_attempts": 0.997,
             "fg_30_39_made": 1.19,
             "fg_30_39_attempts": 1.21,
-            "fg_40_49_made": 0.901,
+            "fg_40_49_made": 0.897,
             "fg_40_49_attempts": 1.09,
-            "fg_50_plus_made": 0.666,
-            "fg_50_plus_attempts": 0.666,
+            "fg_50_plus_made": 0.663,
+            "fg_50_plus_attempts": 0.663,
             "xpm": 4,
             "xpa": 4,
-            "projected_fantasy_points": 17.332,
+            "projected_fantasy_points": 17.326,
             "projected_fantasy_points_per_game": 8.7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -5102,7 +5141,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -5112,8 +5151,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 32.02,
-          "percentile_spread": 51.13,
+          "consensus_percentile": 32.63,
+          "percentile_spread": 52.37,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -5121,35 +5160,35 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
-        "coverage_status": "not_listed_in_current_union",
-        "listed": false,
+        "coverage_status": "listed_in_current_union",
+        "listed": true,
         "add": {
           "status": "not_listed",
           "rank": null,
           "count": null
         },
         "drop": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
+          "status": "listed",
+          "rank": 91,
+          "count": 13671
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 17.534,
-          "points_max": 18.2,
-          "provider_projected_fantasy_points": 17.332,
+          "points_min": 17.491,
+          "points_max": 18.154,
+          "provider_projected_fantasy_points": 17.326,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -5159,10 +5198,10 @@
               "points": 0.093
             },
             "20_29": {
-              "made": 0.979,
-              "attempts": 1.0,
-              "misses": 0.02100000000000002,
-              "points": 2.937
+              "made": 0.975,
+              "attempts": 0.997,
+              "misses": 0.02200000000000002,
+              "points": 2.925
             },
             "30_39": {
               "made": 1.19,
@@ -5171,17 +5210,17 @@
               "points": 3.57
             },
             "40_49": {
-              "made": 0.901,
+              "made": 0.897,
               "attempts": 1.09,
-              "misses": 0.18900000000000006,
-              "points": 3.604
+              "misses": 0.19300000000000006,
+              "points": 3.588
             },
             "50_plus": {
-              "made": 0.666,
-              "attempts": 0.666,
+              "made": 0.663,
+              "attempts": 0.663,
               "misses": 0.0,
-              "points_min": 3.33,
-              "points_max": 3.996,
+              "points_min": 3.315,
+              "points_max": 3.978,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -5257,7 +5296,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -5278,9 +5317,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -5322,7 +5361,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -5333,7 +5372,7 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 34,
-            "percentile": 0.0,
+            "percentile": 2.94,
             "games_played": 2,
             "fgm": 0,
             "fga": 0,
@@ -5360,7 +5399,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -5370,7 +5409,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 0.0,
+          "consensus_percentile": 2.94,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -5379,12 +5418,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -5501,7 +5540,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -5522,9 +5561,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -5566,7 +5605,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -5576,25 +5615,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 8,
-            "percentile": 78.79,
+            "rank": 6,
+            "percentile": 85.29,
             "games_played": 2,
             "fgm": 4,
             "fga": 5,
             "longest_field_goal": null,
             "fg_1_19_made": 0.028,
             "fg_1_19_attempts": 0.028,
-            "fg_20_29_made": 0.767,
-            "fg_20_29_attempts": 0.775,
+            "fg_20_29_made": 0.77,
+            "fg_20_29_attempts": 0.777,
             "fg_30_39_made": 1.33,
-            "fg_30_39_attempts": 1.57,
+            "fg_30_39_attempts": 1.58,
             "fg_40_49_made": 1.19,
-            "fg_40_49_attempts": 1.55,
-            "fg_50_plus_made": 0.303,
-            "fg_50_plus_attempts": 0.303,
+            "fg_40_49_attempts": 1.56,
+            "fg_50_plus_made": 0.304,
+            "fg_50_plus_attempts": 0.304,
             "xpm": 6,
             "xpa": 6,
-            "projected_fantasy_points": 18.606,
+            "projected_fantasy_points": 18.608,
             "projected_fantasy_points_per_game": 9.3,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -5604,7 +5643,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -5614,7 +5653,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 78.79,
+          "consensus_percentile": 85.29,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -5623,12 +5662,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -5636,8 +5675,8 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 40,
-          "count": 6414
+          "rank": 19,
+          "count": 64524
         },
         "drop": {
           "status": "not_listed",
@@ -5649,9 +5688,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 18.65,
-          "points_max": 18.953,
-          "provider_projected_fantasy_points": 18.606,
+          "points_min": 18.664,
+          "points_max": 18.968,
+          "provider_projected_fantasy_points": 18.608,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -5661,29 +5700,29 @@
               "points": 0.084
             },
             "20_29": {
-              "made": 0.767,
-              "attempts": 0.775,
-              "misses": 0.008000000000000007,
-              "points": 2.301
+              "made": 0.77,
+              "attempts": 0.777,
+              "misses": 0.007000000000000006,
+              "points": 2.31
             },
             "30_39": {
               "made": 1.33,
-              "attempts": 1.57,
-              "misses": 0.24,
+              "attempts": 1.58,
+              "misses": 0.25,
               "points": 3.99
             },
             "40_49": {
               "made": 1.19,
-              "attempts": 1.55,
-              "misses": 0.3600000000000001,
+              "attempts": 1.56,
+              "misses": 0.3700000000000001,
               "points": 4.76
             },
             "50_plus": {
-              "made": 0.303,
-              "attempts": 0.303,
+              "made": 0.304,
+              "attempts": 0.304,
               "misses": 0.0,
-              "points_min": 1.515,
-              "points_max": 1.818,
+              "points_min": 1.52,
+              "points_max": 1.824,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -5745,7 +5784,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -5766,9 +5805,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -5810,7 +5849,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -5848,7 +5887,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -5867,12 +5906,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -5950,7 +5989,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -5971,9 +6010,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -6015,7 +6054,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -6025,25 +6064,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 12,
-            "percentile": 66.67,
+            "rank": 11,
+            "percentile": 70.59,
             "games_played": 2,
             "fgm": 4,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.029,
-            "fg_1_19_attempts": 0.029,
-            "fg_20_29_made": 0.872,
-            "fg_20_29_attempts": 0.881,
-            "fg_30_39_made": 1.23,
-            "fg_30_39_attempts": 1.25,
-            "fg_40_49_made": 0.955,
-            "fg_40_49_attempts": 1.2,
-            "fg_50_plus_made": 0.609,
-            "fg_50_plus_attempts": 0.609,
+            "fg_1_19_made": 0.03,
+            "fg_1_19_attempts": 0.03,
+            "fg_20_29_made": 0.89,
+            "fg_20_29_attempts": 0.899,
+            "fg_30_39_made": 1.26,
+            "fg_30_39_attempts": 1.28,
+            "fg_40_49_made": 0.974,
+            "fg_40_49_attempts": 1.23,
+            "fg_50_plus_made": 0.622,
+            "fg_50_plus_attempts": 0.622,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 18.218,
+            "projected_fantasy_points": 18.244,
             "projected_fantasy_points_per_game": 9.1,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -6053,7 +6092,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -6063,8 +6102,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 39.79,
-          "percentile_spread": 53.77,
+          "consensus_percentile": 41.75,
+          "percentile_spread": 57.69,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -6072,12 +6111,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -6085,8 +6124,8 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 49,
-          "count": 4705
+          "rank": 32,
+          "count": 37310
         },
         "drop": {
           "status": "not_listed",
@@ -6098,41 +6137,41 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 18.258,
-          "points_max": 18.867,
-          "provider_projected_fantasy_points": 18.218,
+          "points_min": 18.546,
+          "points_max": 19.168,
+          "provider_projected_fantasy_points": 18.244,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.029,
-              "attempts": 0.029,
+              "made": 0.03,
+              "attempts": 0.03,
               "misses": 0.0,
-              "points": 0.087
+              "points": 0.09
             },
             "20_29": {
-              "made": 0.872,
-              "attempts": 0.881,
+              "made": 0.89,
+              "attempts": 0.899,
               "misses": 0.009000000000000008,
-              "points": 2.616
+              "points": 2.67
             },
             "30_39": {
-              "made": 1.23,
-              "attempts": 1.25,
+              "made": 1.26,
+              "attempts": 1.28,
               "misses": 0.020000000000000018,
-              "points": 3.69
+              "points": 3.78
             },
             "40_49": {
-              "made": 0.955,
-              "attempts": 1.2,
-              "misses": 0.245,
-              "points": 3.82
+              "made": 0.974,
+              "attempts": 1.23,
+              "misses": 0.256,
+              "points": 3.896
             },
             "50_plus": {
-              "made": 0.609,
-              "attempts": 0.609,
+              "made": 0.622,
+              "attempts": 0.622,
               "misses": 0.0,
-              "points_min": 3.045,
-              "points_max": 3.654,
+              "points_min": 3.11,
+              "points_max": 3.732,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -6208,7 +6247,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -6229,9 +6268,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -6273,7 +6312,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -6311,7 +6350,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -6330,12 +6369,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -6413,7 +6452,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -6434,9 +6473,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -6478,7 +6517,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -6489,7 +6528,7 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 33,
-            "percentile": 3.03,
+            "percentile": 5.88,
             "games_played": 2,
             "fgm": 0,
             "fga": 0,
@@ -6516,7 +6555,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -6526,7 +6565,7 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 1,
-          "consensus_percentile": 3.03,
+          "consensus_percentile": 5.88,
           "percentile_spread": null,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
@@ -6535,12 +6574,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -6657,7 +6696,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -6678,9 +6717,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -6722,7 +6761,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -6760,7 +6799,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -6779,12 +6818,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -6876,7 +6915,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -6897,9 +6936,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -6941,7 +6980,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -6952,24 +6991,24 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 16,
-            "percentile": 54.55,
+            "percentile": 55.88,
             "games_played": 2,
             "fgm": 4,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.032,
-            "fg_1_19_attempts": 0.032,
-            "fg_20_29_made": 1.26,
-            "fg_20_29_attempts": 1.28,
-            "fg_30_39_made": 1.34,
-            "fg_30_39_attempts": 1.38,
-            "fg_40_49_made": 0.909,
-            "fg_40_49_attempts": 1.36,
-            "fg_50_plus_made": 0.158,
-            "fg_50_plus_attempts": 0.158,
+            "fg_1_19_made": 0.031,
+            "fg_1_19_attempts": 0.031,
+            "fg_20_29_made": 1.25,
+            "fg_20_29_attempts": 1.26,
+            "fg_30_39_made": 1.33,
+            "fg_30_39_attempts": 1.36,
+            "fg_40_49_made": 0.898,
+            "fg_40_49_attempts": 1.34,
+            "fg_50_plus_made": 0.156,
+            "fg_50_plus_attempts": 0.156,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 17.316,
+            "projected_fantasy_points": 17.312,
             "projected_fantasy_points_per_game": 8.7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -6979,7 +7018,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -6989,8 +7028,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 36.95,
-          "percentile_spread": 35.2,
+          "consensus_percentile": 37.62,
+          "percentile_spread": 36.53,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -6998,12 +7037,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -7024,41 +7063,41 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 17.322,
-          "points_max": 17.48,
-          "provider_projected_fantasy_points": 17.316,
+          "points_min": 17.205,
+          "points_max": 17.361,
+          "provider_projected_fantasy_points": 17.312,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.032,
-              "attempts": 0.032,
+              "made": 0.031,
+              "attempts": 0.031,
               "misses": 0.0,
-              "points": 0.096
+              "points": 0.093
             },
             "20_29": {
-              "made": 1.26,
-              "attempts": 1.28,
-              "misses": 0.020000000000000018,
-              "points": 3.78
+              "made": 1.25,
+              "attempts": 1.26,
+              "misses": 0.010000000000000009,
+              "points": 3.75
             },
             "30_39": {
-              "made": 1.34,
-              "attempts": 1.38,
-              "misses": 0.039999999999999813,
-              "points": 4.02
+              "made": 1.33,
+              "attempts": 1.36,
+              "misses": 0.030000000000000027,
+              "points": 3.99
             },
             "40_49": {
-              "made": 0.909,
-              "attempts": 1.36,
-              "misses": 0.45100000000000007,
-              "points": 3.636
+              "made": 0.898,
+              "attempts": 1.34,
+              "misses": 0.44200000000000006,
+              "points": 3.592
             },
             "50_plus": {
-              "made": 0.158,
-              "attempts": 0.158,
+              "made": 0.156,
+              "attempts": 0.156,
               "misses": 0.0,
-              "points_min": 0.79,
-              "points_max": 0.948,
+              "points_min": 0.78,
+              "points_max": 0.936,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -7134,7 +7173,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -7155,9 +7194,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -7199,7 +7238,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -7210,24 +7249,24 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 29,
-            "percentile": 15.15,
+            "percentile": 17.65,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.025,
             "fg_1_19_attempts": 0.025,
-            "fg_20_29_made": 0.692,
-            "fg_20_29_attempts": 0.699,
-            "fg_30_39_made": 1,
+            "fg_20_29_made": 0.687,
+            "fg_20_29_attempts": 0.694,
+            "fg_30_39_made": 0.995,
             "fg_30_39_attempts": 1.02,
-            "fg_40_49_made": 0.908,
+            "fg_40_49_made": 0.902,
             "fg_40_49_attempts": 1.16,
-            "fg_50_plus_made": 0.534,
-            "fg_50_plus_attempts": 0.534,
+            "fg_50_plus_made": 0.531,
+            "fg_50_plus_attempts": 0.531,
             "xpm": 4,
             "xpa": 5,
-            "projected_fantasy_points": 14.068,
+            "projected_fantasy_points": 14.062,
             "projected_fantasy_points_per_game": 7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -7237,7 +7276,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -7247,8 +7286,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 15.64,
-          "percentile_spread": 0.98,
+          "consensus_percentile": 16.89,
+          "percentile_spread": 1.52,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -7256,12 +7295,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -7282,9 +7321,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 14.453,
-          "points_max": 14.987,
-          "provider_projected_fantasy_points": 14.068,
+          "points_min": 14.384,
+          "points_max": 14.915,
+          "provider_projected_fantasy_points": 14.062,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -7294,29 +7333,29 @@
               "points": 0.075
             },
             "20_29": {
-              "made": 0.692,
-              "attempts": 0.699,
-              "misses": 0.007000000000000006,
-              "points": 2.076
+              "made": 0.687,
+              "attempts": 0.694,
+              "misses": 0.006999999999999895,
+              "points": 2.061
             },
             "30_39": {
-              "made": 1.0,
+              "made": 0.995,
               "attempts": 1.02,
-              "misses": 0.020000000000000018,
-              "points": 3.0
+              "misses": 0.025000000000000022,
+              "points": 2.985
             },
             "40_49": {
-              "made": 0.908,
+              "made": 0.902,
               "attempts": 1.16,
-              "misses": 0.2519999999999999,
-              "points": 3.632
+              "misses": 0.2579999999999999,
+              "points": 3.608
             },
             "50_plus": {
-              "made": 0.534,
-              "attempts": 0.534,
+              "made": 0.531,
+              "attempts": 0.531,
               "misses": 0.0,
-              "points_min": 2.67,
-              "points_max": 3.204,
+              "points_min": 2.655,
+              "points_max": 3.186,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -7392,7 +7431,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -7413,9 +7452,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -7457,7 +7496,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -7467,25 +7506,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 28,
-            "percentile": 18.18,
+            "rank": 27,
+            "percentile": 23.53,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.027,
+            "fg_1_19_made": 0.026,
             "fg_1_19_attempts": 0.027,
-            "fg_20_29_made": 0.737,
-            "fg_20_29_attempts": 0.744,
-            "fg_30_39_made": 0.871,
-            "fg_30_39_attempts": 0.882,
-            "fg_40_49_made": 1.08,
-            "fg_40_49_attempts": 1.2,
-            "fg_50_plus_made": 0.569,
-            "fg_50_plus_attempts": 0.569,
+            "fg_20_29_made": 0.729,
+            "fg_20_29_attempts": 0.736,
+            "fg_30_39_made": 0.861,
+            "fg_30_39_attempts": 0.871,
+            "fg_40_49_made": 1.06,
+            "fg_40_49_attempts": 1.18,
+            "fg_50_plus_made": 0.563,
+            "fg_50_plus_attempts": 0.563,
             "xpm": 4,
             "xpa": 4,
-            "projected_fantasy_points": 14.138,
+            "projected_fantasy_points": 14.126,
             "projected_fantasy_points_per_game": 7.1,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -7495,7 +7534,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -7505,8 +7544,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 33.28,
-          "percentile_spread": 30.21,
+          "consensus_percentile": 35.96,
+          "percentile_spread": 24.86,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -7514,12 +7553,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -7532,49 +7571,49 @@
         },
         "drop": {
           "status": "listed",
-          "rank": 66,
-          "count": 4724
+          "rank": 46,
+          "count": 27788
         },
         "absence_semantics": "not_listed means outside the provider top-N list, never zero activity"
       },
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 16.07,
-          "points_max": 16.639,
-          "provider_projected_fantasy_points": 14.138,
+          "points_min": 15.903,
+          "points_max": 16.466,
+          "provider_projected_fantasy_points": 14.126,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.027,
+              "made": 0.026,
               "attempts": 0.027,
-              "misses": 0.0,
-              "points": 0.081
+              "misses": 0.0010000000000000009,
+              "points": 0.078
             },
             "20_29": {
-              "made": 0.737,
-              "attempts": 0.744,
+              "made": 0.729,
+              "attempts": 0.736,
               "misses": 0.007000000000000006,
-              "points": 2.211
+              "points": 2.187
             },
             "30_39": {
-              "made": 0.871,
-              "attempts": 0.882,
-              "misses": 0.01100000000000001,
-              "points": 2.613
+              "made": 0.861,
+              "attempts": 0.871,
+              "misses": 0.010000000000000009,
+              "points": 2.583
             },
             "40_49": {
-              "made": 1.08,
-              "attempts": 1.2,
+              "made": 1.06,
+              "attempts": 1.18,
               "misses": 0.11999999999999988,
-              "points": 4.32
+              "points": 4.24
             },
             "50_plus": {
-              "made": 0.569,
-              "attempts": 0.569,
+              "made": 0.563,
+              "attempts": 0.563,
               "misses": 0.0,
-              "points_min": 2.845,
-              "points_max": 3.414,
+              "points_min": 2.815,
+              "points_max": 3.378,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -7650,7 +7689,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -7671,9 +7710,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -7715,7 +7754,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -7753,7 +7792,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -7772,12 +7811,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -7855,7 +7894,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -7876,9 +7915,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -7920,7 +7959,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -7931,24 +7970,24 @@
             "listed": true,
             "join_method": "normalized_name_position",
             "rank": 30,
-            "percentile": 12.12,
+            "percentile": 14.71,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
-            "fg_1_19_made": 0.025,
-            "fg_1_19_attempts": 0.025,
-            "fg_20_29_made": 0.895,
-            "fg_20_29_attempts": 0.995,
-            "fg_30_39_made": 0.798,
-            "fg_30_39_attempts": 0.95,
-            "fg_40_49_made": 1.02,
-            "fg_40_49_attempts": 1.41,
-            "fg_50_plus_made": 0.522,
-            "fg_50_plus_attempts": 0.522,
+            "fg_1_19_made": 0.024,
+            "fg_1_19_attempts": 0.024,
+            "fg_20_29_made": 0.876,
+            "fg_20_29_attempts": 0.973,
+            "fg_30_39_made": 0.781,
+            "fg_30_39_attempts": 0.93,
+            "fg_40_49_made": 1,
+            "fg_40_49_attempts": 1.38,
+            "fg_50_plus_made": 0.511,
+            "fg_50_plus_attempts": 0.511,
             "xpm": 4,
             "xpa": 5,
-            "projected_fantasy_points": 14.044,
+            "projected_fantasy_points": 14.022,
             "projected_fantasy_points_per_game": 7,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -7958,7 +7997,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -7968,8 +8007,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 33.48,
-          "percentile_spread": 42.72,
+          "consensus_percentile": 34.78,
+          "percentile_spread": 40.13,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -7977,21 +8016,21 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
-        "coverage_status": "not_listed_in_current_union",
-        "listed": false,
+        "coverage_status": "listed_in_current_union",
+        "listed": true,
         "add": {
-          "status": "not_listed",
-          "rank": null,
-          "count": null
+          "status": "listed",
+          "rank": 91,
+          "count": 5200
         },
         "drop": {
           "status": "not_listed",
@@ -8003,41 +8042,41 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 14.844,
-          "points_max": 15.366,
-          "provider_projected_fantasy_points": 14.044,
+          "points_min": 14.598,
+          "points_max": 15.109,
+          "provider_projected_fantasy_points": 14.022,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
-              "made": 0.025,
-              "attempts": 0.025,
+              "made": 0.024,
+              "attempts": 0.024,
               "misses": 0.0,
-              "points": 0.075
+              "points": 0.072
             },
             "20_29": {
-              "made": 0.895,
-              "attempts": 0.995,
-              "misses": 0.09999999999999998,
-              "points": 2.685
+              "made": 0.876,
+              "attempts": 0.973,
+              "misses": 0.09699999999999998,
+              "points": 2.628
             },
             "30_39": {
-              "made": 0.798,
-              "attempts": 0.95,
-              "misses": 0.1519999999999999,
-              "points": 2.394
+              "made": 0.781,
+              "attempts": 0.93,
+              "misses": 0.14900000000000002,
+              "points": 2.343
             },
             "40_49": {
-              "made": 1.02,
-              "attempts": 1.41,
-              "misses": 0.3899999999999999,
-              "points": 4.08
+              "made": 1.0,
+              "attempts": 1.38,
+              "misses": 0.3799999999999999,
+              "points": 4.0
             },
             "50_plus": {
-              "made": 0.522,
-              "attempts": 0.522,
+              "made": 0.511,
+              "attempts": 0.511,
               "misses": 0.0,
-              "points_min": 2.61,
-              "points_max": 3.132,
+              "points_min": 2.555,
+              "points_max": 3.066,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -8113,7 +8152,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -8134,9 +8173,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -8178,7 +8217,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -8188,25 +8227,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 21,
-            "percentile": 39.39,
+            "rank": 19,
+            "percentile": 47.06,
             "games_played": 2,
             "fgm": 3,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.027,
             "fg_1_19_attempts": 0.027,
-            "fg_20_29_made": 0.998,
+            "fg_20_29_made": 0.995,
             "fg_20_29_attempts": 1.01,
-            "fg_30_39_made": 0.89,
+            "fg_30_39_made": 0.887,
             "fg_30_39_attempts": 1.06,
-            "fg_40_49_made": 0.941,
-            "fg_40_49_attempts": 1.4,
-            "fg_50_plus_made": 0.582,
-            "fg_50_plus_attempts": 0.582,
+            "fg_40_49_made": 0.938,
+            "fg_40_49_attempts": 1.39,
+            "fg_50_plus_made": 0.58,
+            "fg_50_plus_attempts": 0.58,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 15.164,
+            "projected_fantasy_points": 15.16,
             "projected_fantasy_points_per_game": 7.6,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -8216,7 +8255,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -8226,8 +8265,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 51.95,
-          "percentile_spread": 25.13,
+          "consensus_percentile": 55.79,
+          "percentile_spread": 17.46,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -8235,12 +8274,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -8248,8 +8287,8 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 97,
-          "count": 1596
+          "rank": 79,
+          "count": 6942
         },
         "drop": {
           "status": "not_listed",
@@ -8261,9 +8300,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 17.419,
-          "points_max": 18.001,
-          "provider_projected_fantasy_points": 15.164,
+          "points_min": 17.379,
+          "points_max": 17.959,
+          "provider_projected_fantasy_points": 15.16,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -8273,29 +8312,29 @@
               "points": 0.081
             },
             "20_29": {
-              "made": 0.998,
+              "made": 0.995,
               "attempts": 1.01,
-              "misses": 0.01200000000000001,
-              "points": 2.994
+              "misses": 0.015000000000000013,
+              "points": 2.985
             },
             "30_39": {
-              "made": 0.89,
+              "made": 0.887,
               "attempts": 1.06,
-              "misses": 0.17000000000000004,
-              "points": 2.67
+              "misses": 0.17300000000000004,
+              "points": 2.661
             },
             "40_49": {
-              "made": 0.941,
-              "attempts": 1.4,
-              "misses": 0.45899999999999996,
-              "points": 3.764
+              "made": 0.938,
+              "attempts": 1.39,
+              "misses": 0.45199999999999996,
+              "points": 3.752
             },
             "50_plus": {
-              "made": 0.582,
-              "attempts": 0.582,
+              "made": 0.58,
+              "attempts": 0.58,
               "misses": 0.0,
-              "points_min": 2.91,
-              "points_max": 3.492,
+              "points_min": 2.9,
+              "points_max": 3.48,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -8371,7 +8410,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -8392,9 +8431,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -8436,7 +8475,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -8446,25 +8485,25 @@
             "applicable": true,
             "listed": true,
             "join_method": "normalized_name_position",
-            "rank": 13,
-            "percentile": 63.64,
+            "rank": 12,
+            "percentile": 67.65,
             "games_played": 2,
             "fgm": 4,
             "fga": 4,
             "longest_field_goal": null,
             "fg_1_19_made": 0.055,
             "fg_1_19_attempts": 0.055,
-            "fg_20_29_made": 0.807,
-            "fg_20_29_attempts": 0.815,
-            "fg_30_39_made": 1.36,
+            "fg_20_29_made": 0.805,
+            "fg_20_29_attempts": 0.813,
+            "fg_30_39_made": 1.35,
             "fg_30_39_attempts": 1.37,
-            "fg_40_49_made": 1.07,
+            "fg_40_49_made": 1.06,
             "fg_40_49_attempts": 1.3,
-            "fg_50_plus_made": 0.542,
-            "fg_50_plus_attempts": 0.542,
+            "fg_50_plus_made": 0.541,
+            "fg_50_plus_attempts": 0.541,
             "xpm": 5,
             "xpa": 5,
-            "projected_fantasy_points": 18.084,
+            "projected_fantasy_points": 18.082,
             "projected_fantasy_points_per_game": 9,
             "league_scoring": {
               "status": "position_specific_elsewhere",
@@ -8474,7 +8513,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -8484,8 +8523,8 @@
         "summary": {
           "applicable_provider_count": 2,
           "listed_provider_count": 2,
-          "consensus_percentile": 75.37,
-          "percentile_spread": 23.46,
+          "consensus_percentile": 77.38,
+          "percentile_spread": 19.45,
           "provider_fantasy_points_policy": "kept_separate_not_averaged"
         }
       },
@@ -8493,12 +8532,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
@@ -8506,8 +8545,8 @@
         "listed": true,
         "add": {
           "status": "listed",
-          "rank": 84,
-          "count": 1985
+          "rank": 82,
+          "count": 6405
         },
         "drop": {
           "status": "not_listed",
@@ -8519,9 +8558,9 @@
       "league_scoring_projection": {
         "cbs_sports": {
           "status": "bounded",
-          "points_min": 18.656,
-          "points_max": 19.198,
-          "provider_projected_fantasy_points": 18.084,
+          "points_min": 18.575,
+          "points_max": 19.116,
+          "provider_projected_fantasy_points": 18.082,
           "reason": "CBS 50+ field goals are bounded across the league's separate 50-59 and 60+ scoring",
           "components": {
             "1_19": {
@@ -8531,29 +8570,29 @@
               "points": 0.165
             },
             "20_29": {
-              "made": 0.807,
-              "attempts": 0.815,
+              "made": 0.805,
+              "attempts": 0.813,
               "misses": 0.007999999999999896,
-              "points": 2.421
+              "points": 2.415
             },
             "30_39": {
-              "made": 1.36,
+              "made": 1.35,
               "attempts": 1.37,
-              "misses": 0.010000000000000009,
-              "points": 4.08
+              "misses": 0.020000000000000018,
+              "points": 4.05
             },
             "40_49": {
-              "made": 1.07,
+              "made": 1.06,
               "attempts": 1.3,
-              "misses": 0.22999999999999998,
-              "points": 4.28
+              "misses": 0.24,
+              "points": 4.24
             },
             "50_plus": {
-              "made": 0.542,
-              "attempts": 0.542,
+              "made": 0.541,
+              "attempts": 0.541,
               "misses": 0.0,
-              "points_min": 2.71,
-              "points_max": 3.252,
+              "points_min": 2.705,
+              "points_max": 3.246,
               "ambiguity": "CBS combines 50-59 and 60+ while league scoring separates them"
             },
             "extra_points": {
@@ -8629,7 +8668,7 @@
           "position_rank": null,
           "tier": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:10.059686Z",
+            "source_timestamp": "2026-12-30T04:22:30.758062Z",
             "max_age_hours": 48,
             "age_hours_at_materialization": 0.01,
             "status": "current"
@@ -8650,9 +8689,9 @@
           "roster_percent": null,
           "trade_frequency": null,
           "freshness": {
-            "source_timestamp": "2026-12-29T04:22:13.713802Z",
+            "source_timestamp": "2026-12-30T04:22:38.233891Z",
             "max_age_hours": 48,
-            "age_hours_at_materialization": 0.01,
+            "age_hours_at_materialization": 0.0,
             "status": "current"
           }
         }
@@ -8694,7 +8733,7 @@
             "freshness": {
               "source_timestamp": "2026-10-13T03:24:59.383370Z",
               "max_age_hours": 72,
-              "age_hours_at_materialization": 1848.96,
+              "age_hours_at_materialization": 1872.96,
               "status": "stale"
             }
           },
@@ -8732,7 +8771,7 @@
               "excluded_nonzero_components": []
             },
             "freshness": {
-              "source_timestamp": "2026-12-29T04:22:31.174331Z",
+              "source_timestamp": "2026-12-30T04:22:48.523974Z",
               "max_age_hours": 72,
               "age_hours_at_materialization": 0.0,
               "status": "current"
@@ -8751,12 +8790,12 @@
         "source_id": "sleeper-trending",
         "provider": "sleeper",
         "dataset_id": "nfl-roster-activity-24h-top100",
-        "source_timestamp": "2026-12-29T04:22:30.379808Z",
+        "source_timestamp": "2026-12-30T04:22:28.308923Z",
         "comparison": {
           "baseline": false,
           "comparable": true,
           "reason": "same_configuration_previous_snapshot_available",
-          "previous_generated_at": "2026-12-28T04:22:37.049789+00:00",
+          "previous_generated_at": "2026-12-29T04:22:30.379808+00:00",
           "material_event_eligible": true,
           "rolling_window_warning": "Count deltas compare two overlapping rolling windows and are not the number of new transactions since the previous fetch."
         },
