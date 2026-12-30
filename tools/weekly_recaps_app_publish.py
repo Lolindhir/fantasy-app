@@ -105,7 +105,7 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
             contracts.validate_complete_partition(doc, contracts.Scope.from_manifest(lineage, year),
                 selected_models={"WeeklyRecap": model_for(metadata, year, "WeeklyRecap")})
         has_fields = any(
-            doc["Models"]["WeeklyRecap"] == "weekly-recap-v2" and any(
+            doc["Models"]["WeeklyRecap"] in ("weekly-recap-v2", "weekly-recap-v3") and any(
                 row["Product"] == contracts.weekly_eligibility_source(doc) and row["State"] == "evaluated"
                 for row in doc["Coverage"]["Sources"])
             for doc in documents.values())
@@ -134,7 +134,7 @@ def award_history_document(repo_root: Path, league_id: str) -> dict | None:
         # Preserve the legacy no-delivery rule before any eligible v2 week.
         # Distinguish legitimately disabled/not-yet-scored from unavailable
         # evidence, and never replace a coherent snapshot with unknown zero.
-        v2 = [doc for doc in documents.values() if doc["Models"]["WeeklyRecap"] == "weekly-recap-v2"]
+        v2 = [doc for doc in documents.values() if doc["Models"]["WeeklyRecap"] in ("weekly-recap-v2", "weekly-recap-v3")]
         if not has_fields:
             if any(doc["Coverage"]["ExpectedWeeks"] for doc in v2):
                 warn("PlayerAwardHistory held", "No eligible v2 recap weeks; award evidence unavailable")

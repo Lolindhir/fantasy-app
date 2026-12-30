@@ -86,6 +86,10 @@ export interface HallOfFameHighlight extends LeagueLegacyHighlight {
   upset?: HallOfFameUpset;
   team?: TeamIdentitySubject;
   teamInteractive?: boolean;
+  /** All tied holders of a team or manager record (more than one only on a tie); `team` stays the first holder. */
+  teams?: { team: TeamIdentitySubject; interactive: boolean }[];
+  /** Noun of the tie label for this tile; falls back to the component default. */
+  tieNoun?: string;
   players?: HallOfFamePlayerIdentity[];
   /** Optional full ranking for the expandable detail (published counts, shared places). */
   ranking?: { picture?: string | null; place: number; name: string; count: number }[];

@@ -120,10 +120,19 @@ class CatalogueTests(unittest.TestCase):
             with self.subTest(bad=bad), self.assertRaises(ValueError):
                 catalog.validate_icon(bad)
 
+    def test_every_selectable_records_model_has_biggest_upset_presentation(self):
+        defs = {row["DefinitionID"]: row for row in catalog.definitions()}
+        rules = {row["RuleID"]: row for row in defs["biggest-upset"]["RulePresentations"]}
+        for model_id in KNOWN_MODEL_IDS["LeagueRecords"]:
+            with self.subTest(model=model_id):
+                self.assertIn(model_id, rules)
+                self.assertIn("Reason", rules[model_id]["Templates"])
+                self.assertIn("Value", rules[model_id]["Templates"])
+
     def test_rule_correct_descriptions_and_text_template(self):
         defs = {row["DefinitionID"]: row for row in catalog.definitions()}
         over = defs["overperformer"]["RulePresentations"]
-        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7"], [row["RuleID"] for row in over])
+        self.assertEqual(["awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7", "awards-v8"], [row["RuleID"] for row in over])
         # awards-v4 keeps the awards-v3 selection rule, so its description equals awards-v3.
         self.assertEqual(3, len({row["Description"] for row in over}))
         self.assertEqual("1 Award", catalog.render_text("league-legacy-award-collector", "league-legacy-v1",

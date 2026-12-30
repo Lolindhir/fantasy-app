@@ -8,6 +8,7 @@ import { mapRawTransactions } from '../mappers/transaction.mapper';
 import type { NflScheduleReadModel } from '../models/nfl-schedule.models';
 import type { DecisionWindowsReadModel } from '../models/decision-window.models';
 import type { RawDraft } from '../models/draft.models';
+import type { RawNFLTeam, RawPlayer } from '../models/player.models';
 import type {
   FantasyGameContextReadModel,
   HistoricalFantasyGameContextSeason
@@ -162,13 +163,16 @@ export class DataService {
     })));
   }
 
+  private playersRaw$?: Observable<RawPlayer[]>;
+  private nflTeamsRaw$?: Observable<RawNFLTeam[]>;
+
   /** Display-only lookup by published player IDs; no league, draft or cap context is required. */
   getPlayerIdentitySummaries(playerIds: readonly string[], knownNflTeams?: readonly NFLTeam[]): Observable<PlayerIdentitySummary[]> {
     const ids = new Set(playerIds.map(String));
     if (ids.size === 0) return of([]);
     return forkJoin({
-      players: this.dataApiService.getPlayersRaw(),
-      nflTeams: knownNflTeams !== undefined ? of(knownNflTeams) : this.dataApiService.getNflTeamsRaw()
+      players: (this.playersRaw$ ??= this.dataApiService.getPlayersRaw().pipe(shareReplay({ bufferSize: 1, refCount: false }))),
+      nflTeams: knownNflTeams !== undefined ? of(knownNflTeams) : (this.nflTeamsRaw$ ??= this.dataApiService.getNflTeamsRaw().pipe(shareReplay({ bufferSize: 1, refCount: false })))
     }).pipe(map(({ players, nflTeams }) => players
       .filter(player => ids.has(String(player.ID)))
       .map(player => mapRawPlayerIdentity(player, nflTeams))));

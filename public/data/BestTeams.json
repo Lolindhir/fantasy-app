@@ -4,7 +4,7 @@
   "CanonicalLeagueID": "nfl-reise",
   "Season": 2026,
   "Model": {
-    "ModelId": "best-team-v2",
+    "ModelId": "best-team-v3",
     "Params": {
       "Metrics": [
         "ScoredPoints",
@@ -65,17 +65,24 @@
         "PlacesPerPosition": "max(10, most-season-slots-accepting-the-position)",
         "MinPlaces": 10,
         "Position": "majority-of-appearances-weighted-by-season-tie-alphabetical-flagged"
+      },
+      "MostAppearances": {
+        "Population": "all-positions-complete-aggregation",
+        "Ranking": "regular-season-appearances",
+        "Tiebreak": "points-of-those-appearances",
+        "Places": "competition-places-shared-on-equal-appearances-and-points",
+        "Depth": 10
       }
     }
   },
   "Source": {
     "Product": "player-season-points",
     "ContractVersion": 1,
-    "Digest": "sha256:cb2ff0483fc9211dc8b04cbd6366536357fbeddd97e755057cd323fdd2f9a552",
+    "Digest": "sha256:5ec86d87847735303a53502367faac471e833c0c5e09a6fcf4e015348315687b",
     "ModelId": "player-contribution-v1",
     "Coverage": "partial",
     "LeagueScoredWeek": 16,
-    "StatsFinalWeek": 15
+    "StatsFinalWeek": 16
   },
   "Slots": [
     {

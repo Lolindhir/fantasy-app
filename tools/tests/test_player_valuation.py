@@ -813,6 +813,7 @@ class PlayerPerformanceProductTests(unittest.TestCase):
 
 
     def test_pre_fix_v2_cache_is_rebuild_only_and_unknown_revision_rejected(self):
+        from collections import Counter
         from dataclasses import replace
         from player_performance_sources import SeasonInputs, reusable_weeks
         from derived_data_lib.player_performance_product import _json

@@ -150,6 +150,7 @@ singleWinnerAwards:
   rule: >-
     Awards always have exactly one winner; only records may share a rank. Every single-winner season award carries a tiebreaker chain that ends in a unique key
     (roster, team or player ID). Supersedes the shared-on-equality clause of aggregateAwardPrinciple for awards-v6 (counting by weekly wins stays).
+  weeklyPlayerAwards: weekly-recap-v3 (ADR-130, Issue #1919) applies the same rule to the weekly player awards MVP, Matchup Hero, Heartbreaker and Unsung Hero; tiebreakers use only the evidence of the week and end in the smaller player ID; all seasons select it in data-meta.
   chains:
     manager-of-the-season: weeks won, season potential points, better regular-season place, roster ID
     coach-of-the-season: weeks won, season efficiency, better regular-season place, roster ID
@@ -157,6 +158,15 @@ singleWinnerAwards:
     player-of-the-season: Week MVPs, regular-season starter points, CanonicalPlayerID
   notAffected: Legacy awards (resolve exact ties by table order already), weekly awards, Championship Rings (achievement per player), records.
   inputs: season-statistics (GameLog chances, thresholds) and league-standings places, both already read; receipts cover them. No new write prefix.
+
+playerHonorRankings:
+  issue: 1919
+  decision: ADR-129
+  model: awards-v8 (data-meta Models.Awards by hand, all seasons)
+  rule: >-
+    The all-time player-honor-history aggregation carries Rankings computed over the complete aggregation (never over a truncated list): championship-rings (starter plus roster rings) and starter-rings
+    (starter rings only). Competition places, ties share a place, depth is the model parameter RankingDepth. The season-awards App renderer validates the recomputation and carries it as
+    PlayerHonorRankings, adding display fields (name, picture, position, NFL team) only. Consumers rank and count nothing.
 
 positionAwards:
   issue: 2101

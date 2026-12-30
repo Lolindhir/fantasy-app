@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:bad778d08d028f5213f42585cfc780cb5134be454906421b6952fde354cf10ab",
+  "CatalogRevision": "sha256:f40d900637f43765414c7aa4c6bbd13f3b393be2a674139665c45ef6ee8dc40a",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -107,6 +107,18 @@
         },
         {
           "RuleID": "awards-v7",
+          "Description": "Highest regular-season points.",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "points-per-game"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Highest regular-season points.",
           "MetricDefinitions": [
             {
@@ -222,6 +234,18 @@
         },
         {
           "RuleID": "awards-v7",
+          "Description": "Highest win streak score.",
+          "MetricDefinitions": [
+            {
+              "ID": "longest-win-streak"
+            },
+            {
+              "ID": "win-streak-score"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Highest win streak score.",
           "MetricDefinitions": [
             {
@@ -358,6 +382,21 @@
               "ID": "league-adjusted-projection-delta"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Highest mean points above pregame projection, adjusted by the league mean.",
+          "MetricDefinitions": [
+            {
+              "ID": "projection-delta"
+            },
+            {
+              "ID": "projection-games"
+            },
+            {
+              "ID": "league-adjusted-projection-delta"
+            }
+          ]
         }
       ]
     },
@@ -473,6 +512,21 @@
         },
         {
           "RuleID": "awards-v7",
+          "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
+          "MetricDefinitions": [
+            {
+              "ID": "above-average-opponent-wins"
+            },
+            {
+              "ID": "above-average-opponents"
+            },
+            {
+              "ID": "opponent-surplus-withstood"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Most wins against opponents scoring above their own season average; includes surplus withstood.",
           "MetricDefinitions": [
             {
@@ -621,6 +675,21 @@
               "ID": "clutch-peaker-score"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Highest improvement from regular-season to playoff placement, including the playoff-place adjustment.",
+          "MetricDefinitions": [
+            {
+              "ID": "regular-place"
+            },
+            {
+              "ID": "playoff-place"
+            },
+            {
+              "ID": "clutch-peaker-score"
+            }
+          ]
         }
       ]
     },
@@ -715,6 +784,15 @@
               "ID": "improvement-score"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Highest improvement score compared with the previous season.",
+          "MetricDefinitions": [
+            {
+              "ID": "improvement-score"
+            }
+          ]
         }
       ]
     },
@@ -799,6 +877,21 @@
         },
         {
           "RuleID": "awards-v7",
+          "Description": "Most regular-season weeks won as Best Manager; ties by season potential points, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "potential-points"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Most regular-season weeks won as Best Manager; ties by season potential points, then the better regular-season place.",
           "MetricDefinitions": [
             {
@@ -931,6 +1024,27 @@
               "ID": "potential-points"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Most regular-season weeks won as Best Coach; ties by season efficiency, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "efficiency-percent"
+            },
+            {
+              "ID": "actual-starter-points"
+            },
+            {
+              "ID": "potential-points"
+            }
+          ]
         }
       ]
     },
@@ -996,6 +1110,21 @@
         },
         {
           "RuleID": "awards-v7",
+          "Description": "Most regular-season wins with a pregame win chance below the underdog threshold; ties by upset wins, then the lowest mean underdog win chance, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "underdog-wins"
+            },
+            {
+              "ID": "upset-wins"
+            },
+            {
+              "ID": "known-chance-games"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Most regular-season wins with a pregame win chance below the underdog threshold; ties by upset wins, then the lowest mean underdog win chance, then the better regular-season place.",
           "MetricDefinitions": [
             {
@@ -1075,6 +1204,18 @@
               "ID": "starter-points"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Most regular-season Week MVP awards; ties by regular-season starter points, then the lowest player ID.",
+          "MetricDefinitions": [
+            {
+              "ID": "week-mvps"
+            },
+            {
+              "ID": "starter-points"
+            }
+          ]
         }
       ]
     },
@@ -1109,6 +1250,21 @@
       "RulePresentations": [
         {
           "RuleID": "awards-v7",
+          "Description": "Most regular-season weeks with the best quarterback contribution to the best possible lineup, flex spots included; ties by season points of the position, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "position-points"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Most regular-season weeks with the best quarterback contribution to the best possible lineup, flex spots included; ties by season points of the position, then the better regular-season place.",
           "MetricDefinitions": [
             {
@@ -1168,6 +1324,21 @@
               "ID": "position-points"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Most regular-season weeks with the best running back contribution to the best possible lineup, flex spots included; ties by season points of the position, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "position-points"
+            }
+          ]
         }
       ]
     },
@@ -1214,6 +1385,21 @@
               "ID": "position-points"
             }
           ]
+        },
+        {
+          "RuleID": "awards-v8",
+          "Description": "Most regular-season weeks with the best wide receiver contribution to the best possible lineup, flex spots included; ties by season points of the position, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "position-points"
+            }
+          ]
         }
       ]
     },
@@ -1248,6 +1434,21 @@
       "RulePresentations": [
         {
           "RuleID": "awards-v7",
+          "Description": "Most regular-season weeks with the best tight end contribution to the best possible lineup, flex spots included; ties by season points of the position, then the better regular-season place.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-won"
+            },
+            {
+              "ID": "weeks-counted"
+            },
+            {
+              "ID": "position-points"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Most regular-season weeks with the best tight end contribution to the best possible lineup, flex spots included; ties by season points of the position, then the better regular-season place.",
           "MetricDefinitions": [
             {
@@ -1336,6 +1537,30 @@
         },
         {
           "RuleID": "awards-v7",
+          "Description": "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",
+          "MetricDefinitions": [
+            {
+              "ID": "weeks-started"
+            },
+            {
+              "ID": "weeks-rostered"
+            },
+            {
+              "ID": "series-total-points"
+            },
+            {
+              "ID": "series-starter-points"
+            },
+            {
+              "ID": "season-total-points"
+            },
+            {
+              "ID": "season-starter-points"
+            }
+          ]
+        },
+        {
+          "RuleID": "awards-v8",
           "Description": "Union of the champion roster over all legs of the final series; role starter when started in at least one leg.",
           "MetricDefinitions": [
             {
@@ -1468,6 +1693,15 @@
           ]
         },
         {
+          "RuleID": "weekly-recap-v3",
+          "Description": "Highest-scoring player of the week",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            }
+          ]
+        },
+        {
           "RuleID": "player-award-history-v1",
           "Description": null,
           "MetricDefinitions": [],
@@ -1508,6 +1742,21 @@
       "RulePresentations": [
         {
           "RuleID": "weekly-recap-v2",
+          "Description": "Decided a win that would otherwise have been lost",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "swing"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "weekly-recap-v3",
           "Description": "Decided a win that would otherwise have been lost",
           "MetricDefinitions": [
             {
@@ -1573,6 +1822,18 @@
           ]
         },
         {
+          "RuleID": "weekly-recap-v3",
+          "Description": "Big week, but the team still lost",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
           "RuleID": "player-award-history-v1",
           "Description": null,
           "MetricDefinitions": [],
@@ -1613,6 +1874,21 @@
       "RulePresentations": [
         {
           "RuleID": "weekly-recap-v2",
+          "Description": "Bench player who would have flipped a lost matchup",
+          "MetricDefinitions": [
+            {
+              "ID": "points"
+            },
+            {
+              "ID": "gain"
+            },
+            {
+              "ID": "margin"
+            }
+          ]
+        },
+        {
+          "RuleID": "weekly-recap-v3",
           "Description": "Bench player who would have flipped a lost matchup",
           "MetricDefinitions": [
             {
@@ -2079,6 +2355,26 @@
       "RulePresentations": [
         {
           "RuleID": "league-records-v1",
+          "Description": "Lowest recorded pregame win chance of a regular-season upset winner.",
+          "MetricDefinitions": [
+            {
+              "ID": "winner-pregame-win-probability"
+            },
+            {
+              "ID": "winner-points"
+            },
+            {
+              "ID": "loser-points"
+            }
+          ],
+          "Templates": {
+            "Value": "{ChanceWholePercent}% win chance",
+            "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
+            "SeasonChance": "{ChanceWholePercent}% pregame win chance"
+          }
+        },
+        {
+          "RuleID": "league-records-v2",
           "Description": "Lowest recorded pregame win chance of a regular-season upset winner.",
           "MetricDefinitions": [
             {

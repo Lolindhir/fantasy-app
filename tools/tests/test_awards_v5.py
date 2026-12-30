@@ -103,17 +103,6 @@ class ModelAndCatalog(unittest.TestCase):
             player_honor_history_v1.compute([("a", "bogus")])
 
 
-class RankPlayerHonorsTests(unittest.TestCase):
-    def test_competition_places_and_zero_counts_dropped(self) -> None:
-        from league_standings_app_publish import rank_player_honors
-        keys = ("championship-ring-starter", "championship-ring-roster")
-
-        def honor(cid: str, starter: int, roster: int) -> dict:
-            return {"CanonicalPlayerID": cid, "Subject": {"Name": cid}, "Counts": {keys[0]: starter, keys[1]: roster}}
-        ranked = rank_player_honors([honor("a", 1, 1), honor("b", 2, 0), honor("c", 1, 0), honor("d", 0, 0)], keys)
-        self.assertEqual([("a", 1), ("b", 1), ("c", 3)], [(r["CanonicalPlayerID"], r["Place"]) for r in ranked])
-
-
 if __name__ == "__main__":
     unittest.main()
 

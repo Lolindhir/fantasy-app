@@ -31,6 +31,7 @@ export class HallOfFameComponent {
   readonly defaultTeamAvatar = DEFAULT_TEAM_AVATAR_SRC;
   readonly directWinnerLimit = 2;
   trackHighlight = (_: number, item: HallOfFameHighlight): string => item.key;
+  trackTeam = (_: number, holder: { team: { TeamID: number } }): number => holder.team.TeamID;
   trackPlayer = (_: number, item: HallOfFamePlayerIdentity): string => item.id;
 
   openTeam(item: HallOfFameHighlight): void {
@@ -59,6 +60,13 @@ export class HallOfFameComponent {
   }
   stackOverflow(item: HallOfFameHighlight): number {
     return Math.max(0, (item.players?.length ?? 0) - this.stackLimit);
+  }
+
+  stackTeams(item: HallOfFameHighlight): NonNullable<HallOfFameHighlight['teams']> {
+    return (item.teams ?? []).slice(0, this.stackLimit);
+  }
+  teamOverflow(item: HallOfFameHighlight): number {
+    return Math.max(0, (item.teams?.length ?? 0) - this.stackLimit);
   }
 
   /** Opens explanation and Top-N list of a tile. */

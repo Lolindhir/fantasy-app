@@ -180,7 +180,38 @@ def _season_honor_refs(documents: dict[int, dict]) -> tuple[list[dict], list[tup
 PLAYER_HONOR_GROUPING = "canonical-player-id"
 
 
-def _player_honor_aggregation(player_refs: list[tuple[dict, str]], period: dict, coverage: dict, league: str) -> dict:
+def honor_rankings(rows: list[dict], awards_model: str) -> dict[str, list[dict]] | None:
+    """Published player honor rankings (ADR-129), or ``None`` for a model that does not publish them.
+
+    Computed over every persisted player honor row, never over a list cut before. Competition places (equal counts share a place),
+    ordered by count and then the stable player ID; a ranking lists every row whose place is at most the model parameter
+    ``RankingDepth``. Players without an honor of the ranking are not listed.
+    """
+    from ..models import registry
+    model = registry.get_model(awards_model, selection=registry.SELECTABLE)
+    if not getattr(model, "HAS_HONOR_RANKINGS", False):
+        return None
+    depth = model.PARAMS["RankingDepth"]
+    if type(depth) is not int or depth < 1:
+        raise ValueError("RankingDepth must be a positive integer")
+    result: dict[str, list[dict]] = {}
+    for key, counted in model.PARAMS["HonorRankings"].items():
+        ranked = sorted(((sum(row["Counts"][name] for name in counted), row) for row in rows
+                         if sum(row["Counts"][name] for name in counted) > 0),
+                        key=lambda item: (-item[0], item[1]["CanonicalPlayerID"]))
+        listed = []
+        for index, (total, row) in enumerate(ranked):
+            place = next(i for i, (other, _) in enumerate(ranked) if other == total) + 1
+            if place > depth:
+                break
+            listed.append({"Place": place, "CanonicalPlayerID": row["CanonicalPlayerID"], "Count": total,
+                           "Counts": {name: row["Counts"][name] for name in counted}})
+        result[key] = listed
+    return result
+
+
+def _player_honor_aggregation(player_refs: list[tuple[dict, str]], period: dict, coverage: dict, league: str,
+                              awards_model: str | None = None) -> dict:
     by_player: dict[str, list[dict]] = defaultdict(list)
     for ref, _ in player_refs:
         if ref["Subject"].get("CanonicalPlayerID"):
@@ -191,7 +222,12 @@ def _player_honor_aggregation(player_refs: list[tuple[dict, str]], period: dict,
         rows.append({"SubjectKey": _key(PLAYER_HONOR_GROUPING, item["CanonicalPlayerID"], league),
                      "Subject": deepcopy(refs[-1]["Subject"]), "Count": item["Count"], "Counts": item["Counts"],
                      "OccurrenceRefs": refs, "Metrics": []})
-    return _aggregation("player-honor-history", player_honor_history_v1.MODEL_ID, period, PLAYER_HONOR_GROUPING, coverage, rows, [])
+    aggregation = _aggregation("player-honor-history", player_honor_history_v1.MODEL_ID, period, PLAYER_HONOR_GROUPING, coverage, rows, [])
+    rankings = None if awards_model is None else honor_rankings(
+        [{"CanonicalPlayerID": r["Subject"]["CanonicalPlayerID"], "Counts": r["Counts"]} for r in rows], awards_model)
+    if rankings is not None:
+        aggregation["Rankings"] = rankings
+    return aggregation
 
 
 def _render_player_honor_rows(aggregation: dict, league: str) -> list[dict]:
@@ -542,7 +578,7 @@ def render_player_leader_reasons(document: dict) -> dict[str, str]:
             continue
         definition = definitions[definition_id]
         rule = next((item for item in definition["RulePresentations"]
-                     if item["RuleID"] == "weekly-recap-v2"), None)
+                     if item["RuleID"] in ("weekly-recap-v3", "weekly-recap-v2")), None)
         if rule is None or not rule["Description"]:
             continue
         reasons[alias] = catalog.render_text(definition_id, player_history_v1.MODEL_ID, "LeaderReason", {
@@ -716,6 +752,11 @@ def render_season_history_app(summary: dict, documents: dict[int, dict]) -> dict
             continue
         if key == "player-honor-history":
             result["PlayerHonors"] = _render_player_honor_rows(aggregation, league)
+            expected = honor_rankings(result["PlayerHonors"], documents[current]["Models"]["Awards"])
+            if aggregation.get("Rankings") != expected:
+                raise ValueError("Player honor ranking contradiction")
+            if expected is not None:
+                result["PlayerHonorRankings"] = expected
             continue
         if key == "award-legend":
             seen = set()
@@ -841,7 +882,8 @@ def season_history(manifest: dict, documents: dict[int, dict], current: int) -> 
     if owner_honor_refs:
         root["Aggregations"].append(_manager_aggregation(
             "season-honor-history", catalog.HONOR_OWNER_DEFINITIONS, owner_honor_refs, period, root["Coverage"], league))
-        root["Aggregations"].append(_player_honor_aggregation(player_honor_refs, period, root["Coverage"], league))
+        root["Aggregations"].append(_player_honor_aggregation(player_honor_refs, period, root["Coverage"], league,
+                                                              documents[current]["Models"]["Awards"]))
     position_refs = [ref for season in expected if season in documents
                      for ref in _season_position_refs(documents[season])]
     if position_refs:

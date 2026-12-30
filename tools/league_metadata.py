@@ -36,7 +36,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "SalaryCap": frozenset({"salary-cap-v1"}),
     "Grading": frozenset({"grading-v1"}),
     "Standings": frozenset({"standings-v1"}),
-    "Awards": frozenset({"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7"}),
+    "Awards": frozenset({"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7", "awards-v8"}),
     "Lifecycle": frozenset({"lifecycle-v1", "lifecycle-v2"}),
     "Repairability": frozenset({"repairability-v1"}),
     "TeamRange": frozenset({"team-range-v1"}),
@@ -45,7 +45,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "AutoCut": frozenset({"auto-cut-v1"}),
     "SeasonStats": frozenset({"season-stats-v1"}),
     "Rivalry": frozenset({"rivalry-v1", "rivalry-v2", "rivalry-v3"}),
-    "WeeklyRecap": frozenset({"weekly-recap-v1", "weekly-recap-v2"}),
+    "WeeklyRecap": frozenset({"weekly-recap-v1", "weekly-recap-v2", "weekly-recap-v3"}),
     "ScheduleOutlook": frozenset({"schedule-outlook-v1", "schedule-outlook-v2", "schedule-outlook-v3"}),
     "PlayoffOdds": frozenset({"playoff-odds-v1", "playoff-odds-v2", "playoff-odds-v3", "playoff-odds-v4"}),
     "InjuryImpact": frozenset({"injury-impact-v1"}),
@@ -54,7 +54,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "LeagueFormats": frozenset({"league-formats-v1"}),
     "PlayoffReplay": frozenset({"playoff-replay-v1"}),
     "PlayerContribution": frozenset({"player-contribution-v1"}),
-    "BestTeam": frozenset({"best-team-v1", "best-team-v2"}),
+    "BestTeam": frozenset({"best-team-v1", "best-team-v2", "best-team-v3"}),
     "LeagueRecords": frozenset({"league-records-v2"}),
 }
 

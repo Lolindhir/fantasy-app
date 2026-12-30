@@ -3,7 +3,7 @@
   "Product": "best-teams-history",
   "CanonicalLeagueID": "nfl-reise",
   "Model": {
-    "ModelId": "best-team-v2",
+    "ModelId": "best-team-v3",
     "Params": {
       "Metrics": [
         "ScoredPoints",
@@ -64,27 +64,34 @@
         "PlacesPerPosition": "max(10, most-season-slots-accepting-the-position)",
         "MinPlaces": 10,
         "Position": "majority-of-appearances-weighted-by-season-tie-alphabetical-flagged"
+      },
+      "MostAppearances": {
+        "Population": "all-positions-complete-aggregation",
+        "Ranking": "regular-season-appearances",
+        "Tiebreak": "points-of-those-appearances",
+        "Places": "competition-places-shared-on-equal-appearances-and-points",
+        "Depth": 10
       }
     }
   },
   "Seasons": [
     {
       "Season": 2024,
-      "Digest": "sha256:b8ed8daef06f7d03b31f471ab0f22b585330a81bb18ef519505474151ad3aab8",
+      "Digest": "sha256:ad02779e7a6ea474b98508ad13677633c787e9c5ce7f04c092e6df4fda7385b5",
       "RegularSeasonComplete": true,
       "SourceCoverage": "complete",
       "RegularWeeksCounted": 14
     },
     {
       "Season": 2025,
-      "Digest": "sha256:014d17f896e1965f5258a54e29c6c1e81f0faa9abcb94f523d9233fb7d33076e",
+      "Digest": "sha256:cef1161cfb59254b64bc43947cab88b0df9c7e07cec5b848726cebb39bbea2a0",
       "RegularSeasonComplete": true,
       "SourceCoverage": "complete",
       "RegularWeeksCounted": 13
     },
     {
       "Season": 2026,
-      "Digest": "sha256:f0ed5b8678610e1edfd26cea61e8fda86736d1a97744582f4b8eed7558b00997",
+      "Digest": "sha256:93f553c4631320c0f1ec6f9e83d7eba34340caffa7b14608ba0e9ffea75c00b8",
       "RegularSeasonComplete": true,
       "SourceCoverage": "partial",
       "RegularWeeksCounted": 13
@@ -4598,122 +4605,122 @@
     {
       "Place": 1,
       "CanonicalPlayerID": "NFLP-2bfb5d775e7d07266c29",
+      "Position": "WR",
+      "Appearances": 15,
+      "PlayoffAppearances": 2,
+      "Points": 500.0,
       "PlayerID": "7564",
       "Name": "Ja'Marr Chase",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/qya3dtjb5kgofcuj2tuw",
-      "Position": "WR",
-      "NflTeam": "CIN",
-      "Appearances": 15,
-      "PlayoffAppearances": 2,
-      "Points": 500.0
+      "NflTeam": "CIN"
     },
     {
       "Place": 2,
       "CanonicalPlayerID": "NFLP-187954336e9ec0d72386",
+      "Position": "TE",
+      "Appearances": 14,
+      "PlayoffAppearances": 3,
+      "Points": 315.7,
       "PlayerID": "8130",
       "Name": "Trey McBride",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/psasp10nn5pcvkli9kil",
-      "Position": "TE",
-      "NflTeam": "ARI",
-      "Appearances": 14,
-      "PlayoffAppearances": 3,
-      "Points": 315.7
+      "NflTeam": "ARI"
     },
     {
       "Place": 3,
       "CanonicalPlayerID": "NFLP-93a712a76adf7e8cd9f3",
+      "Position": "RB",
+      "Appearances": 13,
+      "PlayoffAppearances": 5,
+      "Points": 470.6,
       "PlayerID": "9221",
       "Name": "Jahmyr Gibbs",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/cursejnmmp1i9hnxihkj",
-      "Position": "RB",
-      "NflTeam": "DET",
-      "Appearances": 13,
-      "PlayoffAppearances": 5,
-      "Points": 470.6
+      "NflTeam": "DET"
     },
     {
       "Place": 4,
       "CanonicalPlayerID": "NFLP-1528e6ed47443796f9a8",
+      "Position": "RB",
+      "Appearances": 13,
+      "PlayoffAppearances": 4,
+      "Points": 373.9,
       "PlayerID": "9509",
       "Name": "Bijan Robinson",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/zaxetgy0p0ul6evlsf63",
-      "Position": "RB",
-      "NflTeam": "ATL",
-      "Appearances": 13,
-      "PlayoffAppearances": 4,
-      "Points": 373.9
+      "NflTeam": "ATL"
     },
     {
       "Place": 5,
       "CanonicalPlayerID": "NFLP-a8299dcbef3235808c1c",
+      "Position": "TE",
+      "Appearances": 13,
+      "PlayoffAppearances": 3,
+      "Points": 317.1,
       "PlayerID": "11604",
       "Name": "Brock Bowers",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/waorceny0ggpaeckaol8",
-      "Position": "TE",
-      "NflTeam": "LV",
-      "Appearances": 13,
-      "PlayoffAppearances": 3,
-      "Points": 317.1
+      "NflTeam": "LV"
     },
     {
       "Place": 6,
       "CanonicalPlayerID": "NFLP-4a05e50d80ac8d97f8ff",
+      "Position": "RB",
+      "Appearances": 12,
+      "PlayoffAppearances": 1,
+      "Points": 361.4,
       "PlayerID": "4034",
       "Name": "Christian McCaffrey",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/st82s2ytyzanatcmkqck",
-      "Position": "RB",
-      "NflTeam": "SF",
-      "Appearances": 12,
-      "PlayoffAppearances": 1,
-      "Points": 361.4
+      "NflTeam": "SF"
     },
     {
       "Place": 7,
       "CanonicalPlayerID": "NFLP-18d2572fedff351280d2",
+      "Position": "WR",
+      "Appearances": 12,
+      "PlayoffAppearances": 3,
+      "Points": 345.3,
       "PlayerID": "9493",
       "Name": "Puka Nacua",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/ipy6qw7hdygdfc8k86ba",
-      "Position": "WR",
-      "NflTeam": "LA",
-      "Appearances": 12,
-      "PlayoffAppearances": 3,
-      "Points": 345.3
+      "NflTeam": "LA"
     },
     {
       "Place": 8,
       "CanonicalPlayerID": "NFLP-825dd8142d0c40cd058d",
+      "Position": "TE",
+      "Appearances": 11,
+      "PlayoffAppearances": 2,
+      "Points": 235.1,
       "PlayerID": "4217",
       "Name": "George Kittle",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/vkicdglglkyukgyxtmpx",
-      "Position": "TE",
-      "NflTeam": "SF",
-      "Appearances": 11,
-      "PlayoffAppearances": 2,
-      "Points": 235.1
+      "NflTeam": "SF"
     },
     {
       "Place": 9,
       "CanonicalPlayerID": "NFLP-b79d623469323c1ecb88",
+      "Position": "WR",
+      "Appearances": 10,
+      "PlayoffAppearances": 5,
+      "Points": 307.56,
       "PlayerID": "9488",
       "Name": "Jaxon Smith-Njigba",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/yx1xjrupbqdknnjaq4a6",
-      "Position": "WR",
-      "NflTeam": "SEA",
-      "Appearances": 10,
-      "PlayoffAppearances": 5,
-      "Points": 307.56
+      "NflTeam": "SEA"
     },
     {
       "Place": 10,
       "CanonicalPlayerID": "NFLP-b88625251313702e5c91",
+      "Position": "QB",
+      "Appearances": 9,
+      "PlayoffAppearances": 4,
+      "Points": 317.1,
       "PlayerID": "4984",
       "Name": "Josh Allen",
       "Picture": "https://static.www.nfl.com/image/upload/f_auto,q_auto,w_160/league/ynrhq9iv30ysjpwmrfdv",
-      "Position": "QB",
-      "NflTeam": "BUF",
-      "Appearances": 9,
-      "PlayoffAppearances": 4,
-      "Points": 317.1
+      "NflTeam": "BUF"
     }
   ]
 }

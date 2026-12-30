@@ -26,7 +26,7 @@ if (-not $deadline.CapDeadline -or $null -eq $deadline.CapDeadlineBufferDays) { 
 foreach ($s in $manifest.Seasons) {
     Assert-Equal 'salary-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Salary') "Salary model $($s.Season)."
     Assert-Equal 'standings-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Standings') "Standings model $($s.Season)."
-    Assert-Equal 'awards-v7' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Awards') "Awards model $($s.Season)."
+    Assert-Equal 'awards-v8' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Awards') "Awards model $($s.Season)."
     $expectedLifecycle = if ([int]$s.Season -eq 2026) { 'lifecycle-v2' } else { 'lifecycle-v1' }
     Assert-Equal $expectedLifecycle (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Lifecycle') "Lifecycle model $($s.Season)."
     Assert-Equal 'repairability-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Repairability') "Repairability model $($s.Season)."
@@ -36,7 +36,7 @@ foreach ($s in $manifest.Seasons) {
     Assert-Equal 'auto-cut-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'AutoCut') "AutoCut model $($s.Season)."
     Assert-Equal 'season-stats-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'SeasonStats') "SeasonStats model $($s.Season)."
     Assert-Equal 'rivalry-v3' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'Rivalry') "Rivalry model $($s.Season)."
-    Assert-Equal 'weekly-recap-v2' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'WeeklyRecap') "WeeklyRecap model $($s.Season)."
+    Assert-Equal 'weekly-recap-v3' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'WeeklyRecap') "WeeklyRecap model $($s.Season)."
     Assert-Equal 'schedule-outlook-v3' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'ScheduleOutlook') "ScheduleOutlook model $($s.Season)."
     Assert-Equal 'playoff-odds-v4' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayoffOdds') "PlayoffOdds model $($s.Season)."
     Assert-Equal 'injury-impact-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'InjuryImpact') "InjuryImpact model $($s.Season)."
@@ -45,7 +45,7 @@ foreach ($s in $manifest.Seasons) {
     Assert-Equal 'league-formats-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'LeagueFormats') "LeagueFormats model $($s.Season)."
     Assert-Equal 'playoff-replay-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayoffReplay') "PlayoffReplay model $($s.Season)."
     Assert-Equal 'player-contribution-v1' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'PlayerContribution') "PlayerContribution model $($s.Season)."
-    Assert-Equal 'best-team-v2' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'BestTeam') "BestTeam model $($s.Season)."
+    Assert-Equal 'best-team-v3' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'BestTeam') "BestTeam model $($s.Season)."
     Assert-Equal 'league-records-v2' (Get-LeagueSeasonModel -Metadata $meta -Season $s.Season -Kind 'LeagueRecords') "LeagueRecords model $($s.Season)."
 }
 foreach ($retired in @('public/data/Metadata.json', 'public/data/Metadata.ai-doc.yaml', 'data-source/leagues/_bootstrap', 'public/requests/config.ps1')) {

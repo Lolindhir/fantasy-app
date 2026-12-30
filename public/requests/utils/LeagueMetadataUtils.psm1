@@ -10,7 +10,7 @@ $script:KnownModelIds = @{
     SalaryCap = @('salary-cap-v1')
     Grading   = @('grading-v1')
     Standings = @('standings-v1')
-    Awards    = @('awards-v1', 'awards-v2', 'awards-v3', 'awards-v4', 'awards-v5', 'awards-v6', 'awards-v7')
+    Awards    = @('awards-v1', 'awards-v2', 'awards-v3', 'awards-v4', 'awards-v5', 'awards-v6', 'awards-v7', 'awards-v8')
     Lifecycle = @('lifecycle-v1', 'lifecycle-v2')
     Repairability = @('repairability-v1')
     TeamRange = @('team-range-v1')
@@ -19,7 +19,7 @@ $script:KnownModelIds = @{
     AutoCut = @('auto-cut-v1')
     SeasonStats = @('season-stats-v1')
     Rivalry = @('rivalry-v1', 'rivalry-v2', 'rivalry-v3')
-    WeeklyRecap = @('weekly-recap-v1', 'weekly-recap-v2')
+    WeeklyRecap = @('weekly-recap-v1', 'weekly-recap-v2', 'weekly-recap-v3')
     ScheduleOutlook = @('schedule-outlook-v1', 'schedule-outlook-v2', 'schedule-outlook-v3')
     PlayoffOdds = @('playoff-odds-v1', 'playoff-odds-v2', 'playoff-odds-v3', 'playoff-odds-v4')
     InjuryImpact = @('injury-impact-v1')
@@ -28,7 +28,7 @@ $script:KnownModelIds = @{
     LeagueFormats = @('league-formats-v1')
     PlayoffReplay = @('playoff-replay-v1')
     PlayerContribution = @('player-contribution-v1')
-    BestTeam = @('best-team-v1', 'best-team-v2')
+    BestTeam = @('best-team-v1', 'best-team-v2', 'best-team-v3')
     LeagueRecords = @('league-records-v2')
 }
 # Issue #2099 (ADR-127): a model kind may differ between seasons only when listed here (keep aligned with tools/league_metadata.py).

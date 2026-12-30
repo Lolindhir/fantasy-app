@@ -64,7 +64,7 @@ decisions:
     A week with an evidence gap is left out and reported, never guessed.
   R3: >-
     No model ID for the selection rules of KeyPlayers, KeyGames and TeamAwards. They are fixed, league-independent editorial semantics (below). Issue #499 adds the model kind
-    weekly-recap (data-meta key Models.WeeklyRecap): weekly-recap-v1 is the baseline without player awards, weekly-recap-v2 adds PlayerAwards (section playerAwards). The
+    weekly-recap (data-meta key Models.WeeklyRecap): weekly-recap-v1 is the baseline without player awards, weekly-recap-v2 adds PlayerAwards (section playerAwards, ties shared), weekly-recap-v3 (ADR-130, selected for all seasons) keeps the awards but gives exactly one winner each by a tiebreak chain. The
     KeyPlayers, KeyGames and TeamAwards rules stay outside the model, so a league that wants other editorial rules still needs a new version.
   R4: All leagues of the league manifests are processed; the league is never hard-coded.
   R5: League Live writes only the current season; completed seasons are written by the weekly update-history run together with the matchup-context history.
