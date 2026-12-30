@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "fa-board-readmodel",
   "generated_at": "2026-12-30T04:22:50.302277Z",
-  "input_fingerprint": "b617166224d8b6b9b5d4ded256467871d8b7c2403d3286d9d7e6a24f521c2dea",
+  "input_fingerprint": "d7f3dee7791423db90d36176518b593dc43365a8d5daa30faf7d9dfb0844f1e7",
   "managed_team": {
     "team_id": "1",
     "name": "Mighty Giants"
@@ -10,18 +10,18 @@
   "sources": {
     "league_teams_product": {
       "path": "data-derived/league-teams/nfl-reise.json",
-      "content_sha256": "123a002b567ba58508a5f30d4b222e385d67e910158070c9a997bb75284399fc",
+      "content_sha256": "34bc0dec08ffc20bda4a39b04589b7c7dc6a06bba4ea1ddaabb6daf314ee5fa7",
       "source_timestamp": null
     },
     "league_rosters_product": {
       "path": "data-derived/league-rosters/nfl-reise/2026.json",
-      "content_sha256": "bf123b2d329c356949e666604a0d71a7c67f0d5e2ab9c7b27321e2e25498d2ac",
+      "content_sha256": "96a6eca040b657c85e57b1cd6f44ed3f5abd45a472a2c8cea8f9b515233b1c93",
       "source_timestamp": null,
       "complete_for_negative_ownership": true
     },
     "league_metadata": {
       "path": "data-meta/nfl-reise/metadata.json",
-      "content_sha256": "dacc53a421ad5844846a8c93fcbcb7e1d15c1343f5df6378ed80e6d48ba51a5b",
+      "content_sha256": "f9cc93c020cfe53fc9aaef4bc1c3f65e713e2e75f6638200c4fbc69d7a9f72d7",
       "source_timestamp": null
     },
     "drafts": {
@@ -32,9 +32,9 @@
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
-      "content_sha256": "90b0903a8bf4f348d5546dc7bdf82aeca92e209fb8c1ca357d83f73e9e2f237a",
+      "content_sha256": "feb79f4913cd3e04e7e705d21c1509f2a881f6264b527f621517237851ec3066",
       "source_timestamp": "2026-12-30T04:22:50.302277Z",
-      "input_fingerprint": "bdfec95109eaf8393e824edb4f90589c7af820978157a63023b29b6c78b00dae"
+      "input_fingerprint": "b0c5209488b54d2bda1c90d15ffb86172cbb411129841396126ed26f79ae9fa7"
     }
   },
   "current_fa_draft": {
@@ -47,10 +47,10 @@
   },
   "managed_team_capacity": {
     "active_roster_capacity": 30,
-    "materialized_roster_count": 36,
-    "materialized_active_roster_count": 29,
+    "materialized_roster_count": 37,
+    "materialized_active_roster_count": 30,
     "pending_controlled_draft_count": 0,
-    "effective_controlled_roster_count": 36,
+    "effective_controlled_roster_count": 37,
     "reserve_slots": 5,
     "reserve_occupied": 5,
     "reserve_free_before_pending": 0,
@@ -70,8 +70,8 @@
       "WR": 342
     },
     "availability": {
-      "available": 689,
-      "rostered": 207
+      "available": 687,
+      "rostered": 209
     }
   },
   "players": [
@@ -3177,20 +3177,11 @@
       "player_name": "Baker Mayfield",
       "position": "QB",
       "nfl_team": "TB",
-      "availability_status": "rostered",
-      "owner_team_id": "2",
-      "owner_team_name": "Ruhr Valley Packers",
-      "roster_bucket": "Roster",
-      "ownership_teams": [
-        {
-          "team_id": "2",
-          "team_name": "Ruhr Valley Packers",
-          "team_abbreviation": "RVP",
-          "roster_sections": [
-            "Roster"
-          ]
-        }
-      ],
+      "availability_status": "available",
+      "owner_team_id": null,
+      "owner_team_name": null,
+      "roster_bucket": null,
+      "ownership_teams": [],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -3199,8 +3190,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": "unknown",
-      "active_slot_cost_on_materialization": "unknown",
+      "active_slot_cost_now": 1,
+      "active_slot_cost_on_materialization": 1,
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -10664,11 +10655,20 @@
       "player_name": "Audric Estimé",
       "position": "RB",
       "nfl_team": "NO",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "2",
+      "owner_team_name": "Ruhr Valley Packers",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "2",
+          "team_name": "Ruhr Valley Packers",
+          "team_abbreviation": "RVP",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -10677,8 +10677,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -13469,20 +13469,11 @@
       "player_name": "Devin Singletary",
       "position": "RB",
       "nfl_team": "NYG",
-      "availability_status": "rostered",
-      "owner_team_id": "2",
-      "owner_team_name": "Ruhr Valley Packers",
-      "roster_bucket": "Roster",
-      "ownership_teams": [
-        {
-          "team_id": "2",
-          "team_name": "Ruhr Valley Packers",
-          "team_abbreviation": "RVP",
-          "roster_sections": [
-            "Roster"
-          ]
-        }
-      ],
+      "availability_status": "available",
+      "owner_team_id": null,
+      "owner_team_name": null,
+      "roster_bucket": null,
+      "ownership_teams": [],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -13491,8 +13482,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": "unknown",
-      "active_slot_cost_on_materialization": "unknown",
+      "active_slot_cost_now": 1,
+      "active_slot_cost_on_materialization": 1,
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -20843,11 +20834,20 @@
       "player_name": "Seth McGowan",
       "position": "RB",
       "nfl_team": "IND",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "1",
+      "owner_team_name": "Mighty Giants",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "1",
+          "team_name": "Mighty Giants",
+          "team_abbreviation": "MiG",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -20856,8 +20856,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -21075,11 +21075,20 @@
       "player_name": "Tank Bigsby",
       "position": "RB",
       "nfl_team": "PHI",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "1",
+      "owner_team_name": "Mighty Giants",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "1",
+          "team_name": "Mighty Giants",
+          "team_abbreviation": "MiG",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -21088,8 +21097,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -33468,20 +33477,11 @@
       "player_name": "Adonai Mitchell",
       "position": "WR",
       "nfl_team": "NYJ",
-      "availability_status": "rostered",
-      "owner_team_id": "1",
-      "owner_team_name": "Mighty Giants",
-      "roster_bucket": "Roster",
-      "ownership_teams": [
-        {
-          "team_id": "1",
-          "team_name": "Mighty Giants",
-          "team_abbreviation": "MiG",
-          "roster_sections": [
-            "Roster"
-          ]
-        }
-      ],
+      "availability_status": "available",
+      "owner_team_id": null,
+      "owner_team_name": null,
+      "roster_bucket": null,
+      "ownership_teams": [],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -33490,8 +33490,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": "unknown",
-      "active_slot_cost_on_materialization": "unknown",
+      "active_slot_cost_now": 1,
+      "active_slot_cost_on_materialization": 1,
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -50049,11 +50049,20 @@
       "player_name": "Reggie Virgil",
       "position": "WR",
       "nfl_team": "ARI",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "2",
+      "owner_team_name": "Ruhr Valley Packers",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "2",
+          "team_name": "Ruhr Valley Packers",
+          "team_abbreviation": "RVP",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -50062,8 +50071,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",
@@ -50724,11 +50733,20 @@
       "player_name": "Savion Williams",
       "position": "WR",
       "nfl_team": "GB",
-      "availability_status": "available",
-      "owner_team_id": null,
-      "owner_team_name": null,
-      "roster_bucket": null,
-      "ownership_teams": [],
+      "availability_status": "rostered",
+      "owner_team_id": "2",
+      "owner_team_name": "Ruhr Valley Packers",
+      "roster_bucket": "Roster",
+      "ownership_teams": [
+        {
+          "team_id": "2",
+          "team_name": "Ruhr Valley Packers",
+          "team_abbreviation": "RVP",
+          "roster_sections": [
+            "Roster"
+          ]
+        }
+      ],
       "current_fa_draft_status": "no_active_draft",
       "current_fa_draft_pick": null,
       "player_status": "Active",
@@ -50737,8 +50755,8 @@
       "reserve_eligible_now": false,
       "taxi_eligible_now": false,
       "taxi_prelock_eligible": false,
-      "active_slot_cost_now": 1,
-      "active_slot_cost_on_materialization": 1,
+      "active_slot_cost_now": "unknown",
+      "active_slot_cost_on_materialization": "unknown",
       "market": {
         "fantasycalc": {
           "source_id": "fantasycalc-dynasty-superflex-ppr-8-team",

@@ -20,6 +20,7 @@ from team_week_performance_sources import (_league_source, resolve_week_position
                                            resolve_slots_from_league, WeekSourceNotReady)
 from ..league_teams import season_teams_for
 from ..league_standings import FACTS_SCHEMA_VERSION
+from ..models import registry
 from ..week_finality import resolve_week_finality
 from . import catalog, contracts, history, partitions
 
@@ -139,7 +140,7 @@ def build_weekly_from_core(repo_root: Path, league: str, lineage: dict, season: 
         repo_root, league, season, eligibility_evidence=eligibility,
         include_team_awards=not source_receipts)
     model = model_for(metadata, season, "WeeklyRecap")
-    expected = {row["Week"] for row in core["Weeks"]} if model in ("weekly-recap-v2", "weekly-recap-v3") else set()
+    expected = {row["Week"] for row in core["Weeks"]} if registry.weekly_recap_player_awards(model) else set()
     if set(award_inputs) != expected or any(
             evidence.model.MODEL_ID != model for evidence in award_inputs.values()):
         raise ValueError("Selected player award evidence differs from recap eligibility/model")

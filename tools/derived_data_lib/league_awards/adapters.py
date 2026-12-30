@@ -11,6 +11,7 @@ from typing import Any, Mapping
 from decimal import Decimal, ROUND_HALF_UP, localcontext
 from copy import deepcopy
 
+from ..models import registry
 from .catalog import AGGREGATE_ALIASES, POSITION_DEFINITIONS, SEASON_ALIASES, PLAYER_ALIASES, legacy_definition_id, model_has, render_variant_text
 from .contracts import Scope, TeamWitnesses, make_result, metric, winner
 
@@ -370,7 +371,7 @@ def player_week_awards(awards: Mapping[str, Any] | None, witnesses: TeamWitnesse
     actual source resolver. No ID is guessed from a provider token.
     """
     scope = witnesses.scope
-    if model_id not in {"weekly-recap-v1", "weekly-recap-v2", "weekly-recap-v3"}:
+    if model_id not in registry.weekly_recap_models():
         raise ValueError("Unsupported weekly recap model")
     if model_id == "weekly-recap-v1" and awards is not None:
         raise ValueError("Disabled player award model has award payload")

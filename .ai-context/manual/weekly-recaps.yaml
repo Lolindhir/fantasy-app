@@ -64,7 +64,7 @@ decisions:
     A week with an evidence gap is left out and reported, never guessed.
   R3: >-
     No model ID for the selection rules of KeyPlayers, KeyGames and TeamAwards. They are fixed, league-independent editorial semantics (below). Issue #499 adds the model kind
-    weekly-recap (data-meta key Models.WeeklyRecap): weekly-recap-v1 is the baseline without player awards, weekly-recap-v2 adds PlayerAwards (section playerAwards, ties shared), weekly-recap-v3 (ADR-130, selected for all seasons) keeps the awards but gives exactly one winner each by a tiebreak chain. The
+    weekly-recap (data-meta key Models.WeeklyRecap): weekly-recap-v1 is the baseline without player awards, weekly-recap-v2 adds PlayerAwards (section playerAwards, ties shared), weekly-recap-v4 (ADR-131) equals v3 but tolerates idle teams and starters whose NFL team has a bye, weekly-recap-v3 (ADR-130) keeps the awards but gives exactly one winner each by a tiebreak chain. The
     KeyPlayers, KeyGames and TeamAwards rules stay outside the model, so a league that wants other editorial rules still needs a new version.
   R4: All leagues of the league manifests are processed; the league is never hard-coded.
   R5: League Live writes only the current season; completed seasons are written by the weekly update-history run together with the matchup-context history.
@@ -141,7 +141,7 @@ playerAwards:
   rules:
     - Ties share every award. A tied matchup has no winner and no loser, so it has no Hero, Heartbreaker or Unsung Hero (the MVP still counts its starters).
     - Overlap is allowed. Hero only in a win, Heartbreaker only in a loss, an Unsung Hero is never a starter, so a player holds at most two awards in a week.
-    - Weeks are the recap weeks (up to LeagueScoredWeek, playoffs included). A matchup needs exactly two teams; weeks with unpaired teams are not recapped at all (existing rule).
+    - Weeks are the recap weeks (up to LeagueScoredWeek, playoffs included). A matchup needs exactly two teams; weeks with a defective pairing are not recapped (existing rule). Teams without any matchup ID are planned byes (free week, eliminated team): models before weekly-recap-v4 still skip such a week, weekly-recap-v4 (ADR-131) evaluates it with the valid pairings, and Best Manager and Best Coach continue over all teams.
     - A bench player is every rostered player of the week who is not a starter. Historical matchups carry no Taxi or IR marker, so those players cannot be separated from the bench; the same roster population is the pool of the TeamWeekPerformance best ball.
     - Fail closed on evidence gaps. A starter or bench player without points or a verified historical position, or without slot evidence, makes PlayerAwards.State unavailable with empty lists for that week; nothing is guessed.
     - Positions come from resolve_week_positions (canonical weekly roster, same season, finalized rosters), never from current player profiles.

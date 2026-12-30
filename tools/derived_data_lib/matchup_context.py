@@ -220,9 +220,25 @@ def _live_row_map(rows: list[Any]) -> tuple[dict[str, Any], set[str]]:
 def canonical_pairings(
     season: int, week: int, rows: list[Any], participant_order: dict[str, int], live_rows: list[Any] | None = None
 ) -> tuple[list[dict[str, Any]], bool]:
-    """Pairings of one week sorted by FantasyMatchupID and whether malformed pairing evidence was found."""
+    """Pairings of one week sorted by FantasyMatchupID and whether malformed pairing evidence was found.
+
+    Malformed covers both a defective pairing and a team without a matchup ID (idle team); callers that must tell them
+    apart use :func:`canonical_pairings_detailed`.
+    """
+    result, defective, idle = canonical_pairings_detailed(season, week, rows, participant_order, live_rows)
+    return result, bool(defective or idle)
+
+
+def canonical_pairings_detailed(
+    season: int, week: int, rows: list[Any], participant_order: dict[str, int], live_rows: list[Any] | None = None
+) -> tuple[list[dict[str, Any]], bool, list[str]]:
+    """Pairings, whether a pairing is defective (matchup ID without exactly two participants) and the idle team IDs.
+
+    A row without any matchup ID is a planned bye (free week, eliminated team): it is an idle team, not a defect (ADR-131).
+    """
     live, live_conflicts = _live_row_map(live_rows or [])
     malformed = False
+    idle: list[str] = []
     groups: dict[str, list[Any]] = {}
     for row in rows:
         canonical_id = _text(value_of(row, "CanonicalLeagueMatchupID"))
@@ -232,7 +248,11 @@ def canonical_pairings(
         elif not _blank(provider_id):
             group_key = f"provider:{provider_id}"
         else:
-            malformed = True
+            team_id = row_team_id(row)
+            if team_id is None:
+                malformed = True
+            else:
+                idle.append(str(team_id))
             continue
         groups.setdefault(group_key, []).append(row)
 
@@ -286,7 +306,7 @@ def canonical_pairings(
             }
         )
     result.sort(key=lambda p: p["FantasyMatchupID"])
-    return result, malformed
+    return result, malformed, sorted(set(idle))
 
 
 def current_matchup_rows(repo_root: Path, league_id: str, season: int, week: int) -> list[dict[str, Any]]:

@@ -6,7 +6,7 @@ Taxi phase: `locked`
 
 ## Roster status
 
-- Active: **29 / 30** (delta +1)
+- Active: **30 / 30** (delta +0)
 - Taxi: **2 / 2**; binding: **yes**
 - Reserve: **5 / 5**
 - Startable Skill Pool: **17 / 10** (margin +7)
@@ -19,9 +19,9 @@ Taxi phase: `locked`
 |---|---:|---:|---:|---:|---:|---:|---:|---|
 | K | 1 | 1 | 1 | 0 | 0 | 1 | 1 | preferred_met |
 | QB | 5 | 3 | 2 | 2 | 0 | 3 | 4 | floor_met_below_preferred |
-| RB | 9 | 9 | 2 | 6 | 2 | – | – | pool_managed |
+| RB | 11 | 11 | 2 | 6 | 3 | – | – | pool_managed |
 | TE | 4 | 4 | 2 | 4 | 0 | 3 | 4 | preferred_met |
-| WR | 17 | 12 | 2 | 7 | 1 | – | – | pool_managed |
+| WR | 16 | 11 | 2 | 7 | 1 | – | – | pool_managed |
 
 ## Players
 
@@ -42,11 +42,12 @@ Taxi phase: `locked`
 | RB | Kenneth Walker III | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | RB | Kyle Monangai | active | backup | hold | coverage_reserve | positional_coverage | no | no |
 | RB | Saquon Barkley | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
+| RB | Seth McGowan | active | backup | hold | coverage_reserve | positional_coverage | no | no |
+| RB | Tank Bigsby | active | unclassified | unclassified | unclassified | unclassified | no | no |
 | TE | Colston Loveland | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | TE | Harold Fannin Jr. | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
 | TE | Trey McBride | active | core_starter | locked | starter_core | fixed_starter_pool | no | no |
 | TE | Tyler Warren | active | starter_rotation | strong_hold | starter_core | fixed_starter_pool | no | no |
-| WR | Adonai Mitchell | active | unclassified | unclassified | unclassified | unclassified | no | no |
 | WR | Alec Pierce | reserve | backup | hold | coverage_reserve | positional_coverage | no | no |
 | WR | Antonio Williams | taxi | prospect | hold | development | development | no | no |
 | WR | Brian Thomas Jr. | active | prospect | hold | development | development | yes | no |

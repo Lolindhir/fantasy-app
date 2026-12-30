@@ -417,5 +417,37 @@ class TeamPerformanceTests(TeamAwardsTests):
         self.assertEqual([], wr.season_efficiency([{"TeamPerformance": None}]))
 
 
+
+class ByeStarterTests(unittest.TestCase):
+    """weekly-recap-v4 (ADR-131): a starter whose NFL team has a bye resolves from the latest earlier roster of the season."""
+
+    EARLIER = [{"CanonicalPlayerID": "cx", "SourceIDs": {"Sleeper": "p9001"}, "TeamAbbr": "AAA", "Position": "RB"}]
+    FACTS = [{"FantasyMatchupID": "m", "Teams": [{"FantasyTeamID": "1", "Players": [player("p9001", "cx", 9.0)]}]}]
+
+    def run_case(self, schedule, rosters):
+        def rows(_root, _season, week):
+            if week not in rosters:
+                raise wr.EvidenceGap("missing")
+            return rosters[week]
+        empty = {"ByCanonical": {}, "ByPlayer": {}}
+        with patch.object(wr, "_weekly_roster_rows", side_effect=rows):
+            return wr.bye_starter_identities(Path("."), 2030, 5, self.FACTS, empty, schedule, team_key)
+
+    def test_a_bye_team_starter_gets_the_earlier_identity(self):
+        schedule = [{"Week": "5", "away": "BBB", "home": "CCC"}]
+        got = self.run_case(schedule, {3: self.EARLIER})
+        self.assertEqual("AAA", got["ByPlayer"]["p9001"]["TeamAbbr"])
+        self.assertIn("cx", got["ByCanonical"])
+
+    def test_a_starter_whose_team_plays_stays_an_evidence_gap(self):
+        schedule = [{"Week": "5", "away": "AAA", "home": "CCC"}]
+        got = self.run_case(schedule, {3: self.EARLIER})
+        self.assertEqual({}, got["ByPlayer"])
+
+    def test_a_starter_without_any_earlier_roster_stays_unresolved(self):
+        got = self.run_case([{"Week": "5", "away": "BBB", "home": "CCC"}], {})
+        self.assertEqual({}, got["ByPlayer"])
+
+
 if __name__ == "__main__":
     unittest.main()

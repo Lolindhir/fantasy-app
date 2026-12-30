@@ -10,7 +10,7 @@ sys.path.insert(0, str(TOOLS))
 
 from derived_data_lib import weekly_recaps as wr  # noqa: E402
 from derived_data_lib.models import registry  # noqa: E402
-from derived_data_lib.models.weekly_recap import v1, v2, v3  # noqa: E402
+from derived_data_lib.models.weekly_recap import v1, v2, v3, v4  # noqa: E402
 from weekly_lineup_optimizer import StartingSlot  # noqa: E402
 
 SLOTS = [
@@ -268,3 +268,21 @@ class SingleWinnerV3Tests(unittest.TestCase):
             matchup("m2", team(3, 33, p("b", "QB", 30), p("b2", "RB", 3)), team(4, 28, p("d", "QB", 28))),
         ]
         self.assertEqual(["b"], ids(v3.player_awards(week, SLOTS)["MVP"]))
+
+
+class IdleTeamsV4Tests(unittest.TestCase):
+    """weekly-recap-v4 (ADR-131): same selection as v3, but idle teams and bye starters are allowed."""
+
+    def test_v4_is_registered_selectable_and_declares_the_tolerances(self) -> None:
+        model = registry.get_model("weekly-recap-v4", "weekly-recap")
+        self.assertEqual(("weekly-recap-v4", True, True, True), (model.MODEL_ID, model.PLAYER_AWARDS, model.IDLE_TEAMS_ALLOWED, model.BYE_STARTERS_ALLOWED))
+        self.assertIn("weekly-recap-v4", registry.weekly_recap_models())
+        self.assertFalse(getattr(v3, "IDLE_TEAMS_ALLOWED", False))
+
+    def test_v4_selection_equals_v3(self) -> None:
+        week = [matchup("m1", team(1, 50, p("a", "QB", 30)), team(2, 30, p("b", "QB", 30)))]
+        self.assertEqual(v3.player_awards(week, SLOTS), v4.player_awards(week, SLOTS))
+
+    def test_a_week_without_qualifier_is_a_valid_empty_result(self) -> None:
+        week = [matchup("m1", team(1, 30, p("a", "QB", 30)), team(2, 30, p("b", "QB", 30)))]
+        self.assertEqual([], v4.player_awards(week, SLOTS)["Heartbreaker"])
