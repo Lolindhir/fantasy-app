@@ -317,7 +317,8 @@ jobs:
     needs: selector
     if: ${{ needs.selector.outputs.deep_consumer == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    # Real historical restore exceeded 40 minutes in #2087; keep a bounded ceiling.
+    timeout-minutes: 60
     permissions:
       contents: read
     steps:
