@@ -4184,3 +4184,24 @@ decisions:
         - Weekly awards exist for every league-scored week; shadow comparison shows only the previously missing weeks are added, all other weeks unchanged.
       negative:
         - Awards without a winner need an App display (separate UI step).
+
+  - id: ADR-132
+    title: team-range-v2 closes missing pregame win chances (certain bye, debut prior of rookies)
+    status: accepted
+    amends: [ADR-075, ADR-081, ADR-127]
+    context: >-
+      Issue #1919: eight historical games (2024 week 1, 2025 weeks 1, 2 and 10) have no pregame win chance, because a starter was a rookie without NFL history
+      (PlayerWeekFantasy reports insufficient-history) or a kicker was on a bye (the historical path treated every starter as playing, the live path as a certain zero).
+    decision: >-
+      Robert released Package 2 on 2026-12-30. The immutable model team-range-v2 equals team-range-v1 and adds two rules: a bye starter is a certain zero without
+      spread (as live), and a starter without a usable projection may carry a debut prior of his position (mean and standard deviation of the first played games
+      of earlier rookies, scored with the scoring profile of the season, only games before the target game, at least ROOKIE_PRIOR_MIN_GAMES debut games, otherwise no prior and the chance stays unknown).
+      The prior exists only in the team projection (PriorStarterPlayerIDs); PlayerWeekFantasy keeps insufficient-history. Code: tools/derived_data_lib/rookie_debut_prior.py,
+      historical_pregame_context.py. team-range-v1 stays registered. Selection is per data-meta for all seasons together (ADR-127) only after the comparison of all season awards, records and season statistics
+      and a full-scope regeneration through the official producers. No new writer, prefix, workflow or permission. Rollback: data-meta back to team-range-v1 and regenerate.
+    consequences:
+      positive:
+        - Pregame chances exist for every game with a resolvable lineup; Giant Slayer and Biggest Upset see all games.
+      negative:
+        - Rookie priors are a documented model assumption, not a calibrated forecast.
+        - Live path rookie priors need a position source in the matchup projection (not part of this step).

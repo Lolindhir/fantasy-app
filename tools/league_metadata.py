@@ -39,7 +39,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "Awards": frozenset({"awards-v1", "awards-v2", "awards-v3", "awards-v4", "awards-v5", "awards-v6", "awards-v7", "awards-v8"}),
     "Lifecycle": frozenset({"lifecycle-v1", "lifecycle-v2"}),
     "Repairability": frozenset({"repairability-v1"}),
-    "TeamRange": frozenset({"team-range-v1"}),
+    "TeamRange": frozenset({"team-range-v1", "team-range-v2"}),
     "WinProb": frozenset({"win-prob-v1", "win-prob-v2"}),
     "RosterCap": frozenset({"roster-cap-v1"}),
     "AutoCut": frozenset({"auto-cut-v1"}),
