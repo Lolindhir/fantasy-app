@@ -109,8 +109,7 @@ export class WeekRecapContentComponent implements OnChanges {
     const groups = weeklyRecapPlayerAwardGroups(this.recap?.playerAwards);
     const entries = new Map(groups.map(group => [group.key, group.entries]));
     return legacyWeeklyPlayerAwardPresentations(this.catalog(), groups.map(group => group.key), 'recap')
-      .map(def => ({ ...def, entries: entries.get(def.key) ?? [] }))
-      .filter(chip => chip.entries.length > 0);
+      .map(def => ({ ...def, entries: entries.get(def.key) ?? [] }));
   }
 
   /** The team award fields are the existing typed TWP projection, not a second selection owner. */
