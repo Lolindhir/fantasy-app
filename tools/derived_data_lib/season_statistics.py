@@ -19,6 +19,7 @@ from team_week_performance_sources import WeekSourceNotReady, resolve_slots_from
 from weekly_lineup_optimizer import ScoredPlayer, maximize_lineup
 
 from .fantasy_game_context import canonical_matchup_facts
+from .historical_pregame_context import debut_source, pregame_context
 from .historical_pregame import historical_team_projection, raw_matchup_probability
 from .models.registry import get_model
 from .playoff_series import build_playoff_series, real_seeds_from_standings
@@ -77,6 +78,7 @@ def week_games(
     slots: list[Any] | None = None,
     efficiency_actual: dict[str, float] | None = None,
     roster_by_team: dict[int, str] | None = None,
+    context: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Games of one week with the pregame projection per team and the unrounded pregame chance of the first team.
 
@@ -88,7 +90,7 @@ def week_games(
         if len(matchup["Teams"]) != 2:
             continue
         projected = [
-            historical_team_projection(team, identity_map, projections_by_canonical, team_range_model)
+            historical_team_projection(team, identity_map, projections_by_canonical, team_range_model, context)
             for team in matchup["Teams"]
         ]
         chance = None
@@ -259,6 +261,7 @@ def build_weeks(
     """Regular-season weeks 1..last_week as an uninterrupted run; the run ends at the first week without usable matchup facts."""
     season_dir = league_source_dir(repo_root) / league_id / "seasons" / str(season)
     weeks: list[dict[str, Any]] = []
+    debuts = debut_source(repo_root, league_id, season, team_range_model)
     for week in range(1, last_week + 1):
         rows = _load_matchup_rows(season_dir, week)
         if not rows:
@@ -274,6 +277,7 @@ def build_weeks(
         weeks.append({"Week": week, "Games": week_games(
             facts, identity_map, projections, team_range_model, win_prob_model,
             _lineup_slots(season_dir, identity_map), _efficiency_actual(repo_root, league_id, season, week), roster_by_team,
+            pregame_context(repo_root, season, week, team_range_model, debuts),
         )})
     return weeks
 

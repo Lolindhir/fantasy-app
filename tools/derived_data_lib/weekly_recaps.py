@@ -38,6 +38,7 @@ from .matchup_context import (
     to_int,
     value_of,
 )
+from .historical_pregame_context import debut_source, pregame_context
 from .week_finality import WeekFinalityError, resolve_week_finality
 from .models.registry import get_model
 from .league_awards.weekly_selection import DEFENSE_ID, PlayerAwardInputs, player_awards_for_week
@@ -488,6 +489,7 @@ def pregame_win_probabilities(
     projections_by_canonical: dict[str, Any],
     team_range_model: Any,
     win_prob_model: Any,
+    context: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
     """Pregame chance per team and the upset flag per matchup of one final week.
 
@@ -498,7 +500,7 @@ def pregame_win_probabilities(
     result: list[dict[str, Any]] = []
     for matchup in facts:
         teams = [
-            historical_team_projection(team, identity_map, projections_by_canonical, team_range_model)
+            historical_team_projection(team, identity_map, projections_by_canonical, team_range_model, context)
             for team in matchup["Teams"]
         ]
         if len(teams) != 2:
@@ -775,6 +777,7 @@ def resolve_core_with_skips(
     team_key = make_team_key(NflTeamRegistry.load(repo_root))
     team_range_model = get_model(model_for(metadata, season, "TeamRange"), "team-range")
     win_prob_model = get_model(model_for(metadata, season, "WinProb"), "win-prob")
+    debuts = debut_source(repo_root, league_id, season, team_range_model)
     roster_positions = _read(season_dir / "league.json", "Canonical league") .get("RosterPositions") if recap_model.PLAYER_AWARDS else []
 
     weeks: list[dict[str, Any]] = []
@@ -817,7 +820,8 @@ def resolve_core_with_skips(
             recap["TeamAwards"] = team_awards
         recap["TeamPerformance"] = performance
         recap["WinProbabilities"] = pregame_win_probabilities(
-            facts, team_values, identity_map, _pwf_projections(repo_root, league_id, season, week), team_range_model, win_prob_model
+            facts, team_values, identity_map, _pwf_projections(repo_root, league_id, season, week), team_range_model, win_prob_model,
+            pregame_context(repo_root, season, week, team_range_model, debuts),
         )
         if recap_model.PLAYER_AWARDS:
             award_inputs[week] = PlayerAwardInputs(

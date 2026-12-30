@@ -50,6 +50,7 @@ decisions:
     week-finality.yaml) instead of Sleeper last_scored_leg. It is the only allowed value difference in the shadow. Normally both agree because Sleeper scores
     after the games end; they differ only when Sleeper scores a week while a game is not yet final canonically, and the counterfactual then appears later.
   M3: The projection method normal-independent-v1 becomes the model team-range-v1, unchanged, registered in derived-models.yaml and chosen per season in data-meta (Models.TeamRange, by hand).
+  M3b: ADR-132 (Issue #1919) - team-range-v2 (not yet selected in data-meta) adds a certain bye and a debut prior for rookies without history to the historical pregame projection; team-range-v1 stays unchanged.
   M4: The PlayerWeekFantasy refresh takes its target week from the lifecycle LineupWeek, not from FantasyGameContext.json; League Live runs products before consumers (PlayerWeekFantasy refresh first, then the App files).
   M5: The PowerShell modules are deleted completely, the Decision Windows legacy modules of section 2 included, only after their test cases exist as Python Fast tests. Exception until section 4 - ConvertTo-FgcCanonicalMatchupFacts, Get-MatchupParticipantOrderMap and their helpers stay, because WeeklyRecapUtils.psm1 calls them.
 
