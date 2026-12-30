@@ -122,9 +122,11 @@ def _definition(key: str, name: str, icon: str | None, category: dict[str, Any],
                 order: int, *, kind: str = "award", subject: str = "team",
                 period: str = "season", plural: str | None = None,
                 description: str | None = None, rules: list[dict[str, Any]] | None = None,
-                variants: dict[str, Any] | None = None) -> dict[str, Any]:
+                variants: dict[str, Any] | None = None,
+                record: dict[str, str] | None = None) -> dict[str, Any]:
     return {
         "DefinitionID": key, "Kind": kind, "SubjectKind": subject, "PeriodKind": period,
+        **({"Record": record} if record else {}),
         "Display": {
             "Name": name, "Plural": plural, "Description": description,
             "Icon": unicode_icon(icon) if icon is not None else None,
@@ -137,6 +139,27 @@ def _definition(key: str, name: str, icon: str | None, category: dict[str, Any],
 
 def _season_rules(description: str | None = None, metrics: tuple[str, ...] = ()) -> list[dict[str, Any]]:
     return [_rule(model, description, metrics) for model in _SEASON_MODELS]
+
+
+# Presentation of the generic league records (ADR-100): (group, key, subject, icon, title, description, caption).
+# The group and key address the published league-records product; the subject says who holds a record. Texts name no model rule or number,
+# the published unit decides the value format. Order is the display order inside the group. Biggest Upset has its own tile layout (above).
+RECORD_PRESENTATION: tuple[tuple[str, str, str, str, str, str, str | None], ...] = (
+    ("League", "HighestScore", "team", "🚀", "Highest Score", "The most points a team has scored in a single matchup.", None),
+    ("League", "BiggestWin", "team", "💥", "Biggest Win", "The largest winning margin in a single matchup.", None),
+    ("League", "ClosestWin", "team", "🤏", "Closest Win", "The narrowest winning margin in a single matchup.", None),
+    ("League", "LongestWinStreak", "team", "🔥", "Longest Win Streak", "The longest run of consecutive wins.", "wins in a row"),
+    ("League", "BestRecord", "team", "📈", "Best Regular-Season Record", "The best regular-season win percentage of a team in one season.", None),
+    ("League", "MostPointsPerGame", "team", "🎯", "Most Points per Game", "The highest regular-season scoring average of a team in one season.", "pts / game"),
+    ("League", "MostUpsetWins", "team", "🐺", "Most Upset Wins", "The most wins as the underdog in one season, measured by the pregame win chance.", "upset wins"),
+    ("Owners", "BestLineupEfficiency", "owner", "🧠", "Best Lineup Efficiency", "The share of the best possible lineup points that a manager actually started in one season.", None),
+    ("Players", "HighestPlayerScore", "player", "⭐", "Highest Player Score", "The most points a single player has scored for a team in one week.", None),
+    ("Players", "MostStarterPoints", "player", "🏅", "Most Starter Points in a Season", "The most points a player has scored in the starting lineup of a team in one season.", None),
+)
+
+
+def _kebab(key: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "-", key).lower()
 
 
 def definitions() -> list[dict[str, Any]]:
@@ -296,6 +319,10 @@ def definitions() -> list[dict[str, Any]]:
         _definition("biggest-upset", "Biggest Upset", "💥", records, 1, kind="record", subject="matchup", period="all-time",
                     rules=[_rule("league-records-v1", "Lowest recorded pregame win chance of a regular-season upset winner.",
                                  ("winner-pregame-win-probability", "winner-points", "loser-points"))]),
+        *[_definition(f"record-{_kebab(key)}", title, icon, records, order, kind="record", subject=subject, period="all-time",
+                      description=description, rules=[_rule("league-records-v2", description)],
+                      record={"Group": group, "Key": key, **({"Caption": caption} if caption else {})})
+          for order, (group, key, subject, icon, title, description, caption) in enumerate(RECORD_PRESENTATION, 2)],
         _definition("biggest-underdog-win", "Biggest Underdog Win", None, summaries, 1, kind="summary", subject="matchup", period="week"),
         _definition("all-favorites-won", "All Favorites Won", None, summaries, 2, kind="summary", subject="league", period="week"),
     ])
@@ -364,6 +391,7 @@ def semantic_digest(value: Any) -> str:
 def validate_definitions(items: list[dict[str, Any]]) -> None:
     seen: set[str] = set()
     player_aliases: dict[str, str] = {}
+    record_refs: set[tuple[str, str]] = set()
     categories: dict[str, dict] = {}
     for item in items:
         key = item["DefinitionID"]
@@ -376,6 +404,15 @@ def validate_definitions(items: list[dict[str, Any]]) -> None:
                     or (item["Kind"], item["SubjectKind"], item["PeriodKind"]) != ("award", "player", "week")):
                 raise ValueError(f"Invalid or duplicate legacy player alias: {alias!r}")
             player_aliases[alias] = key
+        if "Record" in item:
+            from ..league_records_v2 import RECORD_SPEC
+            ref = item["Record"]
+            pair = (ref.get("Group"), ref.get("Key")) if isinstance(ref, dict) else None
+            if (item["Kind"] != "record" or pair is None or pair[1] not in RECORD_SPEC.get(pair[0], {}) or pair in record_refs
+                    or not set(ref) <= {"Group", "Key", "Caption"}
+                    or item["SubjectKind"] not in ("team", "owner", "player")):
+                raise ValueError(f"Invalid or duplicate record reference: {key}")
+            record_refs.add(pair)
         display = item["Display"]
         category = display["Category"]
         if category.get("Icon") is not None:

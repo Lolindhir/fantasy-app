@@ -85,7 +85,7 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual(a["CatalogRevision"], catalog.semantic_digest(a["Definitions"]))
         by_id = {row["DefinitionID"]: row for row in a["Definitions"]}
         self.assertEqual(len(by_id), len(a["Definitions"]))
-        self.assertEqual(39, len(by_id))
+        self.assertEqual(39 + len(catalog.RECORD_PRESENTATION), len(by_id))
         for aliases in (catalog.SEASON_ALIASES, catalog.PLAYER_ALIASES, catalog.LEGACY_ALIASES):
             self.assertTrue(all(key in by_id for _, key in aliases))
         for row in a["Definitions"]:
@@ -96,6 +96,23 @@ class CatalogueTests(unittest.TestCase):
         self.assertEqual("best-performer", catalog.legacy_definition_id("season", "Best Performer"))
         with self.assertRaises(ValueError):
             catalog.legacy_definition_id("season", "Renamed")
+
+    def test_every_published_record_has_a_catalogue_presentation(self):
+        from derived_data_lib.league_records_v2 import RECORD_SPEC
+        refs = {(row["Record"]["Group"], row["Record"]["Key"]): row for row in catalog.definitions() if "Record" in row}
+        published = {(group, key) for group, keys in RECORD_SPEC.items() for key in keys if key != "BiggestUpset"}
+        self.assertEqual(published, set(refs))
+        # Display order inside a group follows the declared order, and a duplicate or unknown reference fails closed.
+        items = catalog.definitions()
+        broken = copy.deepcopy(items)
+        next(row for row in broken if "Record" in row)["Record"]["Key"] = "Unknown"
+        with self.assertRaises(ValueError):
+            catalog.validate_definitions(broken)
+        twice = copy.deepcopy(items)
+        rows = [row for row in twice if "Record" in row]
+        rows[1]["Record"] = dict(rows[0]["Record"])
+        with self.assertRaises(ValueError):
+            catalog.validate_definitions(twice)
 
     def test_catalogue_legacy_player_alias_bridge_is_code_owned(self):
         items = catalog.definitions()
