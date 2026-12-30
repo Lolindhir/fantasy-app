@@ -11,6 +11,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 TOOLS = REPO_ROOT / "tools"
@@ -1964,3 +1965,29 @@ class RetiredHoldSeedContractTests(unittest.TestCase):
             self.assertEqual((None, None), existing.lookup_for(5)("missing"))
 
 
+
+
+class ProductInputsAdapterTests(unittest.TestCase):
+    """PP4 candidate adapter: exact V2 facts replace legacy inputs, unknown windows keep the legacy value."""
+
+    def _adapter(self, facts_by_year):
+        from collections import Counter
+        from types import SimpleNamespace
+        import player_performance_valuation_parity as parity
+        adapter = object.__new__(parity.ProductInputs)
+        adapter.coverage, adapter.deltas = Counter(), []
+        adapter.facts = lambda player, year: (facts_by_year.get(year), None if year in facts_by_year else "unknown")
+        legacy = {"AvgPotentialGame": 1.0, "AvgGame": 2.0}
+        patcher = patch.object(parity, "LEGACY_PLAYER_INPUTS", lambda ctx, player: {
+            k: dict(legacy) for k in ("Current", *pv.HISTORY_KEYS)})
+        return adapter, patcher, SimpleNamespace
+
+    def test_known_window_replaces_and_unknown_keeps_legacy(self):
+        from types import SimpleNamespace
+        facts = SimpleNamespace(relevant_points=10.0, fantasy_games=4, season_window_games=5)
+        adapter, patcher, _ = self._adapter({2030: facts})
+        with patcher:
+            result = adapter(SimpleNamespace(season=2030), SimpleNamespace(sleeper_id="1", position="WR"))
+        self.assertEqual({"AvgPotentialGame": 2.0, "AvgGame": 2.5}, result["Current"])
+        self.assertEqual({"AvgPotentialGame": 1.0, "AvgGame": 2.0}, result["SeasonMinus1"])
+        self.assertEqual(1, len(adapter.deltas))
