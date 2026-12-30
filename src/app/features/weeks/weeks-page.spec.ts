@@ -795,7 +795,11 @@ describe('WeeksPageComponent', () => {
     })));
     const host = await create();
     const chips = Array.from(host.querySelectorAll('.weekly-recap-player-award'));
-    expect(chips.map(chip => chip.getAttribute('aria-label'))).toEqual(['Additional Award award', 'Renamed MVP award']);
+    const withWinner = chips.filter(chip => chip.querySelector('.weekly-recap-player-award-winner'));
+    expect(withWinner.map(chip => chip.getAttribute('aria-label'))).toEqual(['Additional Award award', 'Renamed MVP award']);
+    const withoutWinner = chips.filter(chip => !chip.querySelector('.weekly-recap-player-award-winner'));
+    expect(withoutWinner.length).toBe(chips.length - 2);
+    expect(withoutWinner.every(chip => chip.textContent?.includes('No player met the criteria'))).toBeTrue();
     expect(host.querySelector('.weekly-recap-mvp-badge')?.textContent).toBe('🏆');
     expect(host.querySelector('.weekly-recap-player')?.getAttribute('aria-label')).toContain('Renamed MVP');
     expect(dataService.getAwardCatalog).toHaveBeenCalledTimes(1);

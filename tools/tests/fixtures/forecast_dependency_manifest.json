@@ -399,6 +399,24 @@
       "note": "Reviewed existing historical materializer input."
     },
     {
+      "id": "pregame-scoring-profile",
+      "root": "canonical",
+      "pattern": "leagues/*/seasons/*/league.json",
+      "reader": "tools/historical_fantasy_scoring.py:read_json",
+      "caller": "tools/historical_projection_backtest.py:_scoring_profile",
+      "role": "input",
+      "note": "Shared historical pregame debut observations use the selected league season scoring profile, not an App delivery value."
+    },
+    {
+      "id": "pregame-bye-schedule",
+      "root": "canonical",
+      "pattern": "nfl/schedules/*.json",
+      "reader": "tools/derived_data_lib/historical_pregame_inputs.py:_read",
+      "caller": "tools/derived_data_lib/historical_pregame_context.py:bye_teams",
+      "role": "input",
+      "note": "Shared historical pregame context resolves bye teams from the canonical regular-season schedule."
+    },
+    {
       "id": "recaps-league",
       "root": "canonical",
       "pattern": "leagues/*/seasons/*/league.json",
