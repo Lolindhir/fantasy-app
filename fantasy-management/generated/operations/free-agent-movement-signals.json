@@ -2,17 +2,17 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-signals",
   "generated_at": "2026-12-30T04:22:50.302277Z",
-  "input_fingerprint": "181853ea9885b0f9ce846e851e5264101947642928d4bcbd48b33b626e56c874",
+  "input_fingerprint": "397e28c3fbbd1457f141f4a17226e6c6a6463e7d2c8ae96f9a607e2003fc022f",
   "source": {
     "free_agent_signals": {
       "path": "fantasy-management/generated/operations/free-agent-signals.json",
       "dataset_id": "free-agent-signals",
-      "input_fingerprint": "df561fd5e011f0fb9fa32c26f87349253b0cefd8eb559a8e92539113e6c589cb"
+      "input_fingerprint": "619f81ad27c3f042acfebf7b616895fa7c46f85f382cbb5cee0f2a53b2179c5e"
     },
     "player_signals": {
       "path": "fantasy-management/generated/operations/player-signals.json",
       "dataset_id": "player-signals",
-      "input_fingerprint": "b0c5209488b54d2bda1c90d15ffb86172cbb411129841396126ed26f79ae9fa7"
+      "input_fingerprint": "ca27091deffeed18c0043fc573e4d6443766cd831015da10120c45640ab7e5df"
     },
     "canonical_league_scoring": {
       "canonical_league_id": "nfl-reise",
@@ -34,7 +34,7 @@
     "comparison_anchor_policy": "calendar windows are anchored to the evaluation date; each source uses the last available snapshot at or before the cutoff",
     "previous_free_agent_signals": {
       "status": "available",
-      "input_fingerprint": "8fd15644cd5c4c6049adea32faf76f020c605c2beebf3982fe3cd7691edc2626"
+      "input_fingerprint": "df561fd5e011f0fb9fa32c26f87349253b0cefd8eb559a8e92539113e6c589cb"
     },
     "ranking_histories": {
       "cbs-sports-redraft-kicker-preseason": {
@@ -1716,9 +1716,12 @@
         },
         "cross_signal_patterns": [],
         "structural_day_over_day": {
-          "comparison_status": "no_previous_player_baseline",
-          "team_comparison_status": "no_previous_player_baseline",
-          "changes": []
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
         }
       },
       "activity": {
@@ -13393,9 +13396,12 @@
           }
         ],
         "structural_day_over_day": {
-          "comparison_status": "no_previous_player_baseline",
-          "team_comparison_status": "no_previous_player_baseline",
-          "changes": []
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
         }
       },
       "activity": {
@@ -35226,9 +35232,12 @@
           }
         ],
         "structural_day_over_day": {
-          "comparison_status": "no_previous_player_baseline",
-          "team_comparison_status": "no_previous_player_baseline",
-          "changes": []
+          "comparison_status": "compared",
+          "team_comparison_status": "compared",
+          "previous_nfl_team_source": "canonical_sleeper_team",
+          "current_nfl_team_source": "canonical_sleeper_team",
+          "changes": [],
+          "activity_changes": []
         }
       },
       "activity": {
@@ -96330,6 +96339,6 @@
     "fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db"
   },
   "evidence": {
-    "input_fingerprint": "e273df804e384f820394c7558ca6a65c562f8427ccc8adaf6e73e714db6111f1"
+    "input_fingerprint": "a05c1491319bb836063f7185f57ee79cf4a3987107e7e8884acce2d64951fdf0"
   }
 }
