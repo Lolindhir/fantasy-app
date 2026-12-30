@@ -1,6 +1,8 @@
-# Mighty Giants – Week 16 (2026): Roster + Lineup Postmortem – vorläufig
+# Mighty Giants – Week 16 (2026): Roster + Lineup Postmortem – abgeschlossen
 
-**Reviewstand:** 29.12.2026 (MEZ), nach Monday Night; initialer Chat-Review, danach ausdrücklich vom Nutzer zur vorläufigen Persistierung freigegeben. **Review-Reife:** vorläufig, nicht abgeschlossen. **Datenstatus:** `league_scoring_verified__derived_pending`; NFL-Game-Finality und Liga-Matchup verifiziert, Derived-/Usage-Abgleich offen. Stoned Lack Week-16-Rückblick sowie Roberts detailliertes Feedback folgen; erst danach fachlich abschließen. Keine sealed Decision Records, keine Transaktionen, keine Änderung von Strategie, Modell, Knowledge oder State. [Historische Week-16-Ex-ante-Akte](2026-week-16-lineup-ex-ante-decisions.md) bleibt unverändert. [Week-17-Eröffnungsstand](2026-week-17-lineup-ex-ante-decisions.md) ist eine separate aktuelle Entscheidungsakte.
+**Aktueller Abschlussstand:** 30.12.2026 (MEZ), fachlich abgeschlossen; Scoring/Modell reconciled, Usage vollständig spielabgedeckt mit formaler Restunsicherheit. Siehe §10.
+
+**Historischer Eröffnungsstand:** 29.12.2026 (MEZ), nach Monday Night; initialer Chat-Review, danach ausdrücklich vom Nutzer zur vorläufigen Persistierung freigegeben. **Review-Reife:** vorläufig, nicht abgeschlossen. **Datenstatus:** `league_scoring_verified__derived_pending`; NFL-Game-Finality und Liga-Matchup verifiziert, Derived-/Usage-Abgleich offen. Stoned Lack Week-16-Rückblick sowie Roberts detailliertes Feedback folgen; erst danach fachlich abschließen. Keine sealed Decision Records, keine Transaktionen, keine Änderung von Strategie, Modell, Knowledge oder State. [Historische Week-16-Ex-ante-Akte](2026-week-16-lineup-ex-ante-decisions.md) bleibt unverändert. [Week-17-Eröffnungsstand](2026-week-17-lineup-ex-ante-decisions.md) ist eine separate aktuelle Entscheidungsakte.
 
 ## 1. Quellen und Finalitätsmatrix
 
@@ -210,3 +212,55 @@ Fünfstufiges Management-Audit (vorläufig): Strategy Alignment gut: legale Aufs
 - PWF-Actuals 854/854 unavailable, ActualScoringEvidenceFinalized=false, TargetWeeklyRosterFinalized=false (Blob `d707ae94144ddfa4ff60ffeb9289090caeb255e1`).
 - Snap Counts/Player Stats weiterhin 15/16 Games, Finalized=false, NYG@DET fehlt (Blobs `ee030734b261a9e2824d8a6dab372deade1767ca` / `a9ebcf3c20cc6ba766a436799500bdd2e24303a3`).
 - **Review-Reife:** Owner-Feedback und Podcast-Nachlese erhalten und dokumentiert. Qualitativer Reviewstand liegt vor; endgültiger statistischer Abschluss und zusammengeführte fachliche Abschlussbewertung bleiben bis zur Daten-Reconciliation offen. Frühere Statuszeilen sind historischer Stand. Keine neuen Modell-/Transaktions-/Strategieänderungen. W17 eigenständiger Entscheidungsprozess.
+
+## 10. Abschluss 30.12.2026 (MEZ) – Reconciliation und gemeinsame Gesamtbewertung
+
+**Review-Reife:** abgeschlossen (ausdrücklich durch Robert freigegeben). **Scoring-/Modellstatus:** `reconciled` für die historische W16-Fantasy-Wertung und die hier überprüfte Modellstichprobe. **Usage-Status:** vollständige Game-Abdeckung 16/16, formale Source-Finalität weiterhin nicht bestätigt (`pending_reconciliation` ausschließlich für diese technische Restunsicherheit/fehlende Detailfelder); Nutzer hat den fachlichen Abschluss mit diesem ausdrücklich ausgewiesenen Vorbehalt freigegeben. Keine nachträgliche Änderung der W16-Ex-ante-Akte oder der vorherigen Reviewepochen. Keine sealed Decision Records, keine Modell-, Daten- oder Transaktionsänderung.
+
+### 10.1 Finalitätsmatrix (30.12., erneuter Readback)
+
+| Gate | Datenpfad / Blob | Befund / Status |
+|---|---|---|
+| A NFL-Finality | `data-canonical/nfl/game-finality/2026.json` `26e3337780d34f1d748b06a2f272f4c81be97235` | 16/16 REG Games final, unverändert. |
+| B Liga | `data-canonical/leagues/nfl-reise/seasons/2026/matchups/week-16.json` `613f661a1d0c4916719132c1bbd3c4c8e7390e52`; `public/data/Matchups.json` `a7c17f44e4a08f91f889447e84d8edb4dc5bcf28`; `public/data/League.json` `01afee8b7825935e4059dfadab325c929035bd46` | Robert 175,22 : Tim 129,80, +45,42; Einzelmatchup final, FinalScoredWeek 16, CurrentWeek 17; App-Wochenebene weiterhin CompletionState unknown, nicht als final umdeuten. Alle sechs kanonischen Team-Scores stimmen mit ihren jeweils 13 Starterpunkten überein. |
+| C Derived Actual | `data-derived/player-week-fantasy/nfl-reise/2026/16.json` `cc5b835d49490df9740ccb7f094bb1f27457c2fb` | 854/854 Actual.State=final, ActualScoringEvidenceFinalized=true. TargetRosterProvisional=false, TargetWeeklyRosterFinalized bleibt false. Gleiches Scoring-Profil wie vor Kickoff (41 aktive Settings; SettingsHash `sha256:1495de25c56dd51836665d2643ee066a954c3c8941efb6ce518b83e71f137300`). Join über CanonicalPlayerID und gleiche Woche: **207/207** Liga-PlayerPoints-Einträge aus sechs Rostern, **78/78** gewertete Starter, jeweils exakt gleiche Punkte (Toleranz 0,0001, keine Differenzen). Kein Mismatch/fehlender Join. Kein globaler Nachweis für alle NFL-Spieler über diese Liga-Wertestichprobe hinaus. |
+| D Usage | `data-canonical/nfl/snap-counts/2026/16.json` `5a6b106d653108b950f1afac8c5e3d07944279c3`; `data-canonical/nfl/player-stats/2026/16.json` `f28a39318b072d65ea2a2b36e252d47a843a890e` | NYG@DET jetzt enthalten; 16/16 Games je Familie, 1.496 Snap- und 1.102 Stats-Zeilen. Beide `Finalized=false`. Auch W14/W15 beide Familien formal false (Header geprüft). Keine zertifizierte Player-/Play-/Route-Vollständigkeit oder implizite Null-Usage. Ursache separat im App-Kontext untersuchen (Playoff-Zusammenhang ist nur Nutzerhypothese). |
+
+### 10.2 Finaler Score-/Modellabgleich
+
+V4-C/V4-C-PI1-Projektionen im [authentischen Vor-Kickoff-Archiv](https://github.com/Lolindhir/fantasy-app/commit/f4fc76905a1ca681a0f1ccc4a9aab610bed9e867) (PWF-Blob `d707ae94144ddfa4ff60ffeb9289090caeb255e1`) gegen heutigen PWF-Stand über CanonicalPlayerID verglichen: alle 854 Projection-Objekte, Modellmetadaten und Scoring-Profil identisch, 0 Änderungen. 724 verfügbare und 130 insufficient-history-Projektionen. Keine target-week Actuals als Prognoseinputs genutzt. Modell conditional-on-participation; keine Aussage über Availability-optimierte Siegchance oder modellweite Validierung aus einer Woche.
+
+| Kennzahl | Robert | Tim |
+|---|---:|---:|
+| V4-C auf 13 gewerteten Startern | 186,60 | 201,38 |
+| Reconciled Liga-/PWF-Ist | 175,22 | 129,80 |
+| Ist minus Projektion | −11,38 | −71,58 |
+| Projektionserfüllung | 93,9 % | 64,5 % |
+| MAE | 7,10 | 6,54 |
+| RMSE | 8,47 | 7,51 |
+| 90%-PI-Abdeckung | 10/13 | 13/13 |
+
+Auf tatsächlich gewerteten Spielern Modell-Differenz −14,78, Ist +45,42, Swing +60,20. Der Unterschied ist überwiegend Tims starkem Underperformance-Tag zuzuschreiben; das eigene Ergebnis liegt ebenfalls unter eigener Projektion und RS-PPG. Die externe RotoWire-Vergleichsstichprobe (§3) behält identische Istwerte, aber Scoring-/Provider- und Stichprobenlimits bleiben, keine generalisierte Modellrangfolge. Die historischen Best-Ball-/Alternativrechnungen (§6: 221,12 aktive, 232,22 kontrollierte theoretische Variante, 173,96 statisch nach Modell/Availability) behalten dieselben Punktinputs und historischen Pool-/Eligibility-/Lock-Grenzen; keine neue vollständig zeitgenaue Optimizer-Rekonstruktion. +45,42 ist Hinspielvorsprung, kein endgültiger Seriengewinn.
+
+### 10.3 Usage-Ergänzung NYG@DET (beobachtet, revidierbar)
+
+| Spieler | Off. Snaps / Share | C / T / REC | Rush / Rec YDS; Air YDS | Liga-Ist |
+|---|---|---|---|---:|
+| Malik Nabers | 47 / 82 % | 1 / 8 / 3 | 2 / 34; 122 | 6,60 |
+| Cam Skattebo | 20 / 35 % | 5 / 2 / 2 | 16 / 7; −1 | 4,30 |
+| Jahmyr Gibbs (Tim) | 47 / 69 % | 25 / 6 / 4 | 94 / 10; 20 | 24,40 |
+| Sam LaPorta (Tim) | 59 / 87 % | 0 / 4 / 3 | 0 / 25; 15 | 5,50 |
+
+Nabers: relevante Einsatz- und Target-Rolle trotz schwacher Umsetzung, kein strukturelles Rollen-Downgrade aus diesem Spiel. Skattebo: 35 % Snaps und 7 Touches gegenüber 19 in W15 bekräftigen Rollen-/Konkurrenz-Recheck; Ursache, Spielphasen und Injury nicht aus Aggregat ableitbar. Gibbs 1 Rush + 1 Rec TD; LaPorta hohe Beteiligung bei begrenzter Production. Jaxson Dart weiterhin keine beobachtete Usage-Zeile in den geprüften Partitionsdaten; nicht als belegte Null-Usage ausgeben. Routes, echte situative On-field-Participation und AutoSub-/Late-Swap-Ausführung weiterhin nicht vollständig rekonstruiert. Keine vorgetäuschte Finalisierung der Usage-Flags.
+
+### 10.4 Zusammengeführte fachliche Abschlussbewertung
+
+- **Strategy Alignment:** gut. Legale kompetitive Aufstellung ohne kurzfristiges strategisches Asset-Opfer; Swift-Wechsel von Robert auch rückblickend ausdrücklich positiv bewertet. 2027-Reload-Ziel unverändert; tatsächliches Serienziel W17 beste legale Aufstellung für Platz 3.
+- **Evidence Quality:** gut mit Grenzen. Mehrere externe Quellen, datierte Ex-ante- und Gegenhypothesen, spätere Stoned-Lack-Nachlese und Owner-Eye-Test sauber zeitlich getrennt; eigene Modellprojektion nur Ergänzung, kein dominanter Entscheidungsanker. Usage-/Routes-/Wetter-/Lock-Capture nicht vollständig; externe Rankings nicht als unabhängige Stimmen doppelt zählen.
+- **Rule Compliance / Entscheidungsprozess:** Brown-Ausfall erkannt und Slot-/Absicherungslogik grundsätzlich nachvollziehbar. Wichtigster konkreter Verbesserungspunkt: nach einem Ausfall den gesamten legalen RB/WR/TE-FLEX-Boundary-Pool erneut vergleichen; Warren bei Sat-Lock hätte anhand damals erkennbarer Usage mehr Aufmerksamkeit verdient. Nicht aus +17,0 Punkten allein einen sicheren Decision Regret ableiten. McConkey/Meyers bleibt enger, fachlich vertretbarer Call, jüngere Rollenwarnsignale künftig konsequenter gewichten.
+- **Decision Quality:** insgesamt nachvollziehbar bis gut. Bryant/McMillan/Pickens und McBride/Fannin plausibel, Monangai-Einsatz auch von Robert durch Eye-Test gestützt (nicht verifizierter Kontrafakt); Love-Bank nach Injury-Return und Hall-Bank vertretbar; keine rückwirkend konstruierten Präferenzen. Warren-Prozesslücke ist ein konkreter Lernpunkt, kein Beweis, dass wir zwingend anders hätten starten müssen.
+- **Outcome Quality:** 175,22 und +45,42 guter Serienstand trotz unterdurchschnittlicher absoluter Produktion. Statistische Punktvarianz und Tims schwacher Score nicht als Beweis optimaler eigener Prozessqualität interpretieren. Jüngere WR-/TE-/RB-Rollen als qualifizierte Dynasty-Entwicklungssignale, keine automatischen Value-/Rosteränderungen.
+- **Gemeinsame Lernpunkte:** unabhängiger freiwilliger Owner-/Assistenten-Erstvergleich (Anti-Anchoring, beiderseitige Offenlegung nach eigenem Ersturteil); respektvollen fachlichen Widerspruch zulassen; Stoned Lack als qualitative Ergänzung und eigenes Modell sekundär, vollständige FLEX-Reversal-Prüfung. Diese Regeln sind bereits kanonisch verankert; situative Usage/Scoring, TD-/Non-TD und Recent Role Dynamics in #1780/#1451/#697/#1785 dokumentiert. Keine Wiederaufnahme oder Implementierung der Forschung.
+- **Handoff:** [W17-Ex-ante](2026-week-17-lineup-ex-ante-decisions.md) bleibt eigenständige offene Akte, nächste W17-Aufstellung erst nach aktueller Quellen-/Availability-/Lock-/Weather- und Gegnerprüfung; noch keine konkrete W17-Empfehlung behaupten. Formale Usage-/Roster-/Week-Finality-Flags im App-Projekt separat read-only diagnostizieren; falls spätere Stats-Korrektur materielles Delta ergibt, als neuen datierten Nachtrag aufnehmen. Kein stiller Override, kein in diesem Review angelegter Reparaturauftrag.
+
+**Abschlussstatus:** W16-Postmortem fachlich abgeschlossen, finales Liga-Scoring und Modellvergleich reconciled; Usage-Detailwerte vollständig spielabgedeckt, jedoch formal revidierbar. Der weitere technische Finalitätsaudit ist nicht Bestandteil des abgeschlossenen Reviews; neue belastbare Korrekturen bleiben nachtragbar. 
