@@ -25,6 +25,19 @@ def model_has(model_id: str, marker: str) -> bool:
     """Capability marker of a selectable awards model (e.g. NEEDS_TEAM_WEEK_WINNERS, HAS_V3_METRICS)."""
     from ..models import registry
     return bool(getattr(registry.get_model(model_id, selection=registry.SELECTABLE), marker, False))
+
+
+def _weekly_recap_models() -> tuple[str, ...]:
+    from ..models import registry
+    return registry.weekly_recap_models()
+
+
+def _weekly_player_rules(hint, metrics):
+    """One rule presentation per registered weekly-recap model that computes player awards (ADR-131)."""
+    from ..models import registry
+    return [_rule(m, hint, metrics) for m in registry.weekly_recap_models() if registry.weekly_recap_player_awards(m)]
+
+
 # Definitions counted per manager (ADR-112); the order is the fixed column order of the history rows.
 MANAGER_SEASON_DEFINITIONS = ("manager-of-the-season", "coach-of-the-season", "champion", "runner-up",
                               "third-place", "regular-season-winner")
@@ -250,7 +263,7 @@ def definitions() -> list[dict[str, Any]]:
         ("unsung-hero", "Unsung Hero", "Unsung Heroes", "🪑", "Bench player who would have flipped a lost matchup", ("points", "gain", "margin")),
     ), 1):
         result.append(_definition(key, label, icon, weekly_player, order, subject="player", period="week",
-                                  plural=plural, rules=[_rule("weekly-recap-v2", hint, metrics), _rule("weekly-recap-v3", hint, metrics)],
+                                  plural=plural, rules=_weekly_player_rules(hint, metrics),
                                   variants={"leaderboard": {"Name": f"Most {plural}"}}))
     for order, (key, label, icon) in enumerate((
         ("champion", "Champion", "🏆"),
