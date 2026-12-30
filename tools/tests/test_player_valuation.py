@@ -1975,7 +1975,7 @@ class ProductInputsAdapterTests(unittest.TestCase):
         from types import SimpleNamespace
         import player_performance_valuation_parity as parity
         adapter = object.__new__(parity.ProductInputs)
-        adapter.coverage, adapter.deltas = Counter(), []
+        adapter.coverage, adapter.deltas, adapter.fallbacks = Counter(), [], []
         adapter.facts = lambda player, year: (facts_by_year.get(year), None if year in facts_by_year else "unknown")
         legacy = {"AvgPotentialGame": 1.0, "AvgGame": 2.0}
         patcher = patch.object(parity, "LEGACY_PLAYER_INPUTS", lambda ctx, player: {
@@ -1991,3 +1991,33 @@ class ProductInputsAdapterTests(unittest.TestCase):
         self.assertEqual({"AvgPotentialGame": 2.0, "AvgGame": 2.5}, result["Current"])
         self.assertEqual({"AvgPotentialGame": 1.0, "AvgGame": 2.0}, result["SeasonMinus1"])
         self.assertEqual(1, len(adapter.deltas))
+
+    def test_history_rounds_numerator_first_and_fallback_with_effect_is_named(self):
+        from types import SimpleNamespace
+        facts = SimpleNamespace(relevant_points=10.005, fantasy_games=3, season_window_games=7)
+        adapter, patcher, _ = self._adapter({2029: facts})
+        with patcher:
+            result = adapter(SimpleNamespace(season=2030), SimpleNamespace(sleeper_id="9", position="K"))
+        numerator = pv.scaled_round(10.005, 2)
+        self.assertEqual(pv.scaled_round(numerator / 7, 2), result["SeasonMinus1"]["AvgPotentialGame"])
+        self.assertEqual(pv.scaled_round(numerator / 3, 2), result["SeasonMinus1"]["AvgGame"])
+        names = {(f["Year"], f["Sleeper"], f["Reason"]) for f in adapter.fallbacks}
+        self.assertEqual({(2030, "9", "unknown"), (2028, "9", "unknown"), (2027, "9", "unknown")}, names)
+
+    def test_facts_reasons_for_unknown_windows(self):
+        from types import SimpleNamespace
+        import player_performance_valuation_parity as parity
+        adapter = object.__new__(parity.ProductInputs)
+        adapter.resolved = "resolved"
+        player = SimpleNamespace(sleeper_id="1", position="WR")
+        adapter.identities = {"1": {"SeasonIdentities": {2030: ("C1", "resolved"), 2029: (None, None)}}}
+
+        def facts(points, games, window):
+            return SimpleNamespace(relevant_points=points, fantasy_games=games, season_window_games=window)
+        adapter.readers = {2030: SimpleNamespace(valuation_facts=lambda c, p: facts(None, None, 17))}
+        self.assertEqual("unknown-points-or-games", adapter.facts(player, 2030)[1])
+        adapter.readers[2030] = SimpleNamespace(valuation_facts=lambda c, p: facts(5.0, 2, None))
+        self.assertEqual("unknown-season-window", adapter.facts(player, 2030)[1])
+        adapter.readers[2030] = SimpleNamespace(valuation_facts=lambda c, p: facts(5.0, 0, 16))
+        self.assertEqual("contradictory-fantasy-games", adapter.facts(player, 2030)[1])
+        self.assertEqual("unresolved-season-identity", adapter.facts(player, 2029)[1])

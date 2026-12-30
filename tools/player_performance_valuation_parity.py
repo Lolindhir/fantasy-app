@@ -47,6 +47,7 @@ class ProductInputs:
             resolver, [p.sleeper_id for p in source.players if p.sleeper_id], self.seasons, source.season)
         self.coverage: Counter = Counter()
         self.deltas: list[dict] = []
+        self.fallbacks: list[dict] = []
 
     def facts(self, player, year):
         cid, status = self.identities.get(player.sleeper_id, {}).get("SeasonIdentities", {}).get(year, (None, None))
@@ -70,6 +71,12 @@ class ProductInputs:
             facts, reason = self.facts(player, year)
             if facts is None:
                 self.coverage[(year, reason)] += 1
+                legacy = result[key]
+                if any(legacy[f] != 0 for f in ("AvgPotentialGame", "AvgGame")):
+                    # fallback with effect: legacy has points, the product reports missing evidence
+                    self.fallbacks.append({"Season": ctx.season, "Year": year, "Sleeper": player.sleeper_id,
+                                           "Position": player.position, "Reason": reason,
+                                           "KeptLegacy": {f: legacy[f] for f in ("AvgPotentialGame", "AvgGame")}})
                 continue
             numerator = pv.scaled_round(facts.relevant_points, 2) if offset else facts.relevant_points
             potential = facts.season_window_games
@@ -120,6 +127,9 @@ def run(repo_root: Path, league_id: str) -> dict:
             "CapDelta": {f: candidate["League"][f] - baseline["League"][f]
                          for f in ("SalaryCap", "SalaryCapProjected")},
             "InputDeltas": adapter.deltas,
+            "FallbacksWithEffect": adapter.fallbacks,
+            "FallbacksWithoutEffect": sum(n for (y, st), n in adapter.coverage.items()
+                                          if st not in ("exact", "delta")) - len(adapter.fallbacks),
         })
     return {"League": league_id, "Report": report}
 
