@@ -111,6 +111,14 @@ class HistoricalBaselineTests(unittest.TestCase):
                     summary = read(derived / "weekly-awards" / leagues[0] / "history.json")
                     self.assertEqual(award_history_renderer.render_weekly_manager_rows(summary),
                                      published.pop("Managers"))
+                # App delivery enriches the independently reduced rows with the latest NFL
+                # team from the canonical player-reference product; verify the value, not just
+                # the presence of the additive display field. Unknown profiles stay null.
+                from derived_data_lib.league_player_refs_product import PlayerRefsIndex
+                profile_index = PlayerRefsIndex.from_repo(ROOT, league)
+                for player in expected["Players"]:
+                    canonical = player.get("CanonicalPlayerID")
+                    player["NflTeam"] = profile_index.profile(canonical)["Team"] if canonical else None
                 self.assertEqual(published, expected)
 
     def test_c4_facts_only_season_family_exact_real_input_parity(self):

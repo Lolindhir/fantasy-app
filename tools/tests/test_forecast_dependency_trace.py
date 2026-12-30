@@ -1312,6 +1312,26 @@ for league, expected in (('league-a', 350.0), ('league-b', 380.0)):
         with self.assertRaisesRegex(TraceError, "got 0"):
             classify_reads([stale], self.rules)
 
+        # The historical pregame context has its own exact canonical read sites.
+        pregame = (
+            (event("canonical", "leagues/league-a/seasons/2025/league.json",
+                   "tools/historical_fantasy_scoring.py:read_json",
+                   "tools/historical_projection_backtest.py:_scoring_profile"),
+             "pregame-scoring-profile"),
+            (event("canonical", "nfl/schedules/2025.json",
+                   "tools/derived_data_lib/historical_pregame_inputs.py:_read",
+                   "tools/derived_data_lib/historical_pregame_context.py:bye_teams"),
+             "pregame-bye-schedule"),
+        )
+        for observed, rule_id in pregame:
+            for product in ("season-statistics", "weekly-recaps"):
+                rows = classify_reads([observed], self.rules, own_product=product)
+                self.assertEqual([(rule_id, "input")], [(r["rule"], r["role"]) for r in rows])
+            for modified in ({**observed, "sites": [observed["sites"][0], "tools/unreviewed.py:resolve"]},
+                             {**observed, "root": "app"}):
+                with self.assertRaisesRegex(TraceError, "got 0"):
+                    classify_reads([modified], self.rules)
+
         refs_reader = "tools/derived_data_lib/league_player_refs_product.py:from_repo"
         path = "league-player-refs/league-a.json"
         producer = event("derived", path, refs_reader, "tools/league_records_materialize.py:resolve")
