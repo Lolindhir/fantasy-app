@@ -64,3 +64,21 @@ Spätere Reviews separat datieren. Thesen einzeln prüfen; Entscheidungsqualitä
 ## Provenienz
 
 Owner-Aussagen, zeitnahe Chatdiskussion, Screenshot der Claims und Owner-Bestätigung des Ergebnisses am 30.12.2026; freigegebener Entwurf. Keine unabhängige erneute Prüfung der historischen Zahlen oder Transaktionsdaten. Human-maintained Waiver-Record, kein formal versiegelter Trade Decision Record. Keine Strategie-, Regel-, Schema- oder Automationsänderung.
+
+## Datierter Nachtrag – 30.12.2026: Confidence und Outcome Uncertainty
+
+Nach dem bestätigten Waiver-Erfolg, aber vor den sportlichen Offseason-Ergebnissen erhoben. Owner-Selbstauskunft über den damaligen Entscheidungszustand; keine vor Ausführung erhobenen numerischen Werte. Freigabe zur Speicherung erteilt.
+
+| Bewertung | Robert | Assistent (nachträgliche Rekonstruktion) |
+|---|---:|---:|
+| Bigsby – Decision Confidence | 4/5 | 4/5 |
+| Bigsby – Outcome Uncertainty | 4/5 | 4/5 |
+| McGowan für Mitchell – Decision Confidence | 4/5 | 3/5 |
+| McGowan – Outcome Uncertainty | 5/5 | 5/5 |
+| Gesamtentscheidung Bigsby + McGowan – Confidence | 3/5 | 3/5 |
+
+Robert: Bauchgefühl bei beiden Spielern neutral. Größter verbleibender Zweifel: keine zusätzliche Angabe. Keine persönlichen Biases unterstellt. Gesamtconfidence ist eine eigenständige Bewertung, kein Durchschnitt.
+
+Assistent: Bigsby war die klar bevorzugte Akquisition ohne Cut; dennoch erhebliche Rollenunsicherheit. McGowan war vertretbar, aber Washington blieb individuell knapp bevorzugt, insbesondere beim Vergleich mit dem Preis Mitchell. McGowans Ergebnisbandbreite war wegen Taylor, möglicher neuer Konkurrenz und geringem Draftkapital besonders groß. Die Kombination war akzeptabel, aber nicht die individuell bevorzugte. Kein menschliches Bauchgefühl des Assistenten erhoben. Diese Zahlen sind erst nach Kenntnis der Owner-Werte rekonstruiert, daher keine unabhängig vorab fixierten numerischen Urteile; die frühere qualitative Rangfolge bleibt unverändert. Keine nachträglichen sportlichen Ergebnisse zur Bewertung verwendet.
+
+Skala 1–5: Decision Confidence = Überzeugung von der konkreten Entscheidung zum konkreten Preis gegenüber realistischen Alternativen; Outcome Uncertainty = Breite plausibler zukünftiger Ergebnisse, unabhängig von Confidence. Keine Erfolgswahrscheinlichkeiten.
