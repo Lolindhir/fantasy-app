@@ -452,6 +452,17 @@ Mindestens:
    - AutoSub-/Substitute-Paarungen;
    - Backup-Plan bei Questionable-/Late-Game-Spielern einschließlich Trigger, Lock-/Timing-Punkt, verbleibendem Residual Risk und relevantem Next Check.
 
+### Materielle Waiver-/Add-/Drop-Entscheidungen: Decision Record und unabhängige Confidence
+
+Bei strategisch relevanten Waiver-/Add-/Drop-Entscheidungen (insbesondere relevanter Cut, konkurrierende Dynasty-Assets, bewusste Offseason-Wette oder materieller Trade-off bei knappen Roster-Slots) vor dem Einstellen der Claims den Entscheidungszustand erfassen. Routine-Streaming und offensichtlich marginale Moves benötigen keinen vollständigen Record.
+
+- Assistent hält seine eigene Präferenz, Decision Confidence und Outcome Uncertainty unabhängig fest, bevor Roberts Bewertungen bekannt sind. Robert gibt seine Einschätzung möglichst ohne Kenntnis der numerischen Assistentenwerte ab. Bei bereits bekannter gegenseitiger Einschätzung oder fehlender unabhängiger Erhebung die Einschränkung ausdrücklich kennzeichnen; keine Unabhängigkeit vortäuschen.
+- Für jeden materiellen Add/Drop die konkrete Konstruktion einschließlich Slot-/Cut-Preis und realistischer Alternativen bewerten. Bei mehreren zusammenhängenden Claims zusätzlich die Gesamtentscheidung separat bewerten, nicht als Durchschnitt der Einzelwerte.
+- Decision Confidence (1–5): Überzeugung, dass genau diese Entscheidung zum konkreten Preis gegenüber verfügbaren Alternativen richtig ist. Outcome Uncertainty (1–5): Breite plausibler zukünftiger Ergebnisse, unabhängig von Confidence. 1 = sehr niedrig, 5 = sehr hoch. Roberts Bauchgefühl separat erfassen (sehr negativ bis sehr positiv, neutral möglich); tragende Gründe, größte Zweifel, bekannte Biases soweit tatsächlich angegeben, Thesen, Hoffnungen, Risiken und Review-Trigger dokumentieren. Keine Werte oder persönlichen Biases erfinden.
+- Den tatsächlichen Informationsstand, strategischen Horizont, Claim-Reihenfolge, Fallbacks und geschützte Assets vor Ausführung festhalten. Ausführung und tatsächliche Adds/Drops anschließend getrennt bestätigen. Bei Zeitdruck keine Locks verpassen; fehlende Werte als nicht erhoben markieren. Spätere Selbstauskunft oder Rekonstruktion datiert und mit Provenienz ergänzen, nicht als ursprünglich erhobene Werte ausgeben.
+- Bei ausdrücklicher Persistierungsfreigabe den human-maintained Waiver Decision Record unter `fantasy-management/analyses/<season>/waivers/<yyyy-mm-dd-short-slug>-decision-record.md` ablegen. Spätere Reviews getrennt datieren; ursprüngliche Thesen und Bewertungen nicht aufgrund späterer Ergebnisse überschreiben. Entscheidungsqualität, Ergebnisqualität und Kalibrierung getrennt prüfen; nicht gewählte Alternativen nach Möglichkeit mitführen.
+- Die Skalen orientieren sich an `TRADE_DECISION_RECORDS.md`; dessen formaler Trade-Sealing-/JSON-Vertrag wird dadurch nicht auf Waivers ausgeweitet. Keine automatische Persistenz, neuen Writer, Sleeper-Ausführung oder Strategieänderung. Die bestehende Freigabepflicht bleibt unverändert.
+
 ### Output
 
 Der spätere Workflow soll mindestens liefern:
