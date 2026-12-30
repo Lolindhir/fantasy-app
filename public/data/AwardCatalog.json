@@ -2,7 +2,7 @@
   "SchemaVersion": 1,
   "Product": "season-awards",
   "Partition": "catalog",
-  "CatalogRevision": "sha256:8fe412ae30f1252d0fa59dc11591cb3c5ec99aaccbc248e75e7dd1e1e8a68d45",
+  "CatalogRevision": "sha256:f19ed431e25521e8e9f3b6993e16fc9079c209bac66e5fac8d31cf686d479adb",
   "Definitions": [
     {
       "DefinitionID": "best-performer",
@@ -2443,6 +2443,349 @@
             "Reason": "{Season} Week {Week}: {WinnerTeam} beat {LoserTeam} {WinnerPoints}-{LoserPoints} with a {ChancePercent}% pregame win chance.",
             "SeasonChance": "{ChanceWholePercent}% pregame win chance"
           }
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-highest-score",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "HighestScore"
+      },
+      "Display": {
+        "Name": "Highest Score",
+        "Plural": null,
+        "Description": "The most points a team has scored in a single matchup.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F680"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 2
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The most points a team has scored in a single matchup.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-biggest-win",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "BiggestWin"
+      },
+      "Display": {
+        "Name": "Biggest Win",
+        "Plural": null,
+        "Description": "The largest winning margin in a single matchup.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F4A5"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 3
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The largest winning margin in a single matchup.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-closest-win",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "ClosestWin"
+      },
+      "Display": {
+        "Name": "Closest Win",
+        "Plural": null,
+        "Description": "The narrowest winning margin in a single matchup.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F90F"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 4
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The narrowest winning margin in a single matchup.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-longest-win-streak",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "LongestWinStreak",
+        "Caption": "wins in a row"
+      },
+      "Display": {
+        "Name": "Longest Win Streak",
+        "Plural": null,
+        "Description": "The longest run of consecutive wins.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F525"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 5
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The longest run of consecutive wins.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-best-record",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "BestRecord"
+      },
+      "Display": {
+        "Name": "Best Regular-Season Record",
+        "Plural": null,
+        "Description": "The best regular-season win percentage of a team in one season.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F4C8"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 6
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The best regular-season win percentage of a team in one season.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-most-points-per-game",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "MostPointsPerGame",
+        "Caption": "pts / game"
+      },
+      "Display": {
+        "Name": "Most Points per Game",
+        "Plural": null,
+        "Description": "The highest regular-season scoring average of a team in one season.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3AF"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 7
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The highest regular-season scoring average of a team in one season.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-most-upset-wins",
+      "Kind": "record",
+      "SubjectKind": "team",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "League",
+        "Key": "MostUpsetWins",
+        "Caption": "upset wins"
+      },
+      "Display": {
+        "Name": "Most Upset Wins",
+        "Plural": null,
+        "Description": "The most wins as the underdog in one season, measured by the pregame win chance.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F43A"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 8
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The most wins as the underdog in one season, measured by the pregame win chance.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-best-lineup-efficiency",
+      "Kind": "record",
+      "SubjectKind": "owner",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "Owners",
+        "Key": "BestLineupEfficiency"
+      },
+      "Display": {
+        "Name": "Best Lineup Efficiency",
+        "Plural": null,
+        "Description": "The share of the best possible lineup points that a manager actually started in one season.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F9E0"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 9
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The share of the best possible lineup points that a manager actually started in one season.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-highest-player-score",
+      "Kind": "record",
+      "SubjectKind": "player",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "Players",
+        "Key": "HighestPlayerScore"
+      },
+      "Display": {
+        "Name": "Highest Player Score",
+        "Plural": null,
+        "Description": "The most points a single player has scored for a team in one week.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "2B50"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 10
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The most points a single player has scored for a team in one week.",
+          "MetricDefinitions": []
+        }
+      ]
+    },
+    {
+      "DefinitionID": "record-most-starter-points",
+      "Kind": "record",
+      "SubjectKind": "player",
+      "PeriodKind": "all-time",
+      "Record": {
+        "Group": "Players",
+        "Key": "MostStarterPoints"
+      },
+      "Display": {
+        "Name": "Most Starter Points in a Season",
+        "Plural": null,
+        "Description": "The most points a player has scored in the starting lineup of a team in one season.",
+        "Icon": {
+          "Kind": "unicode",
+          "CodePoints": [
+            "1F3C5"
+          ]
+        },
+        "Category": {
+          "ID": "league-record",
+          "Name": "Records",
+          "Order": 1
+        },
+        "Order": 11
+      },
+      "RulePresentations": [
+        {
+          "RuleID": "league-records-v2",
+          "Description": "The most points a player has scored in the starting lineup of a team in one season.",
+          "MetricDefinitions": []
         }
       ]
     },
