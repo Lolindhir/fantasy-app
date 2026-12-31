@@ -59,8 +59,9 @@ def pre_season_drafts(repo_root: Path, drafts: list[dict]) -> dict[str, bool | N
 
 def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs: dict,
                       infos: dict, settings: dict, settings_hash: dict, last_weeks: dict,
-                      scored_by_season: dict, availability, byes, points) -> dict:
+                      scored_by_season: dict, availability, byes, points, performance_stat=None) -> dict:
     by_draft_year = defaultdict(set)
+    positions = {(r or {}).get("CanonicalPlayerID"): (r or {}).get("Position") for r in refs.values()}
     completed = [d for d in drafts if any(p.get("Status") == "Picked" for p in d.get("Picks", []))]
     for draft in completed:
         for p in draft.get("Picks", []):
@@ -77,6 +78,13 @@ def resolve_analytics(repo_root: Path, metadata: dict, drafts: list[dict], refs:
         for season in range(draft_year - 3, draft_year):
             profile = settings_hash.get(draft_year)
             cap = last_weeks.get(draft_year, 0)
+            if performance_stat is not None:
+                # PlayerPerformance V2 (draft-review-v2): the baseline window of the draft year's profile, no second scorer.
+                end = min(performance_stat.through_week(season, draft_year), cap)
+                for cid in cids:
+                    stat = performance_stat(season, cid, positions.get(cid), draft_year) if end > 0 else PerformanceStat()
+                    before[draft_year, cid].append((season, stat, end, end == cap and end > 0, profile))
+                continue
             if season not in window_cache:
                 try:
                     final = stats_complete_weeks(repo_root, season, games_final_weeks(repo_root, season))
