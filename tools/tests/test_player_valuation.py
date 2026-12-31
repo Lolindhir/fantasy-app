@@ -1973,10 +1973,11 @@ class ProductInputsAdapterTests(unittest.TestCase):
     def _adapter(self, facts_by_year):
         from collections import Counter
         from types import SimpleNamespace
-        import player_performance_valuation_parity as parity
+        import player_valuation_product_inputs as parity
         adapter = object.__new__(parity.ProductInputs)
         adapter.coverage, adapter.deltas, adapter.fallbacks = Counter(), [], []
-        adapter.facts = lambda player, year: (facts_by_year.get(year), None if year in facts_by_year else "unknown")
+        adapter.windows = {y: 17 for y in range(2000, 2100)}
+        adapter.facts = lambda player, year, cutoff: (facts_by_year.get(year), None if year in facts_by_year else "unknown")
         legacy = {"AvgPotentialGame": 1.0, "AvgGame": 2.0}
         patcher = patch.object(parity, "LEGACY_PLAYER_INPUTS", lambda ctx, player: {
             k: dict(legacy) for k in ("Current", *pv.HISTORY_KEYS)})
@@ -1987,7 +1988,7 @@ class ProductInputsAdapterTests(unittest.TestCase):
         facts = SimpleNamespace(relevant_points=10.0, fantasy_games=4, season_window_games=5)
         adapter, patcher, _ = self._adapter({2030: facts})
         with patcher:
-            result = adapter(SimpleNamespace(season=2030), SimpleNamespace(sleeper_id="1", position="WR"))
+            result = adapter(SimpleNamespace(season=2030, as_of_final_scored_week=6), SimpleNamespace(sleeper_id="1", position="WR"))
         self.assertEqual({"AvgPotentialGame": 2.0, "AvgGame": 2.5}, result["Current"])
         self.assertEqual({"AvgPotentialGame": 1.0, "AvgGame": 2.0}, result["SeasonMinus1"])
         self.assertEqual(1, len(adapter.deltas))
@@ -1997,7 +1998,7 @@ class ProductInputsAdapterTests(unittest.TestCase):
         facts = SimpleNamespace(relevant_points=10.005, fantasy_games=3, season_window_games=7)
         adapter, patcher, _ = self._adapter({2029: facts})
         with patcher:
-            result = adapter(SimpleNamespace(season=2030), SimpleNamespace(sleeper_id="9", position="K"))
+            result = adapter(SimpleNamespace(season=2030, as_of_final_scored_week=6), SimpleNamespace(sleeper_id="9", position="K"))
         numerator = pv.scaled_round(10.005, 2)
         self.assertEqual(pv.scaled_round(numerator / 7, 2), result["SeasonMinus1"]["AvgPotentialGame"])
         self.assertEqual(pv.scaled_round(numerator / 3, 2), result["SeasonMinus1"]["AvgGame"])
@@ -2006,7 +2007,7 @@ class ProductInputsAdapterTests(unittest.TestCase):
 
     def test_facts_reasons_for_unknown_windows(self):
         from types import SimpleNamespace
-        import player_performance_valuation_parity as parity
+        import player_valuation_product_inputs as parity
         adapter = object.__new__(parity.ProductInputs)
         adapter.resolved = "resolved"
         player = SimpleNamespace(sleeper_id="1", position="WR")
@@ -2014,10 +2015,30 @@ class ProductInputsAdapterTests(unittest.TestCase):
 
         def facts(points, games, window):
             return SimpleNamespace(relevant_points=points, fantasy_games=games, season_window_games=window)
-        adapter.readers = {2030: SimpleNamespace(valuation_facts=lambda c, p: facts(None, None, 17))}
-        self.assertEqual("unknown-points-or-games", adapter.facts(player, 2030)[1])
-        adapter.readers[2030] = SimpleNamespace(valuation_facts=lambda c, p: facts(5.0, 2, None))
-        self.assertEqual("unknown-season-window", adapter.facts(player, 2030)[1])
-        adapter.readers[2030] = SimpleNamespace(valuation_facts=lambda c, p: facts(5.0, 0, 16))
-        self.assertEqual("contradictory-fantasy-games", adapter.facts(player, 2030)[1])
-        self.assertEqual("unresolved-season-identity", adapter.facts(player, 2029)[1])
+        current = {}
+        adapter.reader = lambda year, cutoff: SimpleNamespace(valuation_facts=lambda c, p: current["facts"])
+        current["facts"] = facts(None, None, 17)
+        self.assertEqual("unknown-points-or-games", adapter.facts(player, 2030, 6)[1])
+        current["facts"] = facts(5.0, 2, None)
+        self.assertEqual("unknown-season-window", adapter.facts(player, 2030, 6)[1])
+        current["facts"] = facts(5.0, 0, 16)
+        self.assertEqual("contradictory-fantasy-games", adapter.facts(player, 2030, 6)[1])
+        self.assertEqual("unresolved-season-identity", adapter.facts(player, 2029, 6)[1])
+
+
+class InputsProviderInjectionTests(unittest.TestCase):
+    """PP4: the injected provider replaces player_inputs per snapshot cutoff; None keeps the legacy path."""
+
+    def test_provider_receives_cutoff_context_and_replaces_inputs(self):
+        seen = []
+
+        def provider(ctx, player):
+            seen.append((ctx.as_of_final_scored_week, player.sleeper_id))
+            return {k: {"AvgPotentialGame": 1.0, "AvgGame": 1.0} for k in ("Current", *pv.HISTORY_KEYS)}
+        players = [basis("1", "C1", weeks={2030: {1: week(10.0), 2: week(12.0)}})]
+        ctx = context(as_of=2)
+        injected = pv.build_snapshot(ctx, players, no_hold, inputs_provider=provider)
+        legacy = pv.build_snapshot(ctx, players, no_hold)
+        self.assertEqual([(2, "1")], seen)
+        self.assertEqual(1.0, injected["Players"][0]["Inputs"]["Current"]["AvgGame"])
+        self.assertEqual(11.0, legacy["Players"][0]["Inputs"]["Current"]["AvgGame"])
