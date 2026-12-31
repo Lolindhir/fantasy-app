@@ -79,3 +79,31 @@ Nutzertranskript `Eingefügter Text(20261229-114431).txt`, Folge 621, bereitgest
 | Tim | Lamb/Javonte Rollen-/Availability-Fragen, Concussion laut Quelle bei Lamb zu prüfen, Caleb nachvollziehbarer W16-Start, KC Concepcion skeptisch, Stevenson weiterhin Start-Kandidat | Offizielle Injury Reports und aktuelle Gegnerbank/Alternativen prüfen; Pickens/Lamb/Javonte gemeinsam DAL-abhängig; keine fixe Korrelation oder formale W17-Wahrscheinlichkeit. Detroit/NYG-Beobachtungen der Folge waren vor Kickoff. |
 
 Ziel unverändert: +45,42 Serienvorsprung im Spiel um Platz 3, beste legale Aufstellung für das Serienergebnis bei unveränderter 2027-Reload-Strategie. Redraft-Ceiling-/Handcuff-Ratschläge der Quelle nicht mechanisch transferieren. Bei ähnlich bewerteten Kandidaten verlässlich belegte Opportunity und Availability bevorzugen, klare Punktevorteile nicht für vermeintlichen Floor aufgeben. Keine neue Modellprojektion oder unabhängige Week-17-ECR in dieser Epoche verifiziert. W16-PWF weiterhin 854 unavailable und Snap-/Stats 15/16; keine abgeleiteten neuen W17-Statistiken. Persönliches Nutzerfeedback zur Vorwoche ausstehend; echte Lock-/Availability-/Weather-/Quellenprüfung vor der nächsten konkreten Empfehlung. Keine bestätigte Starter-/AutoSub-Entscheidung, keine Sleeper-Ausführung.
+
+## 7. Konkrete Week-17-Empfehlung, Stand 31.12.2026 (MEZ, vor Lock BAL@CIN)
+
+**Evidenz:** FantasyPros-Konsens Full PPR (ecrData, 31.12.), Stoned Lack #622 (Nutzertranskript), Sleeper-Live-Roster/-Status (31.12.), Web-Berichte zu Injuries. Hauseigenes Projektionsmodell nicht verwendet. Offizielle Inactives, Freitags-Game-Status und Wetter sind noch offen.
+
+**Empfohlene Starter (Zeiten MEZ):**
+
+| Slot | Spieler (Kickoff) |
+|---|---|
+| QB | Patrick Mahomes (So 02:00), Shedeur Sanders (So 19:00) |
+| RB | Chase Brown (Fr 02:15), Kenneth Walker III (So 02:00) |
+| WR | Jakobi Meyers (Sa 22:30), Tetairoa McMillan (So 19:00) |
+| TE | Trey McBride (So 22:05), Harold Fannin Jr. (So 19:00) |
+| FLEX | George Pickens (So 19:00), Malik Nabers (So 19:00), Jeremiyah Love (So 22:05), Pat Bryant (Mo 02:20) |
+| K | Ka'imi Fairbairn (Di 02:15) |
+
+Gegenüber dem Sleeper-Stand vom 31.12. sind die 13 Spieler identisch; nur Meyers und Bryant zwischen WR und FLEX tauschen (vor Sa 22:30).
+
+**AutoSubs (max. 3):** Brown → Skattebo (Lock Fr 02:15), McBride → Tyler Warren (Lock So 19:00), Mahomes → Daniels (Lock Sa 22:30).
+
+**Begründung Grenzfälle:**
+- Brown: ohne Injury-Status, volle Trainingswoche, soll spielen (PFT/CBS). Konsens RB26, fast gleich mit Skattebo RB23; hohe Expertenstreuung.
+- Sanders statt Daniels: Konsens QB17 vs. QB16, praktisch gleich. Sanders als Starter bestätigt. Ein StonedLack-Host zöge Daniels sogar Mahomes vor; Konsens führt Mahomes klar (QB8).
+- Love und Meyers: Konsens FLEX 53/54, StonedLack klar positiv. McConkey (52, „sit“-Tag, StonedLack skeptisch) bleibt Bank. Antonio Williams (50) ist Taxi und nicht ohne Aktivierung startbar.
+- McBride: Mittwoch limitiert (Knie), Coach verharmlost; Freitag prüfen.
+- Lamb (Gegner) steckt im Concussion-Protokoll. Vorsprung aus W16: 45,42.
+
+**Nachprüfen:** Brown-Inactives (~Fr 00:45), Freitags-Reports (McBride, Love, Bryant, Lamb), Sa Inactives KC/JAX. Keine Sleeper-Ausführung durch Claude.
