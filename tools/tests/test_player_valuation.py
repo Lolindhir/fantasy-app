@@ -1056,7 +1056,8 @@ class PlayerPerformanceProductTests(unittest.TestCase):
             return {"CanonicalPlayerID": pid, "Position": pos, "Team": "AAA"}
         roster = [row("kicker", "P"), row("punter", "P"), row("defender", "DB"), row("fakek", "P")]
         stats = [row("kicker", "K"), row("defender", "RB"), row("fakek", "K"), row("fakek", "QB")]
-        snaps = [row("punter", "P")]
+        snaps = [row("punter", "P"), row("snapk", "K")]
+        roster.append(row("snapk", "P"))
         positions, _ = week_positions(roster, stats, snaps, {}, [])
         self.assertEqual({"kicker": "K"}, positions)  # punters, defenders and ambiguous rows stay out
 
