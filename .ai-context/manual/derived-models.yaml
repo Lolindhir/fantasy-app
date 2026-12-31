@@ -78,7 +78,8 @@ identity:
       - injury-impact-v1
       - rivalry-v1
       - trade-review-v1
-      - draft-review-v1  # selectable, chosen in data-meta Models.DraftReview since Issue #2030, ADR-115
+      - draft-review-v1  # selectable, Issue #2030, ADR-115; replaced by v2 for all seasons (kept for reproducibility)
+      - draft-review-v2  # selectable, chosen in data-meta Models.DraftReview for all seasons since Issue #2065 PP5 (ADR-125): v1 rules, performance from qualified PlayerPerformance V2 facts
       - player-contribution-v1  # selectable, chosen in data-meta Models.PlayerContribution since Issue #1959 C2, ADR-110
       - best-team-v1  # selectable (Issue #1959 C3, ADR-111), immutable; kept for older selections
       - best-team-v3  # selectable after the Hall of Fame correction (Issue #1919, ADR-129): best-team-v2 plus the published MostAppearances ranking in the history (parameter MostAppearances.Depth); v2 stays registered

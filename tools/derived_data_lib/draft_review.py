@@ -70,6 +70,7 @@ class Inputs:
     byes: Callable[[int], Mapping[str, int]]                       # season -> team -> bye week
     scored_weeks: list[WeekKey] = field(default_factory=list)      # ordered scored (season, week) pairs
     analytics: Mapping[str, Any] | None = None
+    performance_stat: Callable[[int, str, str | None], _Stat] | None = None  # (season, CanonicalPlayerID, position) -> qualified V2 stat (draft-review-v2)
     lookup: RosterLookup = lambda week: None                       # type: ignore[assignment,misc]
 
 
@@ -183,7 +184,8 @@ def compute(inputs: Inputs, model: Any) -> list[dict[str, Any]]:
         for e in entries:
             if e["cid"]:
                 for s in eval_seasons:
-                    e["seasons"][s] = _season_stat(inputs, s, e["cid"])
+                    e["seasons"][s] = (inputs.performance_stat(s, e["cid"], e["position"]) if inputs.performance_stat is not None
+                                       else _season_stat(inputs, s, e["cid"]))
         history: dict[str, list[dict[str, Any]]] = {e["key"]: [] for e in entries}
         final: dict[str, dict[str, Any]] = {}
         final_stat: dict[str, _Stat] = {}
@@ -231,6 +233,39 @@ def compute(inputs: Inputs, model: Any) -> list[dict[str, Any]]:
                                 "PreseasonDraft": inputs.analytics["PreseasonDrafts"].get(draft["DraftKey"])}
         result.append(row)
     return result
+
+
+def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, str | None], _Stat]:
+    """Qualified PlayerPerformance V2 facts as ``PerformanceStat`` (draft-review-v2). Missing evidence stays an empty stat, never zero points with games."""
+    from .player_performance_product import Identity, Reader
+    from player_performance_profiles import read_catalogue
+
+    catalogue = read_catalogue(root, league_id)
+    readers: dict[int, Reader | None] = {}
+
+    def reader(season: int) -> Reader | None:
+        if season not in readers:
+            try:
+                profile = catalogue.profile(season)
+                readers[season] = Reader(root, Identity(league_id, profile.settings_hash, season), catalogue.windows(profile)[season])
+            except ValueError:
+                readers[season] = None
+        return readers[season]
+
+    def stat(season: int, cid: str, position: str | None) -> _Stat:
+        r = reader(season)
+        if r is None or not position:
+            return _Stat(unknown_points=1, availability_missing=1)
+        try:
+            facts = r.valuation_facts(cid, position)
+        except (OSError, ValueError, KeyError):
+            return _Stat(unknown_points=1, availability_missing=1)
+        if facts.relevant_points is None or facts.fantasy_games is None or facts.season_window_games is None:
+            return _Stat(unknown_points=1, availability_missing=1)
+        return _Stat(points=Decimal(str(facts.relevant_points)), played=facts.fantasy_games, potential=facts.season_window_games,
+                     known_points=1, observed_seasons=1)
+
+    return stat
 
 
 def _read_json(path: Path) -> Any:
@@ -340,6 +375,8 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *
     if include_analytics:
         inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
                                              last_weeks, scored_by_season, availability, byes, points)
+    if getattr(model, "PARAMS", {}).get("PerformanceBasis") == "player-performance-v2":
+        inputs.performance_stat = _product_stat_provider(root, league_id)
     result = compute(inputs, model)
     analytics = {}
     if include_analytics:
