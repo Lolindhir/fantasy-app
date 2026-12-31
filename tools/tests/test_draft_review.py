@@ -342,33 +342,46 @@ class DraftAnalyticsCohortsAndStarterReference(unittest.TestCase):
         self.assertEqual(2, d["Metrics"]["PerPotentialGame"]["Delta"]["EvaluableCount"])
         self.assertEqual(-1, d["Metrics"]["PerPotentialGame"]["Delta"]["Mean"])
 
-    def test_reference_includes_free_agents_ties_and_unknowns(self):
-        from derived_data_lib.draft_position_reference import reference_window, tier
+    def test_reference_uses_combined_pos_rank_cutoffs(self):
+        from derived_data_lib.draft_position_reference import combined_pos_ranks, reference_window, tier
+        from derived_data_lib.player_performance_product import VIEW_COLUMNS
 
-        players = [("a", 30), ("b", 20), ("c", 20), ("d", 5), ("e", 1)]
+        def row(pid, pos, points, played, potential, coverage="complete"):
+            r = [None] * len(VIEW_COLUMNS)
+            r[0], r[1], r[2] = pid, pos, coverage
+            for k, v in (("RelevantPoints", points), ("FantasyGames", played), ("SeasonWindowGames", potential)):
+                r[VIEW_COLUMNS.index(k)] = v
+            return r
+
+        rows = [row("a", "WR", 300, 15, 17), row("b", "WR", 200, 10, 17), row("c", "WR", 200, 10, 17),
+                row("d", "WR", 50, 5, 17), row("z", None, None, None, None, "position-ambiguous"),
+                row("n", "WR", 0, 0, 17)]
+        ranks, population, ambiguous = combined_pos_ranks(rows, MODEL.POINTS_DIGITS, MODEL.round_half_up)
+        self.assertEqual(4, population["WR"])
+        self.assertEqual(1, ambiguous)
+        self.assertNotIn("n", ranks)
+        self.assertEqual(1, ranks["a"])
+        self.assertEqual(ranks["b"], ranks["c"])
         document = {"Season": S, "Coverage": {"StartWeek": 1, "LeagueScoredWeek": 2,
                     "StatsFinalWeek": 2, "PwfUnavailableRecords": 0,
                     "LeagueWeeks": {"regular": [1, 2]}, "PwfWeeks": {"regular": [1, 2], "playoffs": []}},
                     "Rows": [{"Week": i, "Role": "started", "MatchupState": "matchup", "Position": "WR", "Points": 10}
-                             for i in (1, 2) for _ in range(2)],
-                    "PlayerSeasons": [{"CanonicalPlayerID": cid, "Phases": {"season": {"Pwf": {"TotalFantasyPoints": v}}}}
-                                      for cid, v in players]}
-        positions = {cid: {"WR"} for cid, _ in players[:-1]}
-        ref = reference_window(document, positions, through=2, profile="same", complete=True)
-        self.assertEqual(4, ref["Positions"]["WR"]["PopulationCount"])
-        self.assertEqual(2, ref["Positions"]["WR"]["HitRank"])
-        self.assertEqual(20, ref["Positions"]["WR"]["HitTotalPoints"])
-        self.assertEqual(30, ref["Positions"]["WR"]["EliteTotalPoints"])
+                             for i in (1, 2) for _ in range(2)]}
+        ref = reference_window(document, {}, through=2, profile="same", complete=True,
+                               population=population, ambiguous=ambiguous)
+        wr = ref["Positions"]["WR"]
+        self.assertEqual((2, 1, 4), (wr["HitRank"], wr["EliteRank"], wr["PopulationCount"]))
+        self.assertNotIn("HitTotalPoints", wr)
         facts = {"Season": S, "ThroughWeek": 2, "ScoringSettingsHash": "same", "Coverage": "complete", "Total": 20}
-        self.assertEqual("hit", tier(facts, "WR", ref, MODEL))
-        self.assertEqual("elite", tier({**facts, "Total": 30}, "WR", ref, MODEL))
-        self.assertEqual("miss", tier({**facts, "Total": 0}, "WR", ref, MODEL))
-        self.assertEqual("unknown", tier({**facts, "Total": None}, "WR", ref, MODEL))
-        self.assertEqual("unknown", tier({**facts, "ThroughWeek": 1}, "WR", ref, MODEL))
-        positions.pop("a")
-        ambiguous = reference_window(document, positions, through=2, profile="same", complete=True)
-        self.assertIsNone(ambiguous["Positions"]["WR"]["HitTotalPoints"])
-        self.assertEqual("unknown", tier(facts, "WR", ambiguous, MODEL))
+        self.assertEqual("elite", tier(facts, "WR", ref, ranks, "a"))
+        self.assertEqual("miss", tier(facts, "WR", ref, ranks, "d"))
+        self.assertEqual("miss", tier(facts, "WR", ref, ranks, "n"))
+        self.assertEqual("unknown", tier({**facts, "Total": None}, "WR", ref, ranks, "a"))
+        self.assertEqual("unknown", tier({**facts, "ThroughWeek": 1}, "WR", ref, ranks, "a"))
+        self.assertEqual("unknown", tier(facts, "WR", ref, None, "a"))
+        without = reference_window(document, {}, through=2, profile="same", complete=True)
+        self.assertEqual("partial", without["Status"])
+        self.assertEqual("unknown", tier(facts, "WR", without, ranks, "a"))
 
 
 class HistoricalAnalyticsReplay(unittest.TestCase):
@@ -411,17 +424,17 @@ class HistoricalAnalyticsReplay(unittest.TestCase):
                 self.assertEqual(old, projected)
                 self.assertEqual(1, first["Analytics"]["ContractVersion"])
                 self.assertEqual(1, first["Analytics"]["CohortContractVersion"])
-                self.assertEqual(1, first["Analytics"]["StarterReferenceContractVersion"])
+                self.assertEqual(2, first["Analytics"]["StarterReferenceContractVersion"])
                 if league_id == "nfl-reise":
                     # Historical 2025 PSP + finalized weekly rosters are established real inputs.
                     reference = next(r for r in first["Analytics"]["StarterReferences"] if r["Season"] == 2025)
                     self.assertTrue(reference["Complete"])
-                    self.assertTrue(any(v["HitTotalPoints"] is not None for v in reference["Positions"].values()), reference)
+                    self.assertTrue(any(v["PopulationCount"] for v in reference["Positions"].values()), reference)
                     self.assertTrue(any(w["Annual"]["StarterReference"]["Tier"] != "unknown"
                                         for d in first["Drafts"] for p in d["Picks"] for w in p["Analytics"]["PostDraft"]
                                         if w["Annual"]["Season"] == 2025))
                 print("Draft position reference", league_id, [(r["Season"], r["Status"],
-                      {p: v["HitTotalPoints"] for p, v in r["Positions"].items()})
+                      {p: v["HitRank"] for p, v in r["Positions"].items()})
                       for r in first["Analytics"]["StarterReferences"]])
                 self.assertEqual(sum(len(d["Picks"]) for d in old["Drafts"]), summary["picks"])
                 print("Draft analytics replay", league_id, summary, "bytes", len(json.dumps(first)))
