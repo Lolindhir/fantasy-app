@@ -119,6 +119,11 @@ state:
       Available is no for every such status (the statuses mean the player is not on the active roster; confidence per status is in rosterStatusCodes).
       A played participation stays played, a report row keeps not-played-reported, missing evidence stays unknown.
     bye: now also synthesized without any report or reserve signal (see byeRecords).
+  kickerListedAsPunter:
+    rule: >
+      A roster position P is counted as K for the position cut in a week when the player stats of that week name K, and in a week without stats of the player (practice squad, cut, bye)
+      when the nearest earlier and the nearest later same-season week with game evidence agree on K (one side suffices when the other does not exist); contradicting or ambiguous neighbors keep the week outside the cut.
+      Content amendment inside nfl-player-availability-v4 (same product, path, writer; no new version). Rollback: restore the previous function and rematerialize.
   byeRecords:
     rule: >
       A regular-season week in which the team has no game, for a player whose roster row of the directly preceding week is a regular-season row with a

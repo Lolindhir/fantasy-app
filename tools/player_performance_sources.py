@@ -30,6 +30,7 @@ from nfl_source_data_lib.identity_redirect import cached_redirect_map, load_redi
 from nfl_source_data_lib.common import current_source_season
 from player_week_fantasy import scoring_settings_fingerprint
 from nfl_player_availability_materialize import pfr_tokens
+from derived_data_lib.nfl_player_availability import neighbor_position
 
 
 def _digest(data: bytes) -> str:
@@ -47,6 +48,32 @@ def _positions(records):
         if pid and isinstance(pos, str) and pos:
             positions[pid].add(pos.upper())
     return positions
+
+
+def punter_listed(rosters, positions, availability=None, prior_rosters=()):
+    """IDs listed exactly as P that no same-week evidence resolved: by this week's roster, or in a bye week by the
+    directly preceding roster of the same team."""
+    listed = {pid for pid, found in _positions(rosters).items() if found == {"P"} and pid not in positions}
+    for pid, av in (availability or {}).items():
+        if pid in positions or pid in listed or (av.get("Participation") or {}).get("Evidence") != "bye":
+            continue
+        rows = {str(r.get("Position")).upper() for r in prior_rosters
+                if r.get("CanonicalPlayerID") == pid and r.get("Team") == av.get("Team") and r.get("Position")}
+        if rows == {"P"}:
+            listed.add(pid)
+    return listed
+
+
+def neighbor_kickers(positions_by_week, listed_by_week):
+    """Listed punters without same-week evidence take the position of the nearest resolved week before and
+    after (neighbor_position); only K is adopted. Returns {week: {id: "K"}}."""
+    found = {}
+    for week, listed in listed_by_week.items():
+        for pid in listed:
+            evidence = {w: {pos[pid]} for w, pos in positions_by_week.items() if pid in pos}
+            if neighbor_position(week, evidence) == "K":
+                found.setdefault(week, {})[pid] = "K"
+    return found
 
 
 def week_positions(rosters, stats, snaps, availability, prior_rosters):
@@ -257,6 +284,7 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
     counts = Counter()
     prior_rosters = []
     historical = nfl_season < current_source_season(repo_root)
+    raw, listed_by_week = {}, {}
     for week in sorted(final_prefix):
         state = {}
         rosters, rh = _read_partition(repo_root, routing.ROSTER_DATASET, nfl_season, week, redirects=redirects, state=state)
@@ -267,6 +295,16 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
                                  _regular(snaps, "GameType"))
         positions[week], quality = week_positions(rosters, stats, snaps, avail[week], prior_rosters)
         counts.update(quality)
+        listed_by_week[week] = punter_listed(rosters, positions[week], avail[week], prior_rosters)
+        raw[week] = (rosters, rh, stats, th, snaps, sh, fumbles, fh, state, prior_rosters)
+        prior_rosters = rosters
+    # A roster-listed punter without game evidence in the week follows the weeks around it (before and after).
+    kickers_by_week = neighbor_kickers(positions, listed_by_week)
+    for week, found in kickers_by_week.items():
+        positions[week].update(found)
+        counts["neighbor-kicker"] += len(found)
+    for week in sorted(final_prefix):
+        rosters, rh, stats, th, snaps, sh, fumbles, fh, state, prior = raw[week]
         proof = absence_witness(week, schedule, rosters, stats, snaps, fumbles, avail[week], positions[week],
                                 partitions_present=(all(h is not None for h in (rh, th, sh, fh))
                                                     and (not historical or len(state) == 4 and all(state.values()))),
@@ -279,17 +317,18 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
         bye_ids = {pid for pid, av in avail[week].items()
                    if av["Participation"]["Evidence"] == "bye"}
         previous = sorted({(str(r.get("CanonicalPlayerID")), str(r.get("Team")), str(r.get("Position")))
-                           for r in prior_rosters if r.get("CanonicalPlayerID") in bye_ids})
+                           for r in prior if r.get("CanonicalPlayerID") in bye_ids})
         source_hashes[week] = _semantic_hash({
             "ScoringHash": identity.settings_hash, "NFLSeason": nfl_season, "Week": week,
             "EvidenceRevision": implementation,
             "Roster": rh, "Stats": th, "Snaps": sh, "Fumbles": fh,
-            "PreviousRosterPosition": previous, "Availability": avail[week],
+            "PreviousRosterPosition": previous,
+            "NeighborKickers": sorted(kickers_by_week.get(week, {})),
+            "Availability": avail[week],
             "SnapCoverage": week in snap_covered, "Absence": proof, "Historical": historical,
             "Schedule": sorted((g for g in games if g["Week"] == week), key=lambda g: g["GameID"]),
             "Final": True,
         })
-        prior_rosters = rosters
 
     # Identity tokens are not performance/position evidence and only support
     # a reader's exclusion of unidentified snap rows. No token lookup when no
