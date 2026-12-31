@@ -16,7 +16,7 @@ architecture:
   models: .ai-context/manual/derived-models.yaml (draft-review-v1, draft-review-v2)
   owner:
     function: tools/derived_data_lib/draft_review.py compute(Inputs, model) and resolve(repo_root, CanonicalLeagueID, derived_root)
-    model: tools/derived_data_lib/models/draft_review/v1.py
+    model: tools/derived_data_lib/models/draft_review/v1.py and v2.py (v2 = PlayerPerformance V2 basis, PP5)
     performanceCore: tools/derived_data_lib/draft_performance.py (ADR-122; Review and Analytics share the arithmetic)
     tenureLibrary: tools/derived_data_lib/roster_tenure.py (basis B)
     rankingHelpers: tools/derived_data_lib/ranking.py (competition ranks and the combined rank, same rules as the player ranking)

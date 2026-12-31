@@ -1,6 +1,6 @@
-"""draft-review-v2: neutral draft review with Steal/Bust marks per position group (Issue #2030, ADR-114).
+"""draft-review-v2: neutral draft review with Steal/Bust marks per position group (Issue #2030, ADR-115).
 
-Pure rules of the draft review: no file, clock or league configuration. Immutable after its first productive use; any change is ``draft-review-v2``.
+Pure rules of the draft review: no file, clock or league configuration. Immutable after its first productive use; any change is ``draft-review-v3``.
 
 Decided by Robert on 2026-12-25 (Issue #2030):
 

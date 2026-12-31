@@ -243,12 +243,23 @@ class DraftReviewV2PerformanceBasis(unittest.TestCase):
                         refs={str(n): {"CanonicalPlayerID": f"C{n}", "Name": f"P{n}", "Position": "QB"} for n in range(1, 5)},
                         transactions=[], seasons={S: SeasonInfo(WINDOW, False)}, points=lambda s, w: {}, availability=lambda s: {},
                         byes=lambda s: {}, scored_weeks=[], lookup=lambda w: None, performance_stat=stat)
-        picks = {p["PlayerID"]: p for d in compute(inputs, v2) for p in d["Picks"]}
-        self.assertEqual("steal", picks["1"]["Review"]["Mark"] or "steal")  # smoke: computed without availability
+        result = compute(inputs, v2)
+        picks = {p["PlayerID"]: p for d in result for p in d["Picks"]}
         self.assertEqual(STATE_NO_GAMES, picks["4"]["Review"]["State"])
         self.assertIsNone(picks["4"]["Review"]["Points"]["PerPotentialGame"])
+        self.assertIsNone(picks["4"]["Review"]["Mark"])
         self.assertEqual(40.0, picks["1"]["Review"]["Points"]["Total"])
-        self.assertEqual(len(base), 1)
+        # group of three evaluated picks: the best performer was picked first, so no steal; the worst one picked last is no bust either
+        self.assertEqual(0, picks["1"]["Review"]["Value"])
+        self.assertEqual(0, picks["3"]["Review"]["Value"])
+        self.assertEqual(1, len(base))
+
+    def test_defective_product_aborts_instead_of_unknown(self):
+        import tempfile
+        from derived_data_lib.draft_review import DraftReviewError, _product_stat_provider
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(DraftReviewError):
+                _product_stat_provider(Path(tmp), "no-league")
 
 
 class AppPublisher(unittest.TestCase):

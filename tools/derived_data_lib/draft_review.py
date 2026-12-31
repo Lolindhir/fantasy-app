@@ -236,29 +236,36 @@ def compute(inputs: Inputs, model: Any) -> list[dict[str, Any]]:
 
 
 def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, str | None], _Stat]:
-    """Qualified PlayerPerformance V2 facts as ``PerformanceStat`` (draft-review-v2). Missing evidence stays an empty stat, never zero points with games."""
+    """Qualified PlayerPerformance V2 facts as ``PerformanceStat`` (draft-review-v2).
+
+    A defective or missing product (catalogue, profile, week file, digest) aborts the run with ``DraftReviewError``;
+    only missing evidence of a single player stays an empty stat (unknown), never zero points with games.
+    """
     from .player_performance_product import Identity, Reader
     from player_performance_profiles import read_catalogue
 
-    catalogue = read_catalogue(root, league_id)
-    readers: dict[int, Reader | None] = {}
+    try:
+        catalogue = read_catalogue(root, league_id)
+    except (OSError, ValueError, KeyError) as error:
+        raise DraftReviewError(f"PlayerPerformance catalogue unusable for {league_id}: {error}") from error
+    readers: dict[int, Reader] = {}
 
-    def reader(season: int) -> Reader | None:
+    def reader(season: int) -> Reader:
         if season not in readers:
             try:
                 profile = catalogue.profile(season)
                 readers[season] = Reader(root, Identity(league_id, profile.settings_hash, season), catalogue.windows(profile)[season])
-            except ValueError:
-                readers[season] = None
+            except (OSError, ValueError, KeyError) as error:
+                raise DraftReviewError(f"PlayerPerformance product unusable for season {season}: {error}") from error
         return readers[season]
 
     def stat(season: int, cid: str, position: str | None) -> _Stat:
         r = reader(season)
-        if r is None or not position:
+        if not position:
             return _Stat(unknown_points=1, availability_missing=1)
         try:
             facts = r.valuation_facts(cid, position)
-        except (OSError, ValueError, KeyError):
+        except (ValueError, KeyError):  # evidence of this player only (for example ambiguous weekly position)
             return _Stat(unknown_points=1, availability_missing=1)
         if facts.relevant_points is None or facts.fantasy_games is None or facts.season_window_games is None:
             return _Stat(unknown_points=1, availability_missing=1)
