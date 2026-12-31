@@ -22,6 +22,9 @@ from derived_data_lib.nfl_franchise_aliases import franchise_equal
 
 PRODUCT = "nfl-player-availability"
 PRODUCT_VERSION = "nfl-player-availability-v4"
+# TRANSITION (Issue #2135): readers accept the previous version until the existing writer has
+# regenerated every season with v4. Remove this constant and its uses in the follow-up PR.
+TRANSITION_READABLE_VERSIONS = frozenset({"nfl-player-availability-v3", PRODUCT_VERSION})
 SCHEMA_VERSION = 3
 
 # v3 (Issue #1612): nflverse participation (GSIS on-field plays per game) is independent positive evidence. Model parameters, versioned with
