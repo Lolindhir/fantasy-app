@@ -405,18 +405,18 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *
     analytics = {}
     if include_analytics:
         from .draft_position_reference import resolve_references, tier
-        references, positions = resolve_references(repo_root, root, league_id, infos, settings_hash, last_weeks, points)
+        references, positions, year_ranks = resolve_references(repo_root, root, league_id, infos, settings_hash, last_weeks, points, model)
         for draft in result:
             for pick in draft["Picks"]:
                 for w in pick["Analytics"]["PostDraft"]:
                     facts = w["Annual"]
                     year = facts["Season"]
                     position = positions.get(year, {}).get(pick["CanonicalPlayerID"])
-                    state = tier(facts, position, references.get(year), model)
+                    state = tier(facts, position, references.get(year), year_ranks.get(year), pick["CanonicalPlayerID"])
                     facts["StarterReference"] = {"Position": position, "Tier": state, "Provisional": not facts["Complete"]}
         analytics = {"ContractVersion": 1, "Aggregates": aggregates(result),
                      "CohortContractVersion": 1, "Cohorts": cohort_aggregates(result),
-                     "StarterReferenceContractVersion": 1, "StarterReferences": list(references.values())}
+                     "StarterReferenceContractVersion": 2, "StarterReferences": list(references.values())}
     last = scored[-1] if scored else None
     return {
         "SchemaVersion": SCHEMA_VERSION,
