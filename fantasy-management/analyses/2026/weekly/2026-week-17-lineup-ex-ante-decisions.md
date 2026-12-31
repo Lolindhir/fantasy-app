@@ -147,3 +147,9 @@ Hauseigenes Modell nicht verwendet.
 **Ergebnis:** Dieselben 13 Starter wie in §7, Meyers auf WR und Bryant auf FLEX. Konfidenz hoch bei elf Startern, mittel bei Sanders, niedrig (etwa 55:45) bei Meyers gegen Warren. **Gegenhypothese:** Spielt Brian Thomas Jr. doch, Warren statt Meyers (Entscheidung Sa vor 22:30).
 
 **Korrektur der AutoSubs:** Brown → **Hall** statt Skattebo (Lock Fr 02:15). Delta: Skattebo nur 35 % Snaps in W16, CBS Sit, SL-Warnung; in §7 nicht gewichtet. Knappe Absicherungsentscheidung. Unverändert: Mahomes → Daniels (Sa 22:30), McBride → Warren (So 19:00). Startet Warren auf FLEX, dann McBride → Loveland (So 22:05). Nichts davon ist als in Sleeper gesetzt bestätigt.
+
+## 9. Roberts Bauchaufstellung und Abgleich, 31.12.2026 15:52 MEZ
+
+Robert bestätigt im Thread, dass seine aktuelle Sleeper-Aufstellung seine Bauchaufstellung ist: QB Mahomes, Sanders; RB Chase Brown, Walker; WR McMillan, Bryant; TE McBride, Fannin; FLEX Pickens, Nabers, Meyers, Love; K Fairbairn.
+
+**Abgleich:** 13 von 13 Startern identisch mit §8. Einziger Unterschied ist die Slot-Belegung (Assistent: Meyers WR, Bryant FLEX wegen des späteren Kickoffs). Zu AutoSubs liegt kein Owner-Urteil vor. Die Übereinstimmung ist keine unabhängige Bestätigung: Der Assistent kannte die Aufstellung vor seinem Urteil, Robert teilte die Einordnung nach der Empfehlung mit. Gründe und Konfidenz je Spieler hat Robert nicht genannt. Schwächster gemeinsamer Punkt bleibt Meyers gegen Warren.
