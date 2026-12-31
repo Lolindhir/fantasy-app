@@ -49,7 +49,7 @@ def _positions(records):
     return positions
 
 
-def week_positions(rosters, stats, snaps, availability, prior_rosters):
+def week_positions(rosters, stats, snaps, availability, prior_rosters, prior_resolved=None):
     """Same-week roster position first, then stats, then snaps.
 
     No latest/season roster fallback. Only explicit bye evidence may inherit a
@@ -75,6 +75,10 @@ def week_positions(rosters, stats, snaps, availability, prior_rosters):
             av = availability.get(pid) or {}
             if (av.get("Participation") or {}).get("Evidence") == "bye":
                 found = prior.get((pid, av.get("Team")))
+                # A kicker listed as punter keeps the kicker position the directly
+                # preceding week resolved from its game evidence (no season fallback).
+                if found == {"P"} and (prior_resolved or {}).get(pid) == "K":
+                    found = {"K"}
         if not found:
             counts["missing-position"] += 1
         elif len(found) != 1:
@@ -265,7 +269,8 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
         fumbles, fh = _read_partition(repo_root, routing.FUMBLE_DATASET, nfl_season, week, redirects=redirects, state=state)
         rosters, stats, snaps = (_regular(rosters, "GameType"), _regular(stats, "SeasonType"),
                                  _regular(snaps, "GameType"))
-        positions[week], quality = week_positions(rosters, stats, snaps, avail[week], prior_rosters)
+        positions[week], quality = week_positions(rosters, stats, snaps, avail[week], prior_rosters,
+                                             positions.get(week - 1))
         counts.update(quality)
         proof = absence_witness(week, schedule, rosters, stats, snaps, fumbles, avail[week], positions[week],
                                 partitions_present=(all(h is not None for h in (rh, th, sh, fh))
@@ -284,7 +289,8 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
             "ScoringHash": identity.settings_hash, "NFLSeason": nfl_season, "Week": week,
             "EvidenceRevision": implementation,
             "Roster": rh, "Stats": th, "Snaps": sh, "Fumbles": fh,
-            "PreviousRosterPosition": previous, "Availability": avail[week],
+            "PreviousRosterPosition": previous,
+            "PreviousResolvedKickers": sorted(pid for pid in bye_ids if (positions.get(week - 1) or {}).get(pid) == "K"), "Availability": avail[week],
             "SnapCoverage": week in snap_covered, "Absence": proof, "Historical": historical,
             "Schedule": sorted((g for g in games if g["Week"] == week), key=lambda g: g["GameID"]),
             "Final": True,

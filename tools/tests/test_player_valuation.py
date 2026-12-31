@@ -1061,6 +1061,17 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         positions, _ = week_positions(roster, stats, snaps, {}, [])
         self.assertEqual({"kicker": "K"}, positions)  # punters, defenders and ambiguous rows stay out
 
+    def test_bye_week_keeps_kicker_resolved_in_preceding_week(self):
+        from player_performance_sources import week_positions
+        def row(pid, pos):
+            return {"CanonicalPlayerID": pid, "Position": pos, "Team": "AAA"}
+        availability = {pid: {"Team": "AAA", "Participation": {"Evidence": "bye"}} for pid in ("kicker", "punter", "other")}
+        prior = [row("kicker", "P"), row("punter", "P"), row("other", "P")]
+        positions, _ = week_positions([], [], [], availability, prior, {"kicker": "K", "other": "QB"})
+        self.assertEqual({"kicker": "K"}, positions)  # only a K resolved in the preceding week; punters and conflicts stay out
+        positions, _ = week_positions([], [], [], availability, prior, None)
+        self.assertEqual({}, positions)
+
     def test_unresolved_team_is_not_documented_nfl_absence(self):
         from derived_data_lib.player_performance_evidence import qualify_week
         unresolved = {"Team": None, "GameID": None, "State": "unknown", "Played": None,
