@@ -215,6 +215,53 @@ if __name__ == "__main__":
     unittest.main()
 
 
+class DraftReviewV2PerformanceBasis(unittest.TestCase):
+    """draft-review-v2 (PP5): same rules as v1, performance from an injected qualified-stat provider."""
+
+    def test_v2_keeps_every_rule_of_v1_and_declares_the_product_basis(self):
+        v2 = get_model("draft-review-v2", "draft-review")
+        v1_params = {k: v for k, v in MODEL.PARAMS.items()}
+        v2_params = {k: v for k, v in v2.PARAMS.items() if k != "PerformanceBasis"}
+        self.assertEqual(v1_params, v2_params)
+        self.assertEqual("player-performance-v2", v2.PARAMS["PerformanceBasis"])
+        self.assertNotIn("PerformanceBasis", MODEL.PARAMS)
+
+    def test_provider_replaces_availability_arithmetic_and_unknown_is_not_zero(self):
+        from derived_data_lib.draft_performance import PerformanceStat
+        v2 = get_model("draft-review-v2", "draft-review")
+        players = {"1": ("QB", 1, 4), "2": ("QB", 2, 4), "3": ("QB", 3, 4), "4": ("QB", 4, 4)}
+        _, base = build(players)
+
+        def stat(season, cid, position):
+            if cid == "C4":  # no qualified evidence: unknown, never zero points with games
+                return PerformanceStat(unknown_points=1, availability_missing=1)
+            n = int(cid[1:])
+            return PerformanceStat(Decimal(10 * (5 - n)), 4, 4, 0, 1, 0, 0, 1)
+
+        inputs = Inputs(drafts=[{"DraftKey": f"{S}_Rookie", "Season": str(S), "Status": "Complete", "SleeperStartTime": 1000,
+                                 "Picks": [pick(n, str(n)) for n in range(1, 5)]}],
+                        refs={str(n): {"CanonicalPlayerID": f"C{n}", "Name": f"P{n}", "Position": "QB"} for n in range(1, 5)},
+                        transactions=[], seasons={S: SeasonInfo(WINDOW, False)}, points=lambda s, w: {}, availability=lambda s: {},
+                        byes=lambda s: {}, scored_weeks=[], lookup=lambda w: None, performance_stat=stat)
+        result = compute(inputs, v2)
+        picks = {p["PlayerID"]: p for d in result for p in d["Picks"]}
+        self.assertEqual(STATE_NO_GAMES, picks["4"]["Review"]["State"])
+        self.assertIsNone(picks["4"]["Review"]["Points"]["PerPotentialGame"])
+        self.assertIsNone(picks["4"]["Review"]["Mark"])
+        self.assertEqual(40.0, picks["1"]["Review"]["Points"]["Total"])
+        # group of three evaluated picks: the best performer was picked first, so no steal; the worst one picked last is no bust either
+        self.assertEqual(0, picks["1"]["Review"]["Value"])
+        self.assertEqual(0, picks["3"]["Review"]["Value"])
+        self.assertEqual(1, len(base))
+
+    def test_defective_product_aborts_instead_of_unknown(self):
+        import tempfile
+        from derived_data_lib.draft_review import DraftReviewError, _product_stat_provider
+        with tempfile.TemporaryDirectory() as tmp:
+            with self.assertRaises(DraftReviewError):
+                _product_stat_provider(Path(tmp), "no-league")
+
+
 class AppPublisher(unittest.TestCase):
     """tools/draft_review_app_publish.py renders the persisted product unchanged and only on a semantic difference."""
 

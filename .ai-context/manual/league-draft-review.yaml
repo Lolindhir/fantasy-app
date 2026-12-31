@@ -2,7 +2,7 @@ schemaVersion: 1
 status: accepted-contract-v1
 trackingIssue: 2030
 architectureDecision: ADR-115
-implementationState: 'Issue #2030 PR 1 (2026-12-25): model draft-review-v1, pure function, materializer and Fast tests. PR 2 (2026-12-25, awaiting the owner targeted approval): update-history.yml writes the product (new prefix data-derived/league-draft-review) and tools/draft_review_app_publish.py renders public/data/DraftReview.json (fail-soft, semantic no-op).'
+implementationState: 'Issue #2065 PP5 (2026-12-31): data-meta selects draft-review-v2 for all seasons; marks use the qualified PlayerPerformance V2 facts (points of fantasy-relevant games, per game played by fantasy games, per potential game by season window games; cancelled games and byes excluded) instead of the NFL-participation arithmetic of v1. Rules, thresholds and pick identities are unchanged; Analytics blocks keep their own evidence basis in this step. Rollback: data-meta back to draft-review-v1 and regenerate. Earlier: Issue #2030 PR 1 (2026-12-25): model draft-review-v1, pure function, materializer and Fast tests. PR 2 (2026-12-25, awaiting the owner targeted approval): update-history.yml writes the product (new prefix data-derived/league-draft-review) and tools/draft_review_app_publish.py renders public/data/DraftReview.json (fail-soft, semantic no-op).'
 
 purpose: >
   Define the Shared Derived Data product LeagueDraftReview: for one league the neutral review of every completed draft. Each picked player is compared with
@@ -13,10 +13,10 @@ architecture:
   decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115, ADR-122, ADR-125]
   logicalLayer: Shared Derived Data
   physicalStorage: data-derived/league-draft-review/<CanonicalLeagueID>.json
-  models: .ai-context/manual/derived-models.yaml (draft-review-v1)
+  models: .ai-context/manual/derived-models.yaml (draft-review-v1, draft-review-v2)
   owner:
     function: tools/derived_data_lib/draft_review.py compute(Inputs, model) and resolve(repo_root, CanonicalLeagueID, derived_root)
-    model: tools/derived_data_lib/models/draft_review/v1.py
+    model: tools/derived_data_lib/models/draft_review/v1.py and v2.py (v2 = PlayerPerformance V2 basis, PP5)
     performanceCore: tools/derived_data_lib/draft_performance.py (ADR-122; Review and Analytics share the arithmetic)
     tenureLibrary: tools/derived_data_lib/roster_tenure.py (basis B)
     rankingHelpers: tools/derived_data_lib/ranking.py (competition ranks and the combined rank, same rules as the player ranking)
