@@ -18,6 +18,7 @@ import canonical_routing
 from historical_fantasy_scoring import read_json
 from .player_performance_product import Identity, VIEW_COLUMNS, read_view
 from .ranking import RankingInput, compute_rankings
+from .product_errors import DraftReviewError
 from .player_season_points import matchup_input_digest, pwf_input_digest
 from league_matchup_roster_sources import load_matchup_rows
 
@@ -27,15 +28,19 @@ def combined_pos_ranks(rows: list, rate_digits: int, round_half_up: Any) -> tupl
 
     Uses the same inputs as Draft Review (relevant points per season-window game and per fantasy game) and the
     existing ranking module; position-ambiguous rows have no metrics and are only counted.
-    Returns (rank by player, population size by position, ambiguous count).
+    Returns (rank by player, population size by position, ambiguous count). ``rank`` maps every fully observed
+    player to his rank, or to ``None`` when his evidence is complete but no positive rate exists (not a starter-level
+    performance); players that are missing, position-ambiguous or incomplete are absent (unknown).
     """
     index = {k: VIEW_COLUMNS.index(k) for k in ("RelevantPoints", "FantasyGames", "SeasonWindowGames")}
-    inputs, ambiguous = [], 0
+    inputs, ambiguous, observed = [], 0, []
     for row in rows:
         if row[2] == "position-ambiguous":
             ambiguous += 1
             continue
         points, played, potential = (row[index[k]] for k in ("RelevantPoints", "FantasyGames", "SeasonWindowGames"))
+        if row[2] == "complete" and None not in (points, played, potential):
+            observed.append(row[0])
         if points is None or not played or not potential or played <= 0 or potential <= 0:
             continue
         inputs.append(RankingInput(row[0], row[1], round_half_up(float(points) / potential, rate_digits),
@@ -47,7 +52,29 @@ def combined_pos_ranks(rows: list, rate_digits: int, round_half_up: Any) -> tupl
             if entry["Type"] == "Combined_Pos":
                 ranks[item.key] = entry["Value"]
                 population[item.position] += 1
+    for pid in observed:
+        ranks.setdefault(pid, None)
     return ranks, dict(population), ambiguous
+
+
+def _season_ranks(root: Path, league_id: str, year: int, through: int, model: Any, all_ranks: dict):
+    """Combined_Pos ranks of a season. A defective product aborts; only a missing window is unknown (no population)."""
+    from player_performance_profiles import read_catalogue
+    try:
+        catalogue = read_catalogue(root, league_id)
+        profile_row = catalogue.profile(year)
+        windows = catalogue.windows(profile_row)
+    except (OSError, ValueError, KeyError) as error:
+        raise DraftReviewError(f"PlayerPerformance catalogue unusable for {league_id}: {error}") from error
+    if year not in windows:
+        return None, 0
+    try:
+        view = read_view(root, Identity(league_id, profile_row.settings_hash, year), through)
+    except (OSError, ValueError, KeyError) as error:
+        raise DraftReviewError(f"PlayerPerformance view unusable for season {year}: {error}") from error
+    ranks, population, ambiguous = combined_pos_ranks(view["Rows"], model.POINTS_DIGITS, model.round_half_up)
+    all_ranks[year] = ranks
+    return population, ambiguous
 
 
 def reference_window(document: dict, positions: dict[str, set[str]], *, through: int,
@@ -89,7 +116,7 @@ def reference_window(document: dict, positions: dict[str, set[str]], *, through:
     return result
 
 
-def tier(facts: dict, position: str | None, reference: dict | None, ranks: dict[str, int] | None = None,
+def tier(facts: dict, position: str | None, reference: dict | None, ranks: dict[str, int | None] | None = None,
          player: str | None = None) -> str:
     """Combined_Pos rank <= EliteRank is elite, <= HitRank hit; ties qualify (competition ranks).
 
@@ -104,9 +131,11 @@ def tier(facts: dict, position: str | None, reference: dict | None, ranks: dict[
     hit, elite = row.get("HitRank"), row.get("EliteRank")
     if hit is None or elite is None or not row.get("PopulationCount"):
         return "unknown"
-    rank = ranks.get(player)
+    if player not in ranks:
+        return "unknown"  # not in the season view, position-ambiguous or incomplete evidence
+    rank = ranks[player]
     if rank is None:
-        return "miss"  # complete evidence but no positive rate: not ranked, below every ranked player
+        return "miss"  # fully observed but no positive rate: not ranked, no starter-level performance
     return "elite" if rank <= elite else "hit" if rank <= hit else "miss"
 
 
@@ -164,20 +193,12 @@ def resolve_references(repo_root: Path, root: Path, league_id: str, infos: dict,
                     if current and current != {natural}:
                         raise ValueError("stale or conflicting weekly matchup position")
                     positions[row["CanonicalPlayerID"]].add(natural)
-            population, ambiguous = None, 0
-            try:
-                from player_performance_profiles import read_catalogue
-                catalogue = read_catalogue(root, league_id)
-                profile_row = catalogue.profile(year)
-                if year in catalogue.windows(profile_row):
-                    view = read_view(root, Identity(league_id, profile_row.settings_hash, year), through)
-                    ranks, population, ambiguous = combined_pos_ranks(view["Rows"], model.POINTS_DIGITS, model.round_half_up)
-                    all_ranks[year] = ranks
-            except (OSError, ValueError, KeyError, TypeError):
-                population = None  # reference without ranking evidence: demand only, every tier unknown
+            population, ambiguous = _season_ranks(root, league_id, year, through, model, all_ranks)
             result[year] = reference_window(document, positions, through=through, profile=profile, complete=complete,
                                             population=population, ambiguous=ambiguous)
             historical_positions[year] = {cid: next(iter(ps)) for cid, ps in positions.items() if len(ps) == 1}
+        except DraftReviewError:
+            raise
         except (OSError, ValueError, KeyError, TypeError):
             fallback["Reason"] = "missing-or-invalid-reference-input"
     return result, historical_positions, all_ranks

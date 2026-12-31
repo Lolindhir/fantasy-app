@@ -359,7 +359,6 @@ class DraftAnalyticsCohortsAndStarterReference(unittest.TestCase):
         ranks, population, ambiguous = combined_pos_ranks(rows, MODEL.POINTS_DIGITS, MODEL.round_half_up)
         self.assertEqual(4, population["WR"])
         self.assertEqual(1, ambiguous)
-        self.assertNotIn("n", ranks)
         self.assertEqual(1, ranks["a"])
         self.assertEqual(ranks["b"], ranks["c"])
         document = {"Season": S, "Coverage": {"StartWeek": 1, "LeagueScoredWeek": 2,
@@ -376,12 +375,44 @@ class DraftAnalyticsCohortsAndStarterReference(unittest.TestCase):
         self.assertEqual("elite", tier(facts, "WR", ref, ranks, "a"))
         self.assertEqual("miss", tier(facts, "WR", ref, ranks, "d"))
         self.assertEqual("miss", tier(facts, "WR", ref, ranks, "n"))
+        self.assertIsNone(ranks["n"])
+        # unknown: missing from the view, position-ambiguous, incomplete evidence
+        self.assertEqual("unknown", tier(facts, "WR", ref, ranks, "absent"))
+        self.assertNotIn("z", ranks)
+        self.assertEqual("unknown", tier(facts, "WR", ref, ranks, "z"))
+        incomplete, _, _ = combined_pos_ranks([row("p", "WR", None, 10, 17), row("q", "WR", 5, None, 17)],
+                                              MODEL.POINTS_DIGITS, MODEL.round_half_up)
+        self.assertEqual({}, incomplete)
+        # ties on the hit rank still qualify as starter level
+        tied = {"x": 2, "y": 2, "w": 3}
+        self.assertEqual("hit", tier(facts, "WR", ref, tied, "x"))
+        self.assertEqual("hit", tier(facts, "WR", ref, tied, "y"))
+        self.assertEqual("miss", tier(facts, "WR", ref, tied, "w"))
         self.assertEqual("unknown", tier({**facts, "Total": None}, "WR", ref, ranks, "a"))
         self.assertEqual("unknown", tier({**facts, "ThroughWeek": 1}, "WR", ref, ranks, "a"))
         self.assertEqual("unknown", tier(facts, "WR", ref, None, "a"))
         without = reference_window(document, {}, through=2, profile="same", complete=True)
         self.assertEqual("partial", without["Status"])
         self.assertEqual("unknown", tier(facts, "WR", without, ranks, "a"))
+
+
+class StarterReferenceProductDefect(unittest.TestCase):
+    def test_defective_view_aborts_missing_window_is_unknown(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from derived_data_lib import draft_position_reference as ref
+        from derived_data_lib.product_errors import DraftReviewError
+
+        profile = SimpleNamespace(settings_hash="h")
+        catalogue = SimpleNamespace(profile=lambda y: profile, windows=lambda p: {2024: 17})
+        with mock.patch("player_performance_profiles.read_catalogue", return_value=catalogue):
+            self.assertEqual((None, 0), ref._season_ranks(Path("r"), "l", 2023, 17, MODEL, {}))
+            with mock.patch.object(ref, "read_view", side_effect=ValueError("checksum")):
+                with self.assertRaises(DraftReviewError):
+                    ref._season_ranks(Path("r"), "l", 2024, 17, MODEL, {})
+        with mock.patch("player_performance_profiles.read_catalogue", side_effect=OSError("gone")):
+            with self.assertRaises(DraftReviewError):
+                ref._season_ranks(Path("r"), "l", 2024, 17, MODEL, {})
 
 
 class HistoricalAnalyticsReplay(unittest.TestCase):
