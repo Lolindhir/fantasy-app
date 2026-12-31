@@ -107,3 +107,43 @@ Gegenüber dem Sleeper-Stand vom 31.12. sind die 13 Spieler identisch; nur Meyer
 - Lamb (Gegner) steckt im Concussion-Protokoll. Vorsprung aus W16: 45,42.
 
 **Nachprüfen:** Brown-Inactives (~Fr 00:45), Freitags-Reports (McBride, Love, Bryant, Lamb), Sa Inactives KC/JAX. Keine Sleeper-Ausführung durch Claude.
+
+## 8. Vollständige Neubewertung auf Roberts Nachfrage, 31.12.2026 ca. 16:00 MEZ (vor Lock BAL@CIN)
+
+**Anlass und Prozesskorrektur:** Robert fragte nach der vereinbarten Bauchaufstellung (Anti-Anchoring-Vergleich, [W16-Postmortem §9](2026-week-16-roster-lineup-postmortem.md)), nach Ex-ante, Abstand zu Tim und Quellenbreite. §7 stützte sich numerisch fast nur auf FantasyPros und Stoned Lack, ohne Usage-, Wetter-, Gegner- und Boundary-Vergleich, und erinnerte nicht an Roberts private Erstaufstellung. **Kein blindes Ersturteil:** Die Sleeper-Aufstellung (dieselben 13 Starter) war vor §7 und §8 bekannt, Status `owner_preference_partially_known`. Roberts Bauchaufstellung steht aus und wird separat ergänzt.
+
+**Quellen (Capture 31.12. ca. 15:55–16:05 MEZ, W17, sofern nicht anders PPR):**
+
+| Quelle | Typ / Stand |
+|---|---|
+| [FantasyPros ECR FLEX/QB](https://www.fantasypros.com/nfl/rankings/ppr-flex.php) | Konsens, 15 bzw. 18 Experten, 31.12. |
+| [FantasyPros Primer, Derek Brown](https://www.fantasypros.com/2026/12/the-primer-week-17-edition-2026-fantasy-football/) | Einzelanalyse, exakte Update-Zeit unbekannt |
+| [CBS, Dave Richard](https://www.cbssports.com/fantasy/football/news/fantasy-football-rankings-week-17-dave-richards-startsit-calls-prepare-you-for-your-championship-game/) und [CBS Start/Sit QB](https://www.cbssports.com/fantasy/football/news/fantasy-football-2026-week-17-start-em-sit-em/) | Einzelanalysen, Update-Zeit unbekannt |
+| Yahoo, Hayden Winks: [RB](https://sports.yahoo.com/fantasy/article/fantasy-football-rankings-hayden-winks-rb-blueprint-for-week-17-215640803.html), [WR](https://sports.yahoo.com/fantasy/article/fantasy-football-rankings-hayden-winks-wr-blueprint-for-week-17-171049485.html) | Einzelranking, RB vom 30.12., Yahoo-Standard Half-PPR |
+| RotoWire (Sleeper-API) und ESPN (API) | Punktprojektionen PPR, nicht exakt Ligascoring |
+| Stoned Lack #622 | Nutzertranskript, überwiegend Redraft |
+| [NFL-Playoff-Szenarien](https://media.nfl.com/football-information/2026/playoff-scenarios/week-17-playoff-scenarios), NWS-Stundenprognosen | Motivation, Wetter |
+| Snaps/Targets W11–16 | `data-canonical/nfl` |
+
+Hauseigenes Modell nicht verwendet.
+
+**Boundary-Pool (RotoWire / ESPN / ECR FLEX):**
+
+| Spieler | Projektion | ECR | Usage zuletzt (W15, W16) und Einordnung |
+|---|---|---|---|
+| Chase Brown | 13,8 / 13,0 | 63 (Streuung 40–92) | W14/15 82 % / 71 % Snaps, W16 inactive; CBS Start, Winks RB21, SL RB20, Primer dämpft wegen Matchup und Perine |
+| Jeremiyah Love | 11,2 / 13,2 | 53 | W16 48 % Snaps, 16 Touches; CBS, FTN und SL Start, Winks RB27 |
+| Jakobi Meyers | 10,6 / 10,3 | 54 | 84 % / 68 % Snaps, 5 / 4 Targets; Primer „low-end flex“, Winks WR26, CBS und SL positiv; profitiert von Ausfall Thomas (Cameron limitiert) |
+| Tyler Warren | 9,9 / 9,9 | 64 | 87 % / 90 % Snaps, je 10 Targets; Primer, CBS und SL klarer Start als TE |
+| Ladd McConkey | 12,7 / 10,8 | 52 | 86 % / 79 % Snaps, 4 / 6 Targets; Primer Sit, SL skeptisch, KC sehr stark gegen WR |
+| Cam Skattebo | 12,5 / 9,9 | 58 | 59 % / 35 % Snaps, 7 Touches in W16; CBS Sit, SL kein NYG-RB |
+| Breece Hall | 9,4 / 12,6 | 85 | 39 % / 60 % Snaps, 23 Touches in W16; Primer RB2/3, Winks RB42 |
+| Sanders / Daniels | 17,8 / 16,4 gegen 17,4 / 13,2 | QB17 / QB16 | Primer: Sanders Bounce-back möglich, Daniels sehr schweres Matchup; CBS uneinig; ein SL-Host lieber Daniels |
+
+**Gegner:** Aktuelle Starter in Summe: Robert 189,5 / 188,6, Tim 191,7 / 185,7 (RotoWire / ESPN; Tim noch mit Lamb 18,6 / 19,5, der im Concussion-Protokoll steht). Auf dem Papier ein ausgeglichenes Einzelspiel plus 45,42 Vorsprung. Folge: kein Ceiling-Zwang, bei Gleichstand verlässliches Volumen. Keine Siegchance berechnet.
+
+**Weitere Prüfungen:** Wetter CIN, JAX, CLE, NE unkritisch (Wind bis 7 mph; für CLE eine abweichende Prognose mit Böen 20–25 mph), GB 47 % leichter Regen, Montag erneut prüfen; MIA/TB/CAR/NYJ/SF und Dachstatus nicht einzeln geprüft. Motivation: JAX und KC spielen um Seeding bzw. Playoffs. DEN ist qualifiziert und gewinnt die AFC West bereits bei KC-Niederlage; Schonung nicht gemeldet, vor SNF prüfen (Bryant).
+
+**Ergebnis:** Dieselben 13 Starter wie in §7, Meyers auf WR und Bryant auf FLEX. Konfidenz hoch bei elf Startern, mittel bei Sanders, niedrig (etwa 55:45) bei Meyers gegen Warren. **Gegenhypothese:** Spielt Brian Thomas Jr. doch, Warren statt Meyers (Entscheidung Sa vor 22:30).
+
+**Korrektur der AutoSubs:** Brown → **Hall** statt Skattebo (Lock Fr 02:15). Delta: Skattebo nur 35 % Snaps in W16, CBS Sit, SL-Warnung; in §7 nicht gewichtet. Knappe Absicherungsentscheidung. Unverändert: Mahomes → Daniels (Sa 22:30), McBride → Warren (So 19:00). Startet Warren auf FLEX, dann McBride → Loveland (So 22:05). Nichts davon ist als in Sleeper gesetzt bestätigt.
