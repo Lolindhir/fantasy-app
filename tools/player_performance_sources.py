@@ -18,7 +18,6 @@ import players_league_scoring as scoring
 from data_roots import data_derived_dir
 from derived_data_lib.nfl_player_availability import (
     PRODUCT as AVAILABILITY_PRODUCT, PRODUCT_VERSION as AVAILABILITY_VERSION,
-    TRANSITION_READABLE_VERSIONS as AVAILABILITY_READABLE_VERSIONS,
     verify_population_witness,
 )
 from derived_data_lib.player_performance import relevant_game, schedule_window_counts
@@ -240,7 +239,7 @@ def collect_inputs(repo_root: Path, league_id: str, profile_season: int, nfl_sea
     availability_doc = read_json((availability_root or data_derived_dir(repo_root)) /
                                  AVAILABILITY_PRODUCT / f"{nfl_season}.json")
     if (availability_doc.get("Season") != nfl_season or availability_doc.get("Product") != AVAILABILITY_PRODUCT
-            or availability_doc.get("ProductVersion") not in AVAILABILITY_READABLE_VERSIONS):
+            or availability_doc.get("ProductVersion") != AVAILABILITY_VERSION):
         raise ValueError("Availability identity or version mismatch")
     verify_population_witness(availability_doc)
     avail = defaultdict(dict)

@@ -21,7 +21,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from data_roots import DATA_DERIVED_ROOT, data_derived_dir  # noqa: E402
 from derived_data_lib.player_id_bridge import PlayerIdBridgeError, load_bridge  # noqa: E402
-from derived_data_lib.nfl_player_availability import PRODUCT, PRODUCT_VERSION, RESERVE_STATUSES, TRANSITION_READABLE_VERSIONS  # noqa: E402
+from derived_data_lib.nfl_player_availability import PRODUCT, PRODUCT_VERSION, RESERVE_STATUSES  # noqa: E402
 from league_metadata import data_meta_root, default_league_id  # noqa: E402
 from league_season_index import SeasonIndexError, current_season, manifest, week_structure  # noqa: E402
 from app_delivery import Writer, load_json, warn  # noqa: E402
@@ -117,7 +117,7 @@ def build_document(
             wanted[canonical] = sleeper
     per_player: dict[str, dict[int, list[dict[str, Any]]]] = {}
     for season, document in sorted(seasons.items()):
-        if document.get("ProductVersion") not in TRANSITION_READABLE_VERSIONS or document.get("Season") != season:
+        if document.get("ProductVersion") != PRODUCT_VERSION or document.get("Season") != season:
             raise InjuryHistoryError(f"unsupported {PRODUCT} document for season {season}")
         cap = _cap_for(season, week_caps or {})
         if week_caps and cap is None:

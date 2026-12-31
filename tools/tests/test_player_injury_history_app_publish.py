@@ -90,12 +90,6 @@ class PublisherTests(unittest.TestCase):
         with self.assertRaises(publisher.InjuryHistoryError):
             publisher.build_document({2024: bad}, [], {})
 
-    def test_transition_previous_version_is_readable_until_regenerated(self):
-        old = season_doc(2024, [record("NFLP-a", 1, "unknown")])
-        old["ProductVersion"] = "nfl-player-availability-v3"
-        doc = publisher.build_document({2024: old}, [{"ID": "S1"}], {"S1": "NFLP-a"})
-        self.assertEqual(doc["Players"][0]["Seasons"][0]["Weeks"][0]["State"], "unknown")
-
     def test_write_is_semantic_no_op_on_second_run(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
