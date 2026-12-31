@@ -79,3 +79,107 @@ Nutzertranskript `Eingefügter Text(20261229-114431).txt`, Folge 621, bereitgest
 | Tim | Lamb/Javonte Rollen-/Availability-Fragen, Concussion laut Quelle bei Lamb zu prüfen, Caleb nachvollziehbarer W16-Start, KC Concepcion skeptisch, Stevenson weiterhin Start-Kandidat | Offizielle Injury Reports und aktuelle Gegnerbank/Alternativen prüfen; Pickens/Lamb/Javonte gemeinsam DAL-abhängig; keine fixe Korrelation oder formale W17-Wahrscheinlichkeit. Detroit/NYG-Beobachtungen der Folge waren vor Kickoff. |
 
 Ziel unverändert: +45,42 Serienvorsprung im Spiel um Platz 3, beste legale Aufstellung für das Serienergebnis bei unveränderter 2027-Reload-Strategie. Redraft-Ceiling-/Handcuff-Ratschläge der Quelle nicht mechanisch transferieren. Bei ähnlich bewerteten Kandidaten verlässlich belegte Opportunity und Availability bevorzugen, klare Punktevorteile nicht für vermeintlichen Floor aufgeben. Keine neue Modellprojektion oder unabhängige Week-17-ECR in dieser Epoche verifiziert. W16-PWF weiterhin 854 unavailable und Snap-/Stats 15/16; keine abgeleiteten neuen W17-Statistiken. Persönliches Nutzerfeedback zur Vorwoche ausstehend; echte Lock-/Availability-/Weather-/Quellenprüfung vor der nächsten konkreten Empfehlung. Keine bestätigte Starter-/AutoSub-Entscheidung, keine Sleeper-Ausführung.
+
+## 7. Konkrete Week-17-Empfehlung, Stand 31.12.2026 (MEZ, vor Lock BAL@CIN)
+
+**Evidenz:** FantasyPros-Konsens Full PPR (ecrData, 31.12.), Stoned Lack #622 (Nutzertranskript), Sleeper-Live-Roster/-Status (31.12.), Web-Berichte zu Injuries. Hauseigenes Projektionsmodell nicht verwendet. Offizielle Inactives, Freitags-Game-Status und Wetter sind noch offen.
+
+**Empfohlene Starter (Zeiten MEZ):**
+
+| Slot | Spieler (Kickoff) |
+|---|---|
+| QB | Patrick Mahomes (So 02:00), Shedeur Sanders (So 19:00) |
+| RB | Chase Brown (Fr 02:15), Kenneth Walker III (So 02:00) |
+| WR | Jakobi Meyers (Sa 22:30), Tetairoa McMillan (So 19:00) |
+| TE | Trey McBride (So 22:05), Harold Fannin Jr. (So 19:00) |
+| FLEX | George Pickens (So 19:00), Malik Nabers (So 19:00), Jeremiyah Love (So 22:05), Pat Bryant (Mo 02:20) |
+| K | Ka'imi Fairbairn (Di 02:15) |
+
+Gegenüber dem Sleeper-Stand vom 31.12. sind die 13 Spieler identisch; nur Meyers und Bryant zwischen WR und FLEX tauschen (vor Sa 22:30).
+
+**AutoSubs (max. 3):** Brown → Skattebo (Lock Fr 02:15), McBride → Tyler Warren (Lock So 19:00), Mahomes → Daniels (Lock Sa 22:30).
+
+**Begründung Grenzfälle:**
+- Brown: ohne Injury-Status, volle Trainingswoche, soll spielen (PFT/CBS). Konsens RB26, fast gleich mit Skattebo RB23; hohe Expertenstreuung.
+- Sanders statt Daniels: Konsens QB17 vs. QB16, praktisch gleich. Sanders als Starter bestätigt. Ein StonedLack-Host zöge Daniels sogar Mahomes vor; Konsens führt Mahomes klar (QB8).
+- Love und Meyers: Konsens FLEX 53/54, StonedLack klar positiv. McConkey (52, „sit“-Tag, StonedLack skeptisch) bleibt Bank. Antonio Williams (50) ist Taxi und nicht ohne Aktivierung startbar.
+- McBride: Mittwoch limitiert (Knie), Coach verharmlost; Freitag prüfen.
+- Lamb (Gegner) steckt im Concussion-Protokoll. Vorsprung aus W16: 45,42.
+
+**Nachprüfen:** Brown-Inactives (~Fr 00:45), Freitags-Reports (McBride, Love, Bryant, Lamb), Sa Inactives KC/JAX. Keine Sleeper-Ausführung durch Claude.
+
+## 8. Vollständige Neubewertung auf Roberts Nachfrage, 31.12.2026 ca. 16:00 MEZ (vor Lock BAL@CIN)
+
+**Anlass und Prozesskorrektur:** Robert fragte nach der vereinbarten Bauchaufstellung (Anti-Anchoring-Vergleich, [W16-Postmortem §9](2026-week-16-roster-lineup-postmortem.md)), nach Ex-ante, Abstand zu Tim und Quellenbreite. §7 stützte sich numerisch fast nur auf FantasyPros und Stoned Lack, ohne Usage-, Wetter-, Gegner- und Boundary-Vergleich, und erinnerte nicht an Roberts private Erstaufstellung. **Kein blindes Ersturteil:** Die Sleeper-Aufstellung (dieselben 13 Starter) war vor §7 und §8 bekannt, Status `owner_preference_partially_known`. Roberts Bauchaufstellung steht aus und wird separat ergänzt.
+
+**Quellen (Capture 31.12. ca. 15:55–16:05 MEZ, W17, sofern nicht anders PPR):**
+
+| Quelle | Typ / Stand |
+|---|---|
+| [FantasyPros ECR FLEX/QB](https://www.fantasypros.com/nfl/rankings/ppr-flex.php) | Konsens, 15 bzw. 18 Experten, 31.12. |
+| [FantasyPros Primer, Derek Brown](https://www.fantasypros.com/2026/12/the-primer-week-17-edition-2026-fantasy-football/) | Einzelanalyse, exakte Update-Zeit unbekannt |
+| [CBS, Dave Richard](https://www.cbssports.com/fantasy/football/news/fantasy-football-rankings-week-17-dave-richards-startsit-calls-prepare-you-for-your-championship-game/) und [CBS Start/Sit QB](https://www.cbssports.com/fantasy/football/news/fantasy-football-2026-week-17-start-em-sit-em/) | Einzelanalysen, Update-Zeit unbekannt |
+| Yahoo, Hayden Winks: [RB](https://sports.yahoo.com/fantasy/article/fantasy-football-rankings-hayden-winks-rb-blueprint-for-week-17-215640803.html), [WR](https://sports.yahoo.com/fantasy/article/fantasy-football-rankings-hayden-winks-wr-blueprint-for-week-17-171049485.html) | Einzelranking, RB vom 30.12., Yahoo-Standard Half-PPR |
+| RotoWire (Sleeper-API) und ESPN (API) | Punktprojektionen PPR, nicht exakt Ligascoring |
+| Stoned Lack #622 | Nutzertranskript, überwiegend Redraft |
+| [NFL-Playoff-Szenarien](https://media.nfl.com/football-information/2026/playoff-scenarios/week-17-playoff-scenarios), NWS-Stundenprognosen | Motivation, Wetter |
+| Snaps/Targets W11–16 | `data-canonical/nfl` |
+
+Hauseigenes Modell nicht verwendet.
+
+**Boundary-Pool (RotoWire / ESPN / ECR FLEX):**
+
+| Spieler | Projektion | ECR | Usage zuletzt (W15, W16) und Einordnung |
+|---|---|---|---|
+| Chase Brown | 13,8 / 13,0 | 63 (Streuung 40–92) | W14/15 82 % / 71 % Snaps, W16 inactive; CBS Start, Winks RB21, SL RB20, Primer dämpft wegen Matchup und Perine |
+| Jeremiyah Love | 11,2 / 13,2 | 53 | W16 48 % Snaps, 16 Touches; CBS, FTN und SL Start, Winks RB27 |
+| Jakobi Meyers | 10,6 / 10,3 | 54 | 84 % / 68 % Snaps, 5 / 4 Targets; Primer „low-end flex“, Winks WR26, CBS und SL positiv; profitiert von Ausfall Thomas (Cameron limitiert) |
+| Tyler Warren | 9,9 / 9,9 | 64 | 87 % / 90 % Snaps, je 10 Targets; Primer, CBS und SL klarer Start als TE |
+| Ladd McConkey | 12,7 / 10,8 | 52 | 86 % / 79 % Snaps, 4 / 6 Targets; Primer Sit, SL skeptisch, KC sehr stark gegen WR |
+| Cam Skattebo | 12,5 / 9,9 | 58 | 59 % / 35 % Snaps, 7 Touches in W16; CBS Sit, SL kein NYG-RB |
+| Breece Hall | 9,4 / 12,6 | 85 | 39 % / 60 % Snaps, 23 Touches in W16; Primer RB2/3, Winks RB42 |
+| Sanders / Daniels | 17,8 / 16,4 gegen 17,4 / 13,2 | QB17 / QB16 | Primer: Sanders Bounce-back möglich, Daniels sehr schweres Matchup; CBS uneinig; ein SL-Host lieber Daniels |
+
+**Gegner:** Aktuelle Starter in Summe: Robert 189,5 / 188,6, Tim 191,7 / 185,7 (RotoWire / ESPN; Tim noch mit Lamb 18,6 / 19,5, der im Concussion-Protokoll steht). Auf dem Papier ein ausgeglichenes Einzelspiel plus 45,42 Vorsprung. Folge: kein Ceiling-Zwang, bei Gleichstand verlässliches Volumen. Keine Siegchance berechnet.
+
+**Weitere Prüfungen:** Wetter CIN, JAX, CLE, NE unkritisch (Wind bis 7 mph; für CLE eine abweichende Prognose mit Böen 20–25 mph), GB 47 % leichter Regen, Montag erneut prüfen; MIA/TB/CAR/NYJ/SF und Dachstatus nicht einzeln geprüft. Motivation: JAX und KC spielen um Seeding bzw. Playoffs. DEN ist qualifiziert und gewinnt die AFC West bereits bei KC-Niederlage; Schonung nicht gemeldet, vor SNF prüfen (Bryant).
+
+**Ergebnis:** Dieselben 13 Starter wie in §7, Meyers auf WR und Bryant auf FLEX. Konfidenz hoch bei elf Startern, mittel bei Sanders, niedrig (etwa 55:45) bei Meyers gegen Warren. **Gegenhypothese:** Spielt Brian Thomas Jr. doch, Warren statt Meyers (Entscheidung Sa vor 22:30).
+
+**Korrektur der AutoSubs:** Brown → **Hall** statt Skattebo (Lock Fr 02:15). Delta: Skattebo nur 35 % Snaps in W16, CBS Sit, SL-Warnung; in §7 nicht gewichtet. Knappe Absicherungsentscheidung. Unverändert: Mahomes → Daniels (Sa 22:30), McBride → Warren (So 19:00). Startet Warren auf FLEX, dann McBride → Loveland (So 22:05). Nichts davon ist als in Sleeper gesetzt bestätigt.
+
+## 9. Roberts Bauchaufstellung und Abgleich, 31.12.2026 15:52 MEZ
+
+Robert bestätigt im Thread, dass seine aktuelle Sleeper-Aufstellung seine Bauchaufstellung ist: QB Mahomes, Sanders; RB Chase Brown, Walker; WR McMillan, Bryant; TE McBride, Fannin; FLEX Pickens, Nabers, Meyers, Love; K Fairbairn.
+
+**Abgleich:** 13 von 13 Startern identisch mit §8. Einziger Unterschied ist die Slot-Belegung (Assistent: Meyers WR, Bryant FLEX wegen des späteren Kickoffs). Zu AutoSubs liegt kein Owner-Urteil vor. Die Übereinstimmung ist keine unabhängige Bestätigung: Der Assistent kannte die Aufstellung vor seinem Urteil, Robert teilte die Einordnung nach der Empfehlung mit. Gründe und Konfidenz je Spieler hat Robert nicht genannt. Schwächster gemeinsamer Punkt bleibt Meyers gegen Warren.
+
+**Nachtrag 16:06 MEZ:** Auf die Frage nach seinem Grund für Meyers nennt Robert die Stoned-Lack-Einschätzung. Quelle #622 (27:39–28:05): WR25, „gutes Play“, weniger Targets erwartet, aber verlässlich; vor Antonio Williams, Waddle, Harrison und Nico Collins. Gegenläufig in der Fragerunde (1:55:47–1:55:56): Rice und Antonio Williams vor Meyers. Kein direkter Vergleich mit Warren (TE8, „Must“). Die Quelle war in §8 bereits berücksichtigt, Entscheidung unverändert.
+
+## 10. Neues Entscheidungskriterium „stabile Punkte“, 31.12.2026 ca. 16:10 MEZ
+
+**Delta:** Robert nennt ausdrücklich stabile Punkte wegen des Vorsprungs (+45,42) als Ziel. Zusätzlich neue Auswertung der Wochenpunkte 2026 (`data-canonical/nfl/player-stats`, W1–16, näherungsweise nach PPR berechnet, kein offizielles Ligascoring, kleine Stichproben). Der gesamte Boundary-Pool wurde neu geprüft.
+
+| Spieler | Spiele | Schnitt | unter 8 Punkte |
+|---|---:|---:|---:|
+| Tyler Warren | 13 | 10,9 | 4 |
+| Jakobi Meyers, gesamt | 15 | 10,9 | 6 |
+| Jakobi Meyers, mit Parker Washington aktiv | 12 | 9,2 | 6 |
+| Ladd McConkey | 12 | 10,7 | 5 |
+| Jaylen Waddle | 15 | 9,2 | 5 |
+| Jeremiyah Love | 7 | 9,6 | 4, überwiegend mit reduzierter Rolle vor bzw. bei der Verletzung |
+| Chase Brown | 14 | 13,2 | 2 |
+
+**Reversal:** Warren statt Meyers. Meyers' starke Phase W12–14 (35 Targets) fiel in die Wochen ohne Washington; mit ihm zuletzt 5 und 4 Targets. Warren zuletzt zweimal 10 Targets bei 87 % / 90 % Snaps. Projektionen (Meyers +0,4 bis +0,7) und ECR (54 gegen 64) sprechen weiter knapp für Meyers, der Unterschied ist kleiner als der Vorteil an verlässlichem Volumen. Die Thomas-Bedingung aus §8 entfällt: maßgeblich ist Washington, nicht Thomas. Rückwechsel zu Meyers, falls Washington am Samstag ausfällt.
+
+**Unverändert:** Love (höher projiziert, volle Rückkehrrolle erwartet) und Sanders. Daniels hatte außer dem Verletzungsspiel W13 nur einmal unter 13 Punkte und wirkt konstanter, trifft aber auf das deutlich schwerere Matchup; Sanders hat nur fünf volle Starts. Mit Warren stehen drei Starter im Spiel IND@CLE (gemeinsames Risiko, bewusst akzeptiert).
+
+**Aufstellung:** QB Mahomes, Sanders; RB Brown, Walker; WR McMillan, Nabers; TE McBride, Fannin; FLEX Pickens, Warren, Love, Bryant; K Fairbairn. AutoSubs: Brown → Hall (Fr 02:15), Mahomes → Daniels (Sa 22:30), McBride → Loveland (So 22:05). Empfehlung des Assistenten, noch keine bestätigte Entscheidung oder Sleeper-Ausführung.
+
+## 11. Zwischenstand Robert, 31.12.2026 16:10 MEZ
+
+**Robert:** bevorzugt Warren vor Meyers, sofern Warrens Matchup gute Optionen bietet; endgültige Entscheidung bis Samstag offen (Meyers-Lock 22:30 MEZ). Speicherung und Merge nach `main` freigegeben. In Sleeper steht weiterhin Meyers, keine Ausführung bestätigt.
+
+**Matchup-Prüfung Warren @ CLE:** neutral, nicht besonders leicht. CLE lässt TEs 13,2 PPR-Punkte je Spiel zu (Platz 15 der meisten, Ligaschnitt 13,1), seit W11 nur 10,8 (Platz 22; Schnitt 12,1); eigene Näherungsrechnung aus `data-canonical/nfl/player-stats`. [ESPN](https://www.espn.com/fantasy/football/story/_/id/50919810/facts-feelings-fantasy-advice-week-17) (Suchauszug, nicht im Volltext geprüft) ordnet das Matchup ebenfalls neutral ein. Zum Vergleich WAS gegen WR: 34,1 je Spiel (Platz 11, Schnitt 31,8). Das Matchup spricht also eher für Meyers, die Rolle für Warren: rund 30 % Target Share in den letzten vier Spielen mit Richardson, [NFL.com](https://www.nfl.com/news/nfl-fantasy-2026-start-em-sit-em-tight-ends-for-week-17) „Start of the Week“ (Suchauszug). Status von LB Schwesinger (CLE) in Quellen widersprüchlich, offen.
+
+**Vorläufiges Ergebnis:** Warren knapp vor Meyers wegen Volumen und Stabilitätsziel. **Samstag vor 22:30 prüfen:** Parker Washington (Ausfall spricht für Meyers), Injury-Status Warren und Richardson, McBride.

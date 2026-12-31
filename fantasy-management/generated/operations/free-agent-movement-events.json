@@ -2,16 +2,16 @@
   "schema_version": 1,
   "dataset_id": "free-agent-movement-events",
   "generated_at": "2026-12-31T04:22:28.506097Z",
-  "input_fingerprint": "d1f78748d3da553a863a6588bee92d5238c9837f8012fe1c61909285e8afc00f",
+  "input_fingerprint": "5c591e08b04f75c1c34d7f6194a09ba86d5a9b985e0920219d4c42740f3dc632",
   "source": {
     "movement_signals": {
       "path": "fantasy-management/generated/operations/free-agent-movement-signals.json",
       "dataset_id": "free-agent-movement-signals",
-      "input_fingerprint": "480361f2f6d02d4f6cd67fa96b233256b6b27fcdf1b7597c0fc8bc5b6a33d52d"
+      "input_fingerprint": "3f8e5af097c749b4bc9d141d89cb8dd44a504e36b48f2a752c6d93a2d096fa61"
     },
     "previous_movement_signals": {
       "status": "available",
-      "input_fingerprint": "ad9ec8e99666624489391c1217772d10c0e5d4c131c2408aa68d8f1dcc6e005f"
+      "input_fingerprint": "813c35bc6b434e83f46a4b3c3210783779983861101f05c322f6b9743a477443"
     },
     "comparison_policy": "stable material state ignores window churn; pure materiality-contract migrations with identical evidence are silently rebaselined; contract plus evidence changes fail open"
   },
@@ -23,26 +23,109 @@
       "TE",
       "WR"
     ],
-    "current_discovery_count": 212,
+    "current_discovery_count": 213,
     "previous_discovery_count": 212,
-    "event_count": 0,
-    "event_type_counts": {},
-    "event_priority_counts": {},
+    "event_count": 2,
+    "event_type_counts": {
+      "changed": 1,
+      "new": 1
+    },
+    "event_priority_counts": {
+      "high": 1,
+      "medium": 1
+    },
     "baseline_mode": "comparison"
   },
   "contract_migration": {
     "status": "not_needed",
     "current_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
     "previous_materiality_contract_fingerprint": "5c461db18f84748236b293201b5ee20daf7731daa1c1f1db6140ec8f7bd3c8db",
-    "current_evidence_fingerprint": "780f35ed3af716cded5a4d1f1602f25ce8ca7c25ee3b9624686a64ddcd57bc13",
-    "previous_evidence_fingerprint": "8dc91c5d8b07dc2a39f336f38e5541fbf7cc36054a88ef3c58cf411dbd04789f",
+    "current_evidence_fingerprint": "1655dc2f5a932c2778de386a88f0fe446b021b62f128bc2e398d0367693e2460",
+    "previous_evidence_fingerprint": "7fc447f776f2d6786f05a3bc832f25e265806c989c29f5dd89dcb9f0e9bde2fd",
     "contract_changed": false,
     "evidence_changed": true,
-    "comparison_event_count_before_suppression": 0,
+    "comparison_event_count_before_suppression": 2,
     "suppressed_event_count": 0,
     "suppressed_event_type_counts": {}
   },
-  "events": [],
+  "events": [
+    {
+      "player_id": "11577",
+      "name": "Will Shipley",
+      "position": "RB",
+      "event_type": "changed",
+      "event_priority": "high",
+      "current_research_priority": "high",
+      "previous_research_priority": "medium",
+      "current_state_hash": "7e1364c5819d913dc9c4919be2f7e6ba90244bee8b24a42a8ec45a8beb76c7c0",
+      "previous_state_hash": "47e2e30d18882ee99db537dac4b5ae804bf4c45438bd3e9315b3c25c0e7d4d7a",
+      "changed_dimensions": [
+        "research_priority",
+        "structural_change"
+      ],
+      "current_material_families": [
+        "dynasty_market",
+        "role_opportunity"
+      ],
+      "previous_material_families": [
+        "dynasty_market"
+      ],
+      "current_replacement_classification": "below_rostered_boundary",
+      "previous_replacement_classification": "below_rostered_boundary",
+      "threshold_summary": [
+        {
+          "family": "dynasty_market",
+          "kind": "tier_change",
+          "severity": "high",
+          "direction": null
+        }
+      ],
+      "cross_signal_summary": [],
+      "structural_changes": [
+        {
+          "family": "role_opportunity",
+          "kind": "depth_chart_order_change",
+          "severity": "medium",
+          "from": 2,
+          "to": 3
+        }
+      ],
+      "final_roster_recommendation": null
+    },
+    {
+      "player_id": "6828",
+      "name": "AJ Dillon",
+      "position": "RB",
+      "event_type": "new",
+      "event_priority": "medium",
+      "current_research_priority": "medium",
+      "previous_research_priority": null,
+      "current_state_hash": "9554882cda149498f621141e011db1f46a3eb016bc1bda825d38c728d99db19f",
+      "previous_state_hash": null,
+      "changed_dimensions": [
+        "new_discovery",
+        "structural_change"
+      ],
+      "current_material_families": [
+        "role_opportunity"
+      ],
+      "previous_material_families": [],
+      "current_replacement_classification": "unknown",
+      "previous_replacement_classification": null,
+      "threshold_summary": [],
+      "cross_signal_summary": [],
+      "structural_changes": [
+        {
+          "family": "role_opportunity",
+          "kind": "depth_chart_order_change",
+          "severity": "medium",
+          "from": 3,
+          "to": 2
+        }
+      ],
+      "final_roster_recommendation": null
+    }
+  ],
   "quality": {
     "status": "warning",
     "movement_quality_status": "warning",
