@@ -38,6 +38,7 @@ class ProductInputs:
         self.coverage: Counter = Counter()
         self.deltas: list[dict] = []
         self.fallbacks: list[dict] = []
+        self._marks: dict[tuple[int, str], list[str]] = {}
 
     def reader(self, year: int, cutoff: int) -> Reader:
         key = (year, cutoff)
@@ -66,6 +67,7 @@ class ProductInputs:
 
     def __call__(self, ctx, player):
         result = LEGACY_PLAYER_INPUTS(ctx, player)
+        marks: list[str] = []
         for offset, key in enumerate(("Current", *pv.HISTORY_KEYS)):
             year = ctx.season - offset
             cutoff = ctx.as_of_final_scored_week if offset == 0 else self.windows[year]
@@ -75,6 +77,7 @@ class ProductInputs:
                 legacy = result[key]
                 if any(legacy[f] != 0 for f in ("AvgPotentialGame", "AvgGame")):
                     # fallback with effect: legacy has points, the product reports missing evidence
+                    marks.append(f"{year}:{reason}")
                     self.fallbacks.append({"Season": ctx.season, "Year": year, "Sleeper": player.sleeper_id,
                                            "Position": player.position, "Reason": reason,
                                            "KeptLegacy": {f: legacy[f] for f in ("AvgPotentialGame", "AvgGame")}})
@@ -93,8 +96,18 @@ class ProductInputs:
                                     "Position": player.position, "Legacy": {f: legacy[f] for f in candidate},
                                     "Candidate": candidate})
             result[key] = {**legacy, **candidate}
+        if marks:
+            self.__dict__.setdefault("_marks", {})[(ctx.as_of_final_scored_week, player.sleeper_id)] = marks
         return result
 
+    def marks_for(self, ctx, player) -> list[str]:
+        """Persisted per-player marker: windows where legacy values were kept despite non-zero legacy points."""
+        return list(self.__dict__.get("_marks", {}).get((ctx.as_of_final_scored_week, player.sleeper_id), ()))
+
     def summary(self) -> dict:
+        def names(rows):
+            return sorted({f"{f['Year']}:{f['Sleeper']}:{f['Position']}" for f in rows})
+        # product-unavailable is a product backlog (shard missing), not a player evidence gap.
         return {"Windows": {f"{y}:{r}": n for (y, r), n in sorted(self.coverage.items())},
-                "FallbacksWithEffect": sorted({f"{f['Year']}:{f['Sleeper']}:{f['Position']}" for f in self.fallbacks})}
+                "FallbacksWithEffect": names(f for f in self.fallbacks if f["Reason"] != "product-unavailable"),
+                "ProductUnavailableWithEffect": names(f for f in self.fallbacks if f["Reason"] == "product-unavailable")}

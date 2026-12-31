@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import copy
 import json
+from pathlib import Path
 import sys
 import tempfile
 import unittest
@@ -2042,3 +2043,51 @@ class InputsProviderInjectionTests(unittest.TestCase):
         self.assertEqual([(2, "1")], seen)
         self.assertEqual(1.0, injected["Players"][0]["Inputs"]["Current"]["AvgGame"])
         self.assertEqual(11.0, legacy["Players"][0]["Inputs"]["Current"]["AvgGame"])
+
+
+class FallbackMarkPersistenceTests(unittest.TestCase):
+    """PP4 Auflage 4: kept legacy values are marked per player in the snapshot; product backlog is separate."""
+
+    def provider(self, marks):
+        def call(ctx, player):
+            return {k: {"AvgPotentialGame": 1.0, "AvgGame": 1.0} for k in ("Current", *pv.HISTORY_KEYS)}
+        call.marks_for = lambda ctx, player: list(marks.get(player.sleeper_id, ()))
+        return call
+
+    def test_marks_are_persisted_only_for_marked_players(self):
+        players = [basis("1", "C1", weeks={2030: {1: week(10.0)}}), basis("2", "C2", weeks={2030: {1: week(5.0)}})]
+        snapshot = pv.build_snapshot(context(as_of=1), players, no_hold,
+                                     inputs_provider=self.provider({"1": ["2029:unknown-points-or-games"]}))
+        rows = {r["PlayerID"]: r for r in snapshot["Players"]}
+        self.assertEqual(["2029:unknown-points-or-games"], rows["1"]["InputsFallback"])
+        self.assertNotIn("InputsFallback", rows["2"])
+
+    def test_legacy_path_writes_no_marker(self):
+        snapshot = pv.build_snapshot(context(as_of=1), [basis("1", "C1", weeks={2030: {1: week(10.0)}})], no_hold)
+        self.assertNotIn("InputsFallback", snapshot["Players"][0])
+
+    def test_summary_separates_product_unavailable_from_evidence_gap(self):
+        from player_valuation_product_inputs import ProductInputs
+        adapter = ProductInputs.__new__(ProductInputs)
+        from collections import Counter
+        adapter.coverage = Counter()
+        adapter.fallbacks = [
+            {"Year": 2029, "Sleeper": "1", "Position": "RB", "Reason": "unknown-points-or-games"},
+            {"Year": 2029, "Sleeper": "2", "Position": "WR", "Reason": "product-unavailable"}]
+        report = adapter.summary()
+        self.assertEqual(["2029:1:RB"], report["FallbacksWithEffect"])
+        self.assertEqual(["2029:2:WR"], report["ProductUnavailableWithEffect"])
+
+    def test_persisted_snapshots_keep_fallbacks_a_small_share(self):
+        import json
+        root = Path(__file__).resolve().parents[2] / "data-derived" / "player-valuation"
+        files = sorted(root.glob("*/*/week-*.json"))[-40:]
+        if not files:
+            self.skipTest("no persisted snapshots")
+        for path in files:
+            rows = json.loads(path.read_text(encoding="utf-8"))["Players"]
+            marked = [r for r in rows if r.get("InputsFallback")]
+            # ratchet by share, not by named players: missing V2 evidence must stay exceptional
+            self.assertLess(len(marked), max(3, len(rows) // 100), path.name)
+            for row in marked:
+                self.assertTrue(all(":" in m for m in row["InputsFallback"]))
