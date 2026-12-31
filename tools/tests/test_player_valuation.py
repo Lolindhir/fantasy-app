@@ -1803,13 +1803,11 @@ class MaterializerIntegrationTests(unittest.TestCase):
     def test_player_performance_qualified_shadow_consumer_impact(self) -> None:
         from ci_tier import fast_tier
         from collections import Counter
-        from decimal import Decimal
         from unittest.mock import patch
         from player_performance_shadow import QualifiedShadow
-        from derived_data_lib import draft_review as review
 
         if fast_tier():
-            self.skipTest("Deep-only: qualified evidence and consumer impact")
+            self.skipTest("Deep-only: qualified evidence and PlayerValuation consumer impact; Draft Review reads the same product since PP5")
         metadata = league_metadata.load_league_metadata(self.league_id, league_metadata.data_meta_root(REPO_ROOT))
         qualified = {mode: {} for mode in ("roster", "season-reference")}
         total_qualified = Counter()
@@ -1852,48 +1850,6 @@ class MaterializerIntegrationTests(unittest.TestCase):
                 }, sort_keys=True), flush=True)
         for mode in qualified:
             self.assertGreater(sum(n for (which, _), n in total_qualified.items() if which == mode), 0)
-        # Reuse the existing DraftReview reducer and model, with the same picks and
-        # grouping. The season-own scoring profile is retained for each annual fact.
-        # Missing or position-mismatched pick evidence retains the legacy season stat
-        # and is separately counted. This is a mixed-evidence sensitivity study.
-        baseline_review = review.resolve(REPO_ROOT, self.league_id, include_analytics=False)
-        positions = {}
-        for draft in baseline_review["Drafts"]:
-            for pick in draft["Picks"]:
-                if pick["CanonicalPlayerID"]:
-                    positions.setdefault(pick["CanonicalPlayerID"], set()).add(pick["Position"])
-        legacy_stat = review._season_stat
-        for mode, facts_by_key in qualified.items():
-            coverage = Counter()
-            def candidate_stat(inputs, season, cid):
-                original = legacy_stat(inputs, season, cid)
-                facts = facts_by_key.get((season, cid))
-                if (facts is None or facts.window.through_week != inputs.seasons[season].window or
-                        positions.get(cid) != {facts.window.position}):
-                    coverage["legacy-fallback"] += 1
-                    return original
-                potential = facts.roster_opportunity_games if mode == "roster" else facts.season_window_games
-                if potential is None or facts.relevant_points is None or facts.fantasy_games is None:
-                    coverage["legacy-fallback"] += 1
-                    return original
-                coverage["qualified"] += 1
-                return review._Stat(points=Decimal(str(facts.relevant_points)), played=facts.fantasy_games,
-                                    potential=potential, known_points=facts.window.through_week, observed_seasons=1)
-            with patch.object(review, "_season_stat", candidate_stat):
-                candidate = review.resolve(REPO_ROOT, self.league_id, include_analytics=False)
-            deltas = Counter()
-            for left, right in zip(baseline_review["Drafts"], candidate["Drafts"]):
-                self.assertEqual(left["DraftKey"], right["DraftKey"])
-                self.assertEqual(len(left["Picks"]), len(right["Picks"]))
-                for old, new in zip(left["Picks"], right["Picks"]):
-                    self.assertEqual(old["PickKey"], new["PickKey"])
-                    self.assertEqual(old["ForDraftingTeam"], new["ForDraftingTeam"])
-                    deltas["picks"] += 1
-                    for field in ("Points", "PerformanceRank", "Value", "Mark", "State"):
-                        deltas[field] += old["Review"][field] != new["Review"][field]
-            self.assertGreater(coverage["qualified"], 0)
-            print("PP2 draft impact " + json.dumps({"mode": mode, "coverage": dict(coverage),
-                  "changed": dict(deltas), "note": "mixed evidence, legacy fallback disclosed"}, sort_keys=True), flush=True)
 
     def test_unknown_season_is_rejected(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
