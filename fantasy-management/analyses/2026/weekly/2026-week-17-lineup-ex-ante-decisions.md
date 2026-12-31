@@ -155,3 +155,23 @@ Robert bestätigt im Thread, dass seine aktuelle Sleeper-Aufstellung seine Bauch
 **Abgleich:** 13 von 13 Startern identisch mit §8. Einziger Unterschied ist die Slot-Belegung (Assistent: Meyers WR, Bryant FLEX wegen des späteren Kickoffs). Zu AutoSubs liegt kein Owner-Urteil vor. Die Übereinstimmung ist keine unabhängige Bestätigung: Der Assistent kannte die Aufstellung vor seinem Urteil, Robert teilte die Einordnung nach der Empfehlung mit. Gründe und Konfidenz je Spieler hat Robert nicht genannt. Schwächster gemeinsamer Punkt bleibt Meyers gegen Warren.
 
 **Nachtrag 16:06 MEZ:** Auf die Frage nach seinem Grund für Meyers nennt Robert die Stoned-Lack-Einschätzung. Quelle #622 (27:39–28:05): WR25, „gutes Play“, weniger Targets erwartet, aber verlässlich; vor Antonio Williams, Waddle, Harrison und Nico Collins. Gegenläufig in der Fragerunde (1:55:47–1:55:56): Rice und Antonio Williams vor Meyers. Kein direkter Vergleich mit Warren (TE8, „Must“). Die Quelle war in §8 bereits berücksichtigt, Entscheidung unverändert.
+
+## 10. Neues Entscheidungskriterium „stabile Punkte“, 31.12.2026 ca. 16:10 MEZ
+
+**Delta:** Robert nennt ausdrücklich stabile Punkte wegen des Vorsprungs (+45,42) als Ziel. Zusätzlich neue Auswertung der Wochenpunkte 2026 (`data-canonical/nfl/player-stats`, W1–16, näherungsweise nach PPR berechnet, kein offizielles Ligascoring, kleine Stichproben). Der gesamte Boundary-Pool wurde neu geprüft.
+
+| Spieler | Spiele | Schnitt | unter 8 Punkte |
+|---|---:|---:|---:|
+| Tyler Warren | 13 | 10,9 | 4 |
+| Jakobi Meyers, gesamt | 15 | 10,9 | 6 |
+| Jakobi Meyers, mit Parker Washington aktiv | 12 | 9,2 | 6 |
+| Ladd McConkey | 12 | 10,7 | 5 |
+| Jaylen Waddle | 15 | 9,2 | 5 |
+| Jeremiyah Love | 7 | 9,6 | 4, überwiegend mit reduzierter Rolle vor bzw. bei der Verletzung |
+| Chase Brown | 14 | 13,2 | 2 |
+
+**Reversal:** Warren statt Meyers. Meyers' starke Phase W12–14 (35 Targets) fiel in die Wochen ohne Washington; mit ihm zuletzt 5 und 4 Targets. Warren zuletzt zweimal 10 Targets bei 87 % / 90 % Snaps. Projektionen (Meyers +0,4 bis +0,7) und ECR (54 gegen 64) sprechen weiter knapp für Meyers, der Unterschied ist kleiner als der Vorteil an verlässlichem Volumen. Die Thomas-Bedingung aus §8 entfällt: maßgeblich ist Washington, nicht Thomas. Rückwechsel zu Meyers, falls Washington am Samstag ausfällt.
+
+**Unverändert:** Love (höher projiziert, volle Rückkehrrolle erwartet) und Sanders. Daniels hatte außer dem Verletzungsspiel W13 nur einmal unter 13 Punkte und wirkt konstanter, trifft aber auf das deutlich schwerere Matchup; Sanders hat nur fünf volle Starts. Mit Warren stehen drei Starter im Spiel IND@CLE (gemeinsames Risiko, bewusst akzeptiert).
+
+**Aufstellung:** QB Mahomes, Sanders; RB Brown, Walker; WR McMillan, Nabers; TE McBride, Fannin; FLEX Pickens, Warren, Love, Bryant; K Fairbairn. AutoSubs: Brown → Hall (Fr 02:15), Mahomes → Daniels (Sa 22:30), McBride → Loveland (So 22:05). Empfehlung des Assistenten, noch keine bestätigte Entscheidung oder Sleeper-Ausführung.
