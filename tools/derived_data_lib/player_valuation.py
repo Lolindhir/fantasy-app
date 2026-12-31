@@ -222,6 +222,7 @@ def _season_input(salary_model: Any, values: Mapping[str, float]) -> Any:
 def build_snapshot(
     context: SnapshotContext, players: Sequence[PlayerBasis], hold_lookup: HoldLookup,
     hold_values_lookup: HoldLookup | None = None,
+    inputs_provider: Callable[[SnapshotContext, PlayerBasis], dict[str, dict[str, float]]] | None = None,
 ) -> dict[str, Any]:
     """Snapshot of ``context.season`` at ``context.as_of_final_scored_week`` in the contract shape."""
     models = _models(context)
@@ -236,7 +237,7 @@ def build_snapshot(
     rows: list[dict[str, Any]] = []
     for basis in ordered:
         if basis.identity_status == STATUS_RESOLVED:
-            inputs: dict[str, Any] | None = player_inputs(context, basis)
+            inputs: dict[str, Any] | None = (inputs_provider or player_inputs)(context, basis)
             values: dict[str, Any] | None = season_values(context, basis)
             form = form_games(basis.games, context.as_of_final_scored_week, context.last_league_week)
             hold = None

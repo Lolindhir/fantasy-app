@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 import sys
 from pathlib import Path
@@ -132,8 +133,24 @@ class ExistingSnapshots:
         return lookup
 
 
+def _product_inputs(repo_root: Path, derived_root: Path, league_id: str, source, mode: str):
+    """PlayerPerformance V2 season inputs (ADR-125 PP4); None keeps the legacy inputs."""
+    if mode == "legacy":
+        return None
+    from player_performance_profiles import read_catalogue
+    from player_valuation_product_inputs import ProductInputs
+    try:
+        catalogue = read_catalogue(derived_root, league_id)
+        catalogue.profile(source.season)
+    except (OSError, ValueError, KeyError) as error:
+        print(f"::warning::PlayerPerformance catalogue unavailable for {source.season}, legacy inputs: {error}", file=sys.stderr)
+        return None
+    return ProductInputs(repo_root, league_id, source, catalogue, derived_root=derived_root)
+
+
 def materialize_player_valuation(
     repo_root: Path, out_root: Path, league_id: str, seasons: list[int] | None, check_only: bool,
+    inputs: str = "product",
 ) -> dict[str, Any]:
     manifest = sources.league_manifest(repo_root, league_id)
     metadata = load_league_metadata(league_id, data_meta_root(repo_root))
@@ -149,6 +166,7 @@ def materialize_player_valuation(
         source = sources.load_season_source(repo_root, league_id, season, manifest)
         model_ids = {name: model_for(metadata, season, name) for name in MODEL_KINDS}
         existing = ExistingSnapshots(out_root, league_id, season)
+        provider = _product_inputs(repo_root, out_root, league_id, source, inputs)
         written = unchanged = total_bytes = held_rows = 0
         for as_of in range(0, source.final_scored_week + 1):
             context = SnapshotContext(
@@ -162,7 +180,7 @@ def materialize_player_valuation(
                 bye_weeks=source.bye_weeks,
             )
             snapshot = build_snapshot(context, source.players, existing.lookup_for(as_of),
-                                      existing.lookup_for(as_of, "SeasonValues"))
+                                      existing.lookup_for(as_of, "SeasonValues"), inputs_provider=provider)
             text = serialize(snapshot)
             total_bytes += len(text.encode("utf-8"))
             held_rows += sum(1 for row in snapshot["Players"] if row["Hold"] is not None)
@@ -183,7 +201,16 @@ def materialize_player_valuation(
             "Unchanged": unchanged,
             "Bytes": total_bytes,
             "HeldRowsAcrossSnapshots": held_rows,
+            "SeasonInputs": provider.summary() if provider else "legacy",
         })
+        if provider and provider.fallbacks:
+            names = provider.summary()["FallbacksWithEffect"]
+            line = f"player-valuation {season}: {len(names)} legacy fallback(s) with effect (V2 evidence missing): {', '.join(names)}"
+            print(f"::warning::{line}", file=sys.stderr)
+            summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+            if summary_path:
+                with open(summary_path, "a", encoding="utf-8") as handle:
+                    handle.write(f"- {line}\n")
     return summary
 
 
@@ -674,6 +701,7 @@ def parse_args() -> argparse.Namespace:
     mat.add_argument("--season", type=int, action="append", help="only this season (repeatable); default: all manifest seasons")
     mat.add_argument("--scope", choices=("current", "history", "all"), help="season selection by lifecycle: current season, completed earlier seasons or both (exclusive with --season; league-rivalry, league-teams, league-player-refs and league-trade-review and league-draft-review cover all seasons and ignore it)")
     mat.add_argument("--out-root", type=Path, help="derived data root (default: the repository's derived root)")
+    mat.add_argument("--valuation-inputs", choices=("product", "legacy"), default="product", help="player-valuation only: season inputs from PlayerPerformance V2 (default) or the legacy computation")
     mat.add_argument("--check", action="store_true", help="write nothing; exit 3 when any snapshot would change")
     mat.add_argument("--candidate-fail-soft", action="store_true", help="PlayerPerformance only: defer an invalid input batch before any output writes")
     return parser.parse_args()
@@ -797,7 +825,7 @@ def main() -> int:
             ]
         else:
             results = [
-                materialize_player_valuation(args.repo_root, out_root, league, per_league[league], args.check)
+                materialize_player_valuation(args.repo_root, out_root, league, per_league[league], args.check, args.valuation_inputs)
                 for league in leagues
             ]
     except (sources.SourceError, LeagueMetadataError, LeagueHistorySourceError, standings_sources.StandingsSourceError, LeagueTeamsError, TradeReviewError, DraftReviewError, PlayerSeasonPointsError,
