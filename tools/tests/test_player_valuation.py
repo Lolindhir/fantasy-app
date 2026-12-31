@@ -1050,6 +1050,16 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         self.assertEqual(1, coverage["ambiguous-position"])
         self.assertEqual(1, coverage["missing-position"])
 
+    def test_kicker_listed_as_punter_follows_game_evidence(self):
+        from player_performance_sources import week_positions
+        def row(pid, pos):
+            return {"CanonicalPlayerID": pid, "Position": pos, "Team": "AAA"}
+        roster = [row("kicker", "P"), row("punter", "P"), row("defender", "DB"), row("fakek", "P")]
+        stats = [row("kicker", "K"), row("defender", "RB"), row("fakek", "K"), row("fakek", "QB")]
+        snaps = [row("punter", "P"), row("snapk", "K")]
+        roster.append(row("snapk", "P"))
+        positions, _ = week_positions(roster, stats, snaps, {}, [])
+        self.assertEqual({"kicker": "K"}, positions)  # punters, defenders and ambiguous rows stay out
 
     def test_unresolved_team_is_not_documented_nfl_absence(self):
         from derived_data_lib.player_performance_evidence import qualify_week

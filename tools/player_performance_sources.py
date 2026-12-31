@@ -66,6 +66,11 @@ def week_positions(rosters, stats, snaps, availability, prior_rosters):
     counts = Counter()
     for pid in sorted(ids):
         found = next((s[pid] for s in sources if pid in s), None)
+        if found == {"P"}:
+            # A kicker listed as punter on the roster is a kicker when the stats
+            # of the same week name him K.
+            if sources[1].get(pid) == {"K"}:
+                found = sources[1][pid]
         if found is None:
             av = availability.get(pid) or {}
             if (av.get("Participation") or {}).get("Evidence") == "bye":
