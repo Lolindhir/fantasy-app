@@ -1,4 +1,4 @@
-"""Synthetic Fast cases for nfl-player-availability-v3 (Issues #1590, #1610, #1612). No real players or seasons are wired in."""
+"""Synthetic Fast cases for nfl-player-availability-v4 (Issues #1590, #1610, #1612). No real players or seasons are wired in."""
 from __future__ import annotations
 
 import copy
@@ -68,6 +68,28 @@ def one(document, week, pid):
     matches = [r for r in document["Records"] if r["Week"] == week and r["CanonicalPlayerID"] == pid]
     assert len(matches) == 1, matches
     return matches[0]
+
+
+class KickerListedAsPunterTests(unittest.TestCase):
+    """v4 (Issue #2135): a roster P whom the player stats of the same week name K is a kicker for the position cut."""
+
+    def test_punter_with_kicker_stats_is_in_the_population_only_that_week(self):
+        p, q = player(1), player(2)
+        stat = {"CanonicalPlayerID": p, "Position": "K"}
+        doc = build(
+            rosters={1: [roster(p, "AAA", position="P"), roster(q, "AAA", position="P")],
+                     3: [roster(p, "AAA", position="P")]},
+            stats={1: [stat]},
+        )
+        weeks = sorted(r["Week"] for r in doc["Records"] if r["CanonicalPlayerID"] == p)
+        # week 2 is the bye the kicker carries into; week 3 has no kicker stats, so the roster position P stays outside the cut
+        self.assertEqual(weeks, [1, 2])
+        self.assertFalse([r for r in doc["Records"] if r["CanonicalPlayerID"] == q])
+
+    def test_real_punter_stays_outside_the_cut(self):
+        p = player(3)
+        doc = build(rosters={1: [roster(p, "AAA", position="P")]}, stats={1: [{"CanonicalPlayerID": p, "Position": "P"}]})
+        self.assertFalse([r for r in doc["Records"] if r["CanonicalPlayerID"] == p])
 
 
 class StateTests(unittest.TestCase):
@@ -251,7 +273,7 @@ class ParticipationTests(unittest.TestCase):
 
     def test_parameters_are_recorded_in_the_document(self):
         doc, _ = self.run_case(7)
-        self.assertEqual(doc["ProductVersion"], "nfl-player-availability-v3")
+        self.assertEqual(doc["ProductVersion"], "nfl-player-availability-v4")
         self.assertEqual(doc["Inputs"]["ParticipationParameters"], {"MinPlaysUnknownToPlayed": 1, "MinPlaysConflict": 5})
         self.assertTrue(doc["Inputs"]["ParticipationAvailable"])
 
@@ -571,7 +593,7 @@ class PersistedStateGuard(unittest.TestCase):
         checked = 0
         for path in sorted((repo / "data-derived" / "nfl-player-availability").glob("*.json")):
             document = json.loads(path.read_text(encoding="utf-8"))
-            if document.get("ProductVersion") not in ("nfl-player-availability-v2", "nfl-player-availability-v3"):
+            if document.get("ProductVersion") not in ("nfl-player-availability-v2", "nfl-player-availability-v3", "nfl-player-availability-v4"):
                 continue
             checked += 1
             season = document["Season"]

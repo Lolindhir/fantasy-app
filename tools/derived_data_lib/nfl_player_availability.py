@@ -1,4 +1,4 @@
-"""NFL Player Availability (nfl-player-availability-v3): per player-week evidence, never a medical claim.
+"""NFL Player Availability (nfl-player-availability-v4): per player-week evidence, never a medical claim.
 
 Pure, deterministic derivation. Inputs are only already-persisted facts of one season:
 
@@ -21,7 +21,7 @@ from typing import Any, Iterable, Mapping
 from derived_data_lib.nfl_franchise_aliases import franchise_equal
 
 PRODUCT = "nfl-player-availability"
-PRODUCT_VERSION = "nfl-player-availability-v3"
+PRODUCT_VERSION = "nfl-player-availability-v4"
 SCHEMA_VERSION = 3
 
 # v3 (Issue #1612): nflverse participation (GSIS on-field plays per game) is independent positive evidence. Model parameters, versioned with
@@ -133,6 +133,26 @@ def _partitions(documents: Iterable[Mapping[str, Any]] | Mapping[int, Mapping[st
     return {int(document["Week"]): document for document in documents}
 
 
+def kicker_listed_as_punter(
+    rosters: Mapping[int, Mapping[str, Any]], player_stats: Mapping[int, Mapping[str, Any]],
+) -> frozenset[tuple[int, str]]:
+    """(week, CanonicalPlayerID) pairs whose roster lists P while the player stats of the same week name the player K.
+
+    v4 (Issue #2135): such a player is a kicker for the position cut. Same-week evidence only; no later or season fallback.
+    """
+    stat_k = {
+        (week, r["CanonicalPlayerID"])
+        for week, doc in _partitions(player_stats).items()
+        for r in doc.get("Records", []) if r.get("CanonicalPlayerID") and str(r.get("Position") or "").upper() == "K"
+    }
+    return frozenset(
+        (week, r["CanonicalPlayerID"])
+        for week, doc in _partitions(rosters).items()
+        for r in doc.get("Records", [])
+        if r.get("CanonicalPlayerID") and r.get("Position") == "P" and (week, r["CanonicalPlayerID"]) in stat_k
+    )
+
+
 def population_keys_sha256(keys: Iterable[tuple[int, str]]) -> str:
     """Stable fingerprint of the exact required player-week set, not source freshness."""
     payload = json.dumps(sorted(keys), ensure_ascii=False, separators=(",", ":"))
@@ -146,6 +166,7 @@ def expected_population_keys(
     rosters: Mapping[int, Mapping[str, Any]],
     schedule: Mapping[str, Any],
     healthy_positions: frozenset[str] | None = FANTASY_POSITIONS,
+    kickers: frozenset[tuple[int, str]] = frozenset(),
 ) -> set[tuple[int, str]]:
     """Independent source-side population oracle, without participation or finality.
 
@@ -168,14 +189,15 @@ def expected_population_keys(
         for r in (injuries or {}).get("ObservedPlayerWeeks", []) if r.get("CanonicalPlayerID")
     }
 
-    def eligible(row: Mapping[str, Any]) -> bool:
+    def eligible(row: Mapping[str, Any], key: tuple[int, str] | None = None) -> bool:
         status = row.get("Status")
+        position = "K" if key in kickers else row.get("Position")
         return status in RESERVE_STATUSES or (
-            status is not None and (healthy_positions is None or row.get("Position") in healthy_positions)
+            status is not None and (healthy_positions is None or position in healthy_positions)
         )
 
     expected: set[tuple[int, str]] = set()
-    for key in reports.keys() | {k for k, row in roster_rows.items() if eligible(row)}:
+    for key in reports.keys() | {k for k, row in roster_rows.items() if eligible(row, k)}:
         week, _ = key
         if week <= last_regular:
             expected.add(key)
@@ -196,7 +218,7 @@ def expected_population_keys(
         next_key = (week + 1, pid)
         team = _team(row.get("Team"), teams, season)
         if (
-            eligible(row) and row.get("Status") in BYE_CARRY_STATUSES
+            eligible(row, (week, pid)) and row.get("Status") in BYE_CARRY_STATUSES
             and row.get("GameType") == REGULAR_GAME_TYPE
             and week < last_regular and next_key not in roster_rows
             and next_key not in reports and team and (week + 1, team) not in scheduled
@@ -332,15 +354,20 @@ def derive_nfl_player_availability(
             roster_by_key[(week, player)] = row
             roster_status_available = roster_status_available or row.get("Status") is not None
 
+    kickers = kicker_listed_as_punter(rosters, player_stats)
+
+    def position_of(week: int, player: str, row: Mapping[str, Any]) -> Any:
+        return "K" if (week, player) in kickers else row.get("Position")
+
     keys = set(reports)
     healthy_weeks = 0
     for (week, player), row in roster_by_key.items():
         if row.get("Status") in RESERVE_STATUSES:
             keys.add((week, player))
-        elif row.get("Status") in ROSTER_WEEK_STATUSES and (healthy_positions is None or row.get("Position") in healthy_positions):
+        elif row.get("Status") in ROSTER_WEEK_STATUSES and (healthy_positions is None or position_of(week, player, row) in healthy_positions):
             keys.add((week, player))
             healthy_weeks += 1
-        elif row.get("Status") is not None and (healthy_positions is None or row.get("Position") in healthy_positions):
+        elif row.get("Status") is not None and (healthy_positions is None or position_of(week, player, row) in healthy_positions):
             keys.add((week, player))  # G2: other NFL roster status
     # G1: synthesized bye records. The team is the one of the last roster week before the bye (a team change around the bye keeps it).
     bye_source: dict[tuple[int, str], Mapping[str, Any]] = {}
@@ -348,7 +375,7 @@ def derive_nfl_player_availability(
         status = row.get("Status")
         if status not in BYE_CARRY_STATUSES or row.get("GameType") != REGULAR_GAME_TYPE or week + 1 > last_regular_week:
             continue
-        if status not in RESERVE_STATUSES and healthy_positions is not None and row.get("Position") not in healthy_positions:
+        if status not in RESERVE_STATUSES and healthy_positions is not None and position_of(week, player, row) not in healthy_positions:
             continue
         nxt = (week + 1, player)
         if nxt in roster_by_key or nxt in keys:
@@ -429,6 +456,7 @@ def derive_nfl_player_availability(
     # Validate against the source-side oracle before a materializer may publish.
     expected_keys = expected_population_keys(
         season, injuries=injuries, rosters=rosters, schedule=schedule, healthy_positions=healthy_positions,
+        kickers=kickers,
     )
     actual_keys = {(r["Week"], r["CanonicalPlayerID"]) for r in records}
     if actual_keys != expected_keys or len(actual_keys) != len(records):
