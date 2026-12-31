@@ -82,9 +82,20 @@ class KickerListedAsPunterTests(unittest.TestCase):
             stats={1: [stat]},
         )
         weeks = sorted(r["Week"] for r in doc["Records"] if r["CanonicalPlayerID"] == p)
-        # week 2 is the bye the kicker carries into; week 3 has no kicker stats, so the roster position P stays outside the cut
-        self.assertEqual(weeks, [1, 2])
+        # week 2 is the bye the kicker carries into; week 3 has no own stats and takes the position of the nearest
+        # week with game evidence (K in week 1, none after: one side suffices)
+        self.assertEqual(weeks, [1, 2, 3])
         self.assertFalse([r for r in doc["Records"] if r["CanonicalPlayerID"] == q])
+
+    def test_neighbor_contradiction_keeps_week_outside_the_cut(self):
+        p = player(4)
+        doc = build(
+            rosters={1: [roster(p, "AAA", position="P")], 2: [roster(p, "AAA", position="P")],
+                     3: [roster(p, "AAA", position="P")]},
+            stats={1: [{"CanonicalPlayerID": p, "Position": "K"}], 3: [{"CanonicalPlayerID": p, "Position": "P"}]},
+        )
+        weeks = sorted(r["Week"] for r in doc["Records"] if r["CanonicalPlayerID"] == p)
+        self.assertEqual(weeks, [1])  # week 2 sees K before and P after: contradiction, stays outside the cut
 
     def test_real_punter_stays_outside_the_cut(self):
         p = player(3)

@@ -1061,16 +1061,44 @@ class PlayerPerformanceProductTests(unittest.TestCase):
         positions, _ = week_positions(roster, stats, snaps, {}, [])
         self.assertEqual({"kicker": "K"}, positions)  # punters, defenders and ambiguous rows stay out
 
-    def test_bye_week_keeps_kicker_resolved_in_preceding_week(self):
-        from player_performance_sources import week_positions
-        def row(pid, pos):
-            return {"CanonicalPlayerID": pid, "Position": pos, "Team": "AAA"}
-        availability = {pid: {"Team": "AAA", "Participation": {"Evidence": "bye"}} for pid in ("kicker", "punter", "other")}
-        prior = [row("kicker", "P"), row("punter", "P"), row("other", "P")]
-        positions, _ = week_positions([], [], [], availability, prior, {"kicker": "K", "other": "QB"})
-        self.assertEqual({"kicker": "K"}, positions)  # only a K resolved in the preceding week; punters and conflicts stay out
-        positions, _ = week_positions([], [], [], availability, prior, None)
-        self.assertEqual({}, positions)
+    def test_neighbor_position_rule(self):
+        from derived_data_lib.nfl_player_availability import neighbor_position
+        self.assertEqual("K", neighbor_position(5, {3: {"K"}, 9: {"K"}}))  # both sides
+        self.assertEqual("K", neighbor_position(5, {9: {"K"}}))  # only the following week
+        self.assertEqual("K", neighbor_position(5, {3: {"K"}}))  # only the preceding week
+        self.assertEqual("K", neighbor_position(5, {1: {"QB"}, 2: {"K"}, 9: {"K"}, 12: {"RB"}}))  # nearest side wins
+        self.assertIsNone(neighbor_position(5, {3: {"K"}, 9: {"P"}}))  # contradiction
+        self.assertIsNone(neighbor_position(5, {3: {"K", "P"}}))  # ambiguous evidence
+        self.assertIsNone(neighbor_position(5, {}))  # no evidence
+
+    def test_listed_punter_follows_neighbor_weeks_also_in_non_bye_weeks(self):
+        from player_performance_sources import neighbor_kickers, punter_listed
+        def row(pid, pos, team="AAA"):
+            return {"CanonicalPlayerID": pid, "Position": pos, "Team": team}
+        # week 2 (non-bye roster P, no stats), week 3 bye without roster row; neighbors resolve K in weeks 1 and 4
+        listed = {2: punter_listed([row("k", "P"), row("p", "P")], {}),
+                  3: punter_listed([], {}, {"k": {"Team": "AAA", "Participation": {"Evidence": "bye"}}}, [row("k", "P")])}
+        self.assertEqual({"k", "p"}, listed[2])
+        self.assertEqual({"k"}, listed[3])
+        positions = {1: {"k": "K", "p": "P"}, 2: {}, 3: {}, 4: {"k": "K"}}
+        positions[1].pop("p")
+        found = neighbor_kickers(positions, listed)
+        self.assertEqual({2: {"k": "K"}, 3: {"k": "K"}}, found)  # the punter has no K evidence
+        # contradiction between the sides: unknown
+        self.assertEqual({}, neighbor_kickers({1: {"k": "K"}, 2: {}, 4: {"k": "QB"}}, {2: {"k"}}))
+
+    def test_availability_roster_p_without_stats_follows_neighbor_weeks(self):
+        from derived_data_lib.nfl_player_availability import kicker_listed_as_punter
+        def doc(*rows):
+            return {"Records": [{"CanonicalPlayerID": p, "Position": pos} for p, pos in rows]}
+        rosters = {w: doc(("k", "P"), ("x", "P")) for w in (1, 2, 3, 4)}
+        stats = {1: doc(("k", "K"), ("x", "K")), 3: doc(("x", "P")), 4: doc(("k", "K"))}
+        found = kicker_listed_as_punter(rosters, stats)
+        self.assertIn((1, "k"), found)  # same-week evidence
+        self.assertIn((2, "k"), found)  # no own stats, K before and after
+        self.assertIn((1, "x"), found)
+        self.assertNotIn((2, "x"), found)  # K before, P after: contradiction stays unknown
+        self.assertNotIn((3, "x"), found)  # own stats say P
 
     def test_unresolved_team_is_not_documented_nfl_absence(self):
         from derived_data_lib.player_performance_evidence import qualify_week

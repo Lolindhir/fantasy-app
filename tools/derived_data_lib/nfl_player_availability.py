@@ -133,24 +133,49 @@ def _partitions(documents: Iterable[Mapping[str, Any]] | Mapping[int, Mapping[st
     return {int(document["Week"]): document for document in documents}
 
 
+def neighbor_position(week: int, evidence: Mapping[int, Any]) -> Any:
+    """Position of a week without game evidence from the nearest evidence week before AND after it (same season).
+
+    Both sides equal: that position. Only one side has evidence: that side. Sides disagree, or a side holds
+    ambiguous evidence, or no side has evidence: None (unknown). Shared by Availability and PlayerPerformance.
+    """
+    sides = []
+    for seq in ([w for w in sorted(evidence) if w < week][::-1], [w for w in sorted(evidence) if w > week]):
+        side = next((evidence[w] for w in seq if evidence[w]), None)
+        sides.append(side)
+    found = [x for x in sides if x]
+    if not found or any(len(x) != 1 for x in found) or len({next(iter(x)) for x in found}) != 1:
+        return None
+    return next(iter(found[0]))
+
+
 def kicker_listed_as_punter(
     rosters: Mapping[int, Mapping[str, Any]], player_stats: Mapping[int, Mapping[str, Any]],
 ) -> frozenset[tuple[int, str]]:
-    """(week, CanonicalPlayerID) pairs whose roster lists P while the player stats of the same week name the player K.
+    """(week, CanonicalPlayerID) pairs whose roster lists P and who are kickers by game evidence.
 
-    v4 (Issue #2135): such a player is a kicker for the position cut. Same-week evidence only; no later or season fallback.
+    v4 (Issue #2135): the player stats of the same week name the player K. Content amendment inside v4: a roster-P week
+    without any stat row of the player takes the position of the nearest stat-evidence week before and after it in
+    the same season (neighbor_position); K on both sides, or on one side only, makes the player a kicker.
     """
-    stat_k = {
-        (week, r["CanonicalPlayerID"])
-        for week, doc in _partitions(player_stats).items()
-        for r in doc.get("Records", []) if r.get("CanonicalPlayerID") and str(r.get("Position") or "").upper() == "K"
-    }
-    return frozenset(
-        (week, r["CanonicalPlayerID"])
-        for week, doc in _partitions(rosters).items()
-        for r in doc.get("Records", [])
-        if r.get("CanonicalPlayerID") and r.get("Position") == "P" and (week, r["CanonicalPlayerID"]) in stat_k
-    )
+    stat_positions: dict[str, dict[int, set[str]]] = {}
+    for week, doc in _partitions(player_stats).items():
+        for r in doc.get("Records", []):
+            if r.get("CanonicalPlayerID") and r.get("Position"):
+                stat_positions.setdefault(r["CanonicalPlayerID"], {}).setdefault(week, set()).add(str(r["Position"]).upper())
+    result = set()
+    for week, doc in _partitions(rosters).items():
+        for r in doc.get("Records", []):
+            pid = r.get("CanonicalPlayerID")
+            if not pid or r.get("Position") != "P":
+                continue
+            evidence = stat_positions.get(pid, {})
+            if week in evidence:
+                if "K" in evidence[week]:
+                    result.add((week, pid))
+            elif neighbor_position(week, evidence) == "K":
+                result.add((week, pid))
+    return frozenset(result)
 
 
 def population_keys_sha256(keys: Iterable[tuple[int, str]]) -> str:
