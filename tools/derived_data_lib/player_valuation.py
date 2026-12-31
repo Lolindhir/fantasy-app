@@ -262,6 +262,11 @@ def build_snapshot(
             "Ranking": [],
             "Grading": [],
         }
+        marks_for = getattr(inputs_provider, "marks_for", None) if basis.identity_status == STATUS_RESOLVED else None
+        marks = marks_for(context, basis) if marks_for else []
+        if marks:
+            # additive, only present when a legacy value was kept for missing V2 evidence (ADR-125 PP4)
+            row["InputsFallback"] = marks
         if inputs is not None:
             result = salary_model.compute(
                 _season_input(salary_model, inputs["Current"]),

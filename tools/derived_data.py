@@ -204,13 +204,18 @@ def materialize_player_valuation(
             "SeasonInputs": provider.summary() if provider else "legacy",
         })
         if provider and provider.fallbacks:
-            names = provider.summary()["FallbacksWithEffect"]
-            line = f"player-valuation {season}: {len(names)} legacy fallback(s) with effect (V2 evidence missing): {', '.join(names)}"
-            print(f"::warning::{line}", file=sys.stderr)
+            report = provider.summary()
+            lines = []
+            if report["FallbacksWithEffect"]:
+                lines.append(f"player-valuation {season}: {len(report['FallbacksWithEffect'])} legacy fallback(s) with effect (V2 evidence missing): {', '.join(report['FallbacksWithEffect'])}")
+            if report["ProductUnavailableWithEffect"]:
+                lines.append(f"player-valuation {season}: {len(report['ProductUnavailableWithEffect'])} window(s) with product-unavailable (V2 shard missing, product backlog): {', '.join(report['ProductUnavailableWithEffect'])}")
             summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
-            if summary_path:
-                with open(summary_path, "a", encoding="utf-8") as handle:
-                    handle.write(f"- {line}\n")
+            for line in lines:
+                print(f"::warning::{line}", file=sys.stderr)
+                if summary_path:
+                    with open(summary_path, "a", encoding="utf-8") as handle:
+                        handle.write(f"- {line}\n")
     return summary
 
 
