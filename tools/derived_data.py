@@ -33,6 +33,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 from datetime import datetime, timezone
 import sys
 from pathlib import Path
@@ -142,7 +143,7 @@ def _product_inputs(repo_root: Path, derived_root: Path, league_id: str, source,
         catalogue = read_catalogue(derived_root, league_id)
         catalogue.profile(source.season)
     except (OSError, ValueError, KeyError) as error:
-        print(f"::warning::PlayerPerformance catalogue unavailable for {source.season}, legacy inputs: {error}")
+        print(f"::warning::PlayerPerformance catalogue unavailable for {source.season}, legacy inputs: {error}", file=sys.stderr)
         return None
     return ProductInputs(repo_root, league_id, source, catalogue, derived_root=derived_root)
 
@@ -203,7 +204,13 @@ def materialize_player_valuation(
             "SeasonInputs": provider.summary() if provider else "legacy",
         })
         if provider and provider.fallbacks:
-            print(f"::warning::player-valuation {season}: {len(provider.summary()['FallbacksWithEffect'])} legacy fallback(s) with effect (V2 evidence missing)")
+            names = provider.summary()["FallbacksWithEffect"]
+            line = f"player-valuation {season}: {len(names)} legacy fallback(s) with effect (V2 evidence missing): {', '.join(names)}"
+            print(f"::warning::{line}", file=sys.stderr)
+            summary_path = os.environ.get("GITHUB_STEP_SUMMARY")
+            if summary_path:
+                with open(summary_path, "a", encoding="utf-8") as handle:
+                    handle.write(f"- {line}\n")
     return summary
 
 
