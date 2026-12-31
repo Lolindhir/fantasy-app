@@ -265,7 +265,10 @@ def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, st
 
     def stat(season: int, cid: str, position: str | None, profile_season: int | None = None) -> _Stat:
         r = reader(season, season if profile_season is None else profile_season)
+        own = profile_season is None or profile_season == season
         if r is None:
+            if own:  # a season of its own profile must be covered; only a baseline outside the history depth is unavailable
+                raise DraftReviewError(f"PlayerPerformance window missing for season {season} under its own profile")
             return _Stat()
         if not position:
             return _Stat(unknown_points=1, availability_missing=1)
@@ -275,8 +278,10 @@ def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, st
             return _Stat(unknown_points=1, availability_missing=1)
         if facts.relevant_points is None or facts.fantasy_games is None or facts.season_window_games is None:
             return _Stat(unknown_points=1, availability_missing=1)
+        missing = int(facts.missing_points_weeks)
         return _Stat(points=Decimal(str(facts.relevant_points)), played=facts.fantasy_games, potential=facts.season_window_games,
-                     known_points=1, observed_seasons=1)
+                     known_points=max(r.through_week - missing, 0), unknown_points=missing,
+                     availability_missing=int(facts.unknown_fantasy_weeks), observed_seasons=1)
 
     def through_week(season: int, profile_season: int) -> int:
         r = reader(season, profile_season)

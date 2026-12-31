@@ -261,6 +261,20 @@ class DraftReviewV2PerformanceBasis(unittest.TestCase):
             with self.assertRaises(DraftReviewError):
                 _product_stat_provider(Path(tmp), "no-league")
 
+    def test_missing_window_aborts_for_own_profile_and_is_unavailable_outside_depth(self):
+        from types import SimpleNamespace
+        from unittest import mock
+        from derived_data_lib import draft_review as dr
+
+        profile = SimpleNamespace(settings_hash="h")
+        catalogue = SimpleNamespace(profile=lambda season: profile, windows=lambda p: {2024: 17})
+        with mock.patch("player_performance_profiles.read_catalogue", return_value=catalogue):
+            stat = dr._product_stat_provider(Path("unused"), "league")
+            with self.assertRaises(dr.DraftReviewError):
+                stat(2023, "cid", "RB")  # own profile season without window: broken product
+            self.assertEqual(dr._Stat(), stat(2023, "cid", "RB", 2024))  # baseline outside the history depth
+            self.assertEqual(0, stat.through_week(2023, 2024))
+
 
 class AppPublisher(unittest.TestCase):
     """tools/draft_review_app_publish.py renders the persisted product unchanged and only on a semantic difference."""
