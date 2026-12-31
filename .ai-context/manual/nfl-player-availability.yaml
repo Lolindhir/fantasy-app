@@ -4,7 +4,7 @@ trackingIssue: 1590
 v2TrackingIssue: 1610
 architectureDecision: ADR-092
 purpose: >
-  Global, league-independent Shared Derived product NFL Player Availability (nfl-player-availability-v3, v2 or v1 until the next regeneration): per player and week the
+  Global, league-independent Shared Derived product NFL Player Availability (nfl-player-availability-v4, v3, v2 or v1 until the next regeneration): per player and week the
   separate evidence for an observed injury report, the NFL roster status, participation and the game/bye situation, plus a documented
   derived State. It is the availability layer for the player-detail injury history and for Fantasy Injury Impact (Issue #1584).
   It makes no medical, onset, return-date, games-missed, probability or pre-kickoff claim.
@@ -173,7 +173,7 @@ quality:
 dependencyInvalidation:
   dependsOn: nfl-injuries-v1 product, weekly rosters, snap counts, player stats, schedule, game finality, the product version.
   recompute: every run rebuilds all seasons from persisted inputs and writes a season file only on a byte difference (semantic no-op, no timestamps).
-  versioning: ProductVersion nfl-player-availability-v3 (SchemaVersion 3; v2 and v1 files stay readable until the writer regenerates them, Monday full run or the next injury run). A rule change is a new ProductVersion and a regenerated product.
+  versioning: ProductVersion nfl-player-availability-v4 (SchemaVersion 3; v4 counts a roster P as K for the position cut in a week in which the player stats of the same week name the player K, Issue #2135; v3, v2 and v1 files stay readable until the writer regenerates them, Monday full run or the next injury run). A rule change is a new ProductVersion and a regenerated product.
 
 publication:
   writer: >

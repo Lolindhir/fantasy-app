@@ -68,7 +68,7 @@ calculation:
   evidence:
     - Canonical scoring owner tools/players_league_scoring.py and historical_fantasy_scoring.score_record.
     - Canonical weekly player-stats, snaps, special-teams-fumble-events, weekly rosters, NFL schedule and week finality.
-    - Existing nfl-player-availability-v3 with population witness; no new participation owner.
+    - Existing nfl-player-availability-v4 with population witness; no new participation owner. TRANSITION (Issue #2135) - the PlayerPerformance and Injury-History readers also accept v3 until the writer has regenerated every season with v4; a follow-up PR removes v3 (TRANSITION_READABLE_VERSIONS).
   metrics:
     - Raw total points and fantasy-qualified points are separate; NFL played, fantasy-relevant and roster-opportunity games are separate.
     - Non-K fantasy games require offense snaps or nonzero league-scored points; K requires kick attempts.
