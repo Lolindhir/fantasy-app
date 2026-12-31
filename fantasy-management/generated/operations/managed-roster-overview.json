@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-overview",
   "generated_at": "2026-12-30T04:22:48.523974Z",
-  "input_fingerprint": "cf2507ba86bf12088ef612d39ef0bb662fcec33978713f29e05882cf23d16d0d",
+  "input_fingerprint": "8e9a92fa383ada971c28ad7cbe2d926b6c46acaf9cec59ffeb0b1dab624697fd",
   "sources": [
     {
       "id": "league_teams_product",
@@ -17,7 +17,7 @@
     {
       "id": "managed_roster_signals",
       "path": "fantasy-management/generated/operations/managed-roster-signals.json",
-      "content_sha256": "a1d848ac0aa5a9fa15f69586f5e9b4743740ef48873ec4a0bb2424daa8782db7"
+      "content_sha256": "a4d4c81ba83936821be5ded5187b60264d19b55436763f6b0c653e976d1ce39a"
     },
     {
       "id": "roster_evaluation_state",
@@ -643,7 +643,7 @@
         "review_status": "seeded_manual"
       },
       "app_data": {
-        "status": "Active",
+        "status": "Inactive",
         "age": 27.3,
         "years_experience": 2,
         "salary": 7308939,
@@ -653,8 +653,8 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
-        "description": "Shoulder - AC Joint",
+        "designation": "IR",
+        "description": "Sprain",
         "reported_date": null,
         "return_date": null,
         "external_verification_priority": "high",
@@ -840,13 +840,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Out",
-        "description": "Sprain",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -1531,13 +1531,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Knee",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."

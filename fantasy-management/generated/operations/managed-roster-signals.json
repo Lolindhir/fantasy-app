@@ -2,7 +2,7 @@
   "schema_version": 1,
   "dataset_id": "managed-roster-signals",
   "generated_at": "2026-12-30T04:22:48.523974Z",
-  "input_fingerprint": "defbea5bb22b93c440919b6f89d93553918523199b7d28dc16b8bb7d5351eb02",
+  "input_fingerprint": "5796963ec54e250dd2ce706ab6f9a8313a9aa0d01b6e334e6bc51a510bc356d0",
   "managed_team": {
     "team_id": 1,
     "name": "Mighty Giants",
@@ -31,19 +31,19 @@
     {
       "id": "league_player_population_product",
       "path": "data-derived/league-player-population/nfl-reise/2026.json",
-      "content_sha256": "bc3e8ca5f0d41e726dd09334504931e5a7a128f7f99bc2c83e87beef54696176",
+      "content_sha256": "34967ec5aace2cccb27fc9542dc044a167f8d5ae9c4721aeb21ead03fa8f0b62",
       "source_timestamp": null
     },
     {
       "id": "canonical_player_identities",
       "path": "data-canonical/nfl/identities/players.json",
-      "content_sha256": "4b7c9b9dea014d1d2fbe34b13a2f2b37ce7f4ffa583da511dd6dc4f571db97d7",
+      "content_sha256": "7a9a9cada109ffc1075d9f8b93a2fa9d32d4f2c40f68681ec07982399591948a",
       "source_timestamp": null
     },
     {
       "id": "canonical_sleeper_players",
       "path": "data-canonical/nfl/platform/sleeper/players.json",
-      "content_sha256": "960ec35603c215ffc29187a71edd6aaa220e8dab3abb0d902be0ced7358d10fb",
+      "content_sha256": "91c341b4e5baa23d57fd11fba986d5382ae48e204823c64f3b4591bc31a4084c",
       "source_timestamp": null
     },
     {
@@ -1269,13 +1269,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "no_current_injury_signal",
-        "is_injured": false,
-        "designation": null,
-        "description": null,
+        "coverage_status": "current_injury_signal",
+        "is_injured": true,
+        "designation": "Questionable",
+        "description": "Knee",
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "routine",
+        "external_verification_priority": "high",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -1433,9 +1433,10 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "routine",
+        "injury_priority": "high",
         "role_opportunity_priority": "routine",
         "reasons": [
+          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -2216,13 +2217,13 @@
         "is_free_agent": false
       },
       "injury": {
-        "coverage_status": "current_injury_signal",
-        "is_injured": true,
-        "designation": "Out",
-        "description": "Sprain",
+        "coverage_status": "no_current_injury_signal",
+        "is_injured": false,
+        "designation": null,
+        "description": null,
         "reported_date": null,
         "return_date": null,
-        "external_verification_priority": "high",
+        "external_verification_priority": "routine",
         "limitations": [
           "A missing structured signal is not proof of full health.",
           "Descriptions and designations are secondary-source inputs and require external verification when decision-relevant."
@@ -2380,10 +2381,9 @@
         "format_gap": null
       },
       "external_research": {
-        "injury_priority": "high",
+        "injury_priority": "routine",
         "role_opportunity_priority": "routine",
         "reasons": [
-          "current_structured_injury_signal_requires_verification",
           "role_opportunity_requires_qualitative_context"
         ]
       }
@@ -5806,7 +5806,7 @@
       ],
       "is_starter": false,
       "app_data": {
-        "status": "Active",
+        "status": "Inactive",
         "age": 27.3,
         "years_experience": 2,
         "salary": 7308939,
@@ -5816,8 +5816,8 @@
       "injury": {
         "coverage_status": "current_injury_signal",
         "is_injured": true,
-        "designation": "Out",
-        "description": "Shoulder - AC Joint",
+        "designation": "IR",
+        "description": "Sprain",
         "reported_date": null,
         "return_date": null,
         "external_verification_priority": "high",
