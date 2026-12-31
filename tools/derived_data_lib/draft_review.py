@@ -248,19 +248,28 @@ def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, st
         catalogue = read_catalogue(root, league_id)
     except (OSError, ValueError, KeyError) as error:
         raise DraftReviewError(f"PlayerPerformance catalogue unusable for {league_id}: {error}") from error
-    readers: dict[int, Reader] = {}
+    readers: dict[tuple[int, int], Reader | None] = {}
 
-    def reader(season: int) -> Reader:
-        if season not in readers:
+    def reader(season: int, profile_season: int) -> Reader | None:
+        """Reader of an NFL season under the profile of ``profile_season``; None when its windows do not cover the season."""
+        key = (profile_season, season)
+        if key not in readers:
             try:
-                profile = catalogue.profile(season)
-                readers[season] = Reader(root, Identity(league_id, profile.settings_hash, season), catalogue.windows(profile)[season])
+                profile = catalogue.profile(profile_season)
+                windows = catalogue.windows(profile)
+                readers[key] = (Reader(root, Identity(league_id, profile.settings_hash, season), windows[season])
+                                if season in windows else None)
             except (OSError, ValueError, KeyError) as error:
                 raise DraftReviewError(f"PlayerPerformance product unusable for season {season}: {error}") from error
-        return readers[season]
+        return readers[key]
 
-    def stat(season: int, cid: str, position: str | None) -> _Stat:
-        r = reader(season)
+    def stat(season: int, cid: str, position: str | None, profile_season: int | None = None) -> _Stat:
+        r = reader(season, season if profile_season is None else profile_season)
+        own = profile_season is None or profile_season == season
+        if r is None:
+            if own:  # a season of its own profile must be covered; only a baseline outside the history depth is unavailable
+                raise DraftReviewError(f"PlayerPerformance window missing for season {season} under its own profile")
+            return _Stat()
         if not position:
             return _Stat(unknown_points=1, availability_missing=1)
         try:
@@ -269,9 +278,16 @@ def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, st
             return _Stat(unknown_points=1, availability_missing=1)
         if facts.relevant_points is None or facts.fantasy_games is None or facts.season_window_games is None:
             return _Stat(unknown_points=1, availability_missing=1)
+        missing = int(facts.missing_points_weeks)
         return _Stat(points=Decimal(str(facts.relevant_points)), played=facts.fantasy_games, potential=facts.season_window_games,
-                     known_points=1, observed_seasons=1)
+                     known_points=max(r.through_week - missing, 0), unknown_points=missing,
+                     availability_missing=int(facts.unknown_fantasy_weeks), observed_seasons=1)
 
+    def through_week(season: int, profile_season: int) -> int:
+        r = reader(season, profile_season)
+        return 0 if r is None else r.through_week
+
+    stat.through_week = through_week  # type: ignore[attr-defined]
     return stat
 
 
@@ -379,11 +395,12 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *
                     byes=byes, scored_weeks=scored, lookup=lookup)
     from .draft_analytics_sources import resolve_analytics
 
-    if include_analytics:
-        inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
-                                             last_weeks, scored_by_season, availability, byes, points)
     if getattr(model, "PARAMS", {}).get("PerformanceBasis") == "player-performance-v2":
         inputs.performance_stat = _product_stat_provider(root, league_id)
+    if include_analytics:
+        inputs.analytics = resolve_analytics(repo_root, metadata, drafts, refs, infos, scoring_settings, settings_hash,
+                                             last_weeks, scored_by_season, availability, byes, points,
+                                             performance_stat=inputs.performance_stat)
     result = compute(inputs, model)
     analytics = {}
     if include_analytics:
