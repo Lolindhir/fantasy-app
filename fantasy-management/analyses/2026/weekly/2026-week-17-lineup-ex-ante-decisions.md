@@ -175,3 +175,11 @@ Robert bestätigt im Thread, dass seine aktuelle Sleeper-Aufstellung seine Bauch
 **Unverändert:** Love (höher projiziert, volle Rückkehrrolle erwartet) und Sanders. Daniels hatte außer dem Verletzungsspiel W13 nur einmal unter 13 Punkte und wirkt konstanter, trifft aber auf das deutlich schwerere Matchup; Sanders hat nur fünf volle Starts. Mit Warren stehen drei Starter im Spiel IND@CLE (gemeinsames Risiko, bewusst akzeptiert).
 
 **Aufstellung:** QB Mahomes, Sanders; RB Brown, Walker; WR McMillan, Nabers; TE McBride, Fannin; FLEX Pickens, Warren, Love, Bryant; K Fairbairn. AutoSubs: Brown → Hall (Fr 02:15), Mahomes → Daniels (Sa 22:30), McBride → Loveland (So 22:05). Empfehlung des Assistenten, noch keine bestätigte Entscheidung oder Sleeper-Ausführung.
+
+## 11. Zwischenstand Robert, 31.12.2026 16:10 MEZ
+
+**Robert:** bevorzugt Warren vor Meyers, sofern Warrens Matchup gute Optionen bietet; endgültige Entscheidung bis Samstag offen (Meyers-Lock 22:30 MEZ). Speicherung und Merge nach `main` freigegeben. In Sleeper steht weiterhin Meyers, keine Ausführung bestätigt.
+
+**Matchup-Prüfung Warren @ CLE:** neutral, nicht besonders leicht. CLE lässt TEs 13,2 PPR-Punkte je Spiel zu (Platz 15 der meisten, Ligaschnitt 13,1), seit W11 nur 10,8 (Platz 22; Schnitt 12,1); eigene Näherungsrechnung aus `data-canonical/nfl/player-stats`. [ESPN](https://www.espn.com/fantasy/football/story/_/id/50919810/facts-feelings-fantasy-advice-week-17) (Suchauszug, nicht im Volltext geprüft) ordnet das Matchup ebenfalls neutral ein. Zum Vergleich WAS gegen WR: 34,1 je Spiel (Platz 11, Schnitt 31,8). Das Matchup spricht also eher für Meyers, die Rolle für Warren: rund 30 % Target Share in den letzten vier Spielen mit Richardson, [NFL.com](https://www.nfl.com/news/nfl-fantasy-2026-start-em-sit-em-tight-ends-for-week-17) „Start of the Week“ (Suchauszug). Status von LB Schwesinger (CLE) in Quellen widersprüchlich, offen.
+
+**Vorläufiges Ergebnis:** Warren knapp vor Meyers wegen Volumen und Stabilitätsziel. **Samstag vor 22:30 prüfen:** Parker Washington (Ausfall spricht für Meyers), Injury-Status Warren und Richardson, McBride.
