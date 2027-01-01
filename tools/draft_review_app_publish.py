@@ -58,7 +58,9 @@ def starter_tiers(pick: dict) -> list[dict]:
 def starter_par(pick: dict) -> list[dict]:
     """Starter PAR per season (WP2b.3); the market comparison stays in the product only."""
     return [{"Season": window["Season"], "Status": window["Annual"]["Status"], "ComparedWeeks": window["Annual"]["ComparedWeeks"],
-             "StarterPAR": window["Annual"]["StarterPAR"], "CumulativeStarterPAR": window["Cumulative"]["StarterPAR"]}
+             "StarterPAR": window["Annual"]["StarterPAR"], "StarterPARPerWeek": window["Annual"]["StarterPARPerWeek"],
+             "CumulativeStarterPAR": window["Cumulative"]["StarterPAR"], "CumulativeStarterPARPerWeek": window["Cumulative"]["StarterPARPerWeek"],
+             "CumulativeComparedWeeks": window["Cumulative"]["ComparedWeeks"], "CumulativeStatus": window["Cumulative"]["Status"]}
             for window in (pick.get("Replacement") or {}).get("Seasons") or []]
 
 
