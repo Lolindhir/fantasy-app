@@ -18,6 +18,7 @@ from ci_tier import deep_only  # noqa: E402
 from data_roots import league_source_dir  # noqa: E402
 from derived_data_lib import draft_replacement as dr  # noqa: E402
 from derived_data_lib import draft_replacement_sources as sources  # noqa: E402
+from derived_data_lib.player_performance_product import _proven_absent  # noqa: E402
 from derived_data_lib.models.registry import get_model  # noqa: E402
 from weekly_lineup_optimizer import ScoredPlayer, StartingSlot, maximize_lineup  # noqa: E402
 
@@ -173,6 +174,17 @@ class SourceFailClosed(unittest.TestCase):
             self.assertEqual(("unknown", {"draft-timing": 1}), (timing["Status"], timing["UnknownReasons"]))
             identity = source.pick(None, [2030], 2030, preseason=True)["Seasons"][0]["Annual"]
             self.assertEqual({"identity-unresolved": 1}, identity["UnknownReasons"])
+
+    def test_season_without_rows_stays_unknown_even_if_every_week_is_proven_absent(self):
+        proof = {"ExcludedIDs": [], "UnresolvedPfrTokens": []}
+        self.assertTrue(_proven_absent("cid", proof, {}))
+        with tempfile.TemporaryDirectory() as tmp:
+            source = self.build(Path(tmp), 2, 2)
+            source.reader(2030, 2030).absence[1] = proof
+            season = source.pick("cid", [2030], 2030, preseason=True)["Seasons"][0]["Annual"]
+            self.assertEqual(("unknown", {"no-evidence": 1}), (season["Status"], season["UnknownReasons"]))
+            self.assertIsNone(season["Points"])
+            self.assertIsNone(season["StarterPAR"])
 
 
 class RealWeekPruning(unittest.TestCase):
