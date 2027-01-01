@@ -4,7 +4,11 @@
 </p>
 <p class="review-note">Starter PAR (Points Above Replacement) measures points above or below the weekly league-wide starter replacement level, including FLEX. It uses actual results, not projections or free-agent availability. A dash indicates missing data.</p>
 @if (hasProvisionalPar) {
-  <p class="review-note">Results include the current season@if (asOf?.ThroughWeek; as cutoff) { through week {{ cutoff.Week }}, {{ cutoff.Season }} }.</p>
+  @if (asOf?.ThroughWeek; as cutoff) {
+    <p class="review-note">Results include the current season through week {{ cutoff.Week }}, {{ cutoff.Season }}.</p>
+  } @else {
+    <p class="review-note">Results include the current season.</p>
+  }
 }
 @if (hasEarly) {
   <p class="early-note"><mat-icon aria-hidden="true">info</mat-icon> Early results: the first season of this draft is not complete yet.</p>
