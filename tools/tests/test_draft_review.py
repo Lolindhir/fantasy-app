@@ -308,8 +308,9 @@ class AppPublisher(unittest.TestCase):
         annual = {"Season": 2030, "Total": 1.0, "StarterReference": {"Position": "RB", "Tier": "elite", "Provisional": False}}
         pick = {key: f"{key}-value" for key in publisher.PICK_FIELDS}
         pick["Analytics"] = {"PreDraft": {"Years": []}, "PostDraft": [{"Annual": annual}, {"Annual": {"Season": 2031}}]}
-        facts = {"Status": "complete", "ComparedWeeks": 3, "StarterPAR": 1.5, "MarketPAR": -2.0, "MarketReplacementPoints": 4.0}
-        pick["Replacement"] = {"Seasons": [{"Season": 2030, "Annual": facts, "Cumulative": facts}]}
+        facts = {"Status": "complete", "ComparedWeeks": 3, "StarterPAR": 1.5, "StarterPARPerWeek": 0.5, "MarketPAR": -2.0, "MarketReplacementPoints": 4.0}
+        cumulative = {**facts, "Status": "unknown", "ComparedWeeks": 7, "StarterPAR": None, "StarterPARPerWeek": None}
+        pick["Replacement"] = {"Seasons": [{"Season": 2030, "Annual": facts, "Cumulative": cumulative}]}
         group = {"DraftType": "Rookie", "DraftKey": "d", "Position": None, "Round": None, "OverallPick": None, "Window": "Annual",
                  "YearSinceDraft": 1, "Metrics": {"Total": {}}, "StarterHits": {"HitCount": 1}}
         product = {"SchemaVersion": 1, "Drafts": [{"DraftKey": "d", "Profile": {}, "Analytics": {}, "Picks": [pick]}],
@@ -329,7 +330,8 @@ class AppPublisher(unittest.TestCase):
         self.assertEqual(shaped["Review"], "Review-value")
         self.assertEqual(shaped["StarterTiers"], [{"Season": 2030, "Tier": "elite", "Provisional": False}])
         self.assertEqual(shaped["StarterPAR"], [{"Season": 2030, "Status": "complete", "ComparedWeeks": 3, "StarterPAR": 1.5,
-                                                 "CumulativeStarterPAR": 1.5}])
+                                                 "StarterPARPerWeek": 0.5, "CumulativeStarterPAR": None, "CumulativeStarterPARPerWeek": None,
+                                                 "CumulativeComparedWeeks": 7, "CumulativeStatus": "unknown"}])
         self.assertNotIn("Market", str(document))
         self.assertNotIn("Replacement", shaped)
         self.assertEqual([(row["Position"], row["Round"]) for row in document["HitRates"]], [(None, None), ("RB", None)])

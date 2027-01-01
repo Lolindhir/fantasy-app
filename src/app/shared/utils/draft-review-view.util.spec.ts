@@ -39,6 +39,50 @@ describe('draft review view util', () => {
     expect(row.tradedTransactionId).toBe('t1');
   });
 
+  it('uses the latest cumulative evidence without falling back and keeps annual values distinct', () => {
+    const row = buildDraftReviewRow({ ...pick({ State: 'small-group' }), StarterPAR: [
+      { Season: 2032, Status: 'provisional', ComparedWeeks: 5, StarterPAR: 0, StarterPARPerWeek: 0,
+        CumulativeStatus: 'unknown', CumulativeComparedWeeks: 10, CumulativeStarterPAR: null, CumulativeStarterPARPerWeek: null },
+      { Season: 2030, Status: 'complete', ComparedWeeks: 5, StarterPAR: -2, StarterPARPerWeek: -0.4,
+        CumulativeStatus: 'complete', CumulativeComparedWeeks: 5, CumulativeStarterPAR: -2, CumulativeStarterPARPerWeek: -0.4 }
+    ] });
+    expect(row.note).toBe('Group too small to rate');
+    expect(row.par.total.text).toBe('–');
+    expect(row.par.status).toBe('Incomplete historical data');
+    expect(row.par.weeks).toBe(10);
+    expect(row.parYears.map(y => y.season)).toEqual([2030, 2032]);
+    expect(row.parYears[0].total.text).toBe('-2.0');
+    expect(row.parYears[1].total.text).toBe('0.0');
+    expect(row.parYears[1].provisional).toBeTrue();
+  });
+
+  it('formats positive provisional values and tolerates missing optional fields', () => {
+    const blank = buildDraftReviewRow(pick());
+    expect(blank.par.total.text).toBe('–');
+    const row = buildDraftReviewRow({ ...pick({ State: 'no-games-yet' }), StarterPAR: [
+      { Season: 2031, Status: 'complete', ComparedWeeks: 4, StarterPAR: 1.2,
+        CumulativeStatus: 'provisional', CumulativeComparedWeeks: 6, CumulativeStarterPAR: 2, CumulativeStarterPARPerWeek: 0.33 }
+    ] });
+    expect(row.par.total.text).toBe('+2.0');
+    expect(row.par.perWeek.text).toBe('+0.33');
+    expect(row.par.provisional).toBeTrue();
+    expect(row.parYears[0].perWeek.text).toBe('–');
+  });
+
+  it('hides annual numeric values when the annual evidence status is absent', () => {
+    const base = { Season: 2030, Status: null, ComparedWeeks: 5, StarterPAR: 12, StarterPARPerWeek: 2.4,
+      CumulativeStarterPAR: null };
+    const missingStatus = { ...base, Season: 2031 };
+    delete (missingStatus as { Status?: unknown }).Status;
+    const row = buildDraftReviewRow({ ...pick(), StarterPAR: [base, missingStatus] });
+    for (const year of row.parYears) {
+      expect(year.total.text).toBe('–');
+      expect(year.perWeek.text).toBe('–');
+      expect(year.status).toBe('No data');
+      expect(year.weeks).toBe(5);
+    }
+  });
+
   function draft(picks: DraftReviewPick[]): DraftReviewDraft {
     return {
       DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'InProgress', Picks: picks

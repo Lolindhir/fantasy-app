@@ -3,7 +3,7 @@ import { Component, Input, OnChanges } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 
-import type { DraftReviewDraft } from '../../../../../../core/models/draft-review.models';
+import type { DraftReviewDraft, DraftReviewReadModel } from '../../../../../../core/models/draft-review.models';
 import { TeamLinkDirective } from '../../../../../../shared/directives/team-link.directive';
 import { DraftPickPlayerCardComponent } from '../../../../../../shared/components/draft-pick-player-card/draft-pick-player-card';
 import { indexDraftReviewRows, type DraftReviewRow } from '../../../../../../shared/utils/draft-review-view.util';
@@ -25,6 +25,7 @@ interface ReviewListItem {
 export class CurrentDraftReviewViewComponent implements OnChanges {
   @Input({ required: true }) draftVm!: DraftViewModel;
   @Input({ required: true }) review!: DraftReviewDraft;
+  @Input() asOf: DraftReviewReadModel['AsOf'] = null;
 
   items: ReviewListItem[] = [];
   private readonly openKeys = new Set<string>();

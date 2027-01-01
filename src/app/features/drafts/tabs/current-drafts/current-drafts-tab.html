@@ -59,7 +59,7 @@
           } @else if (getActiveView(draftVm.draft.DraftKey) === 'teams') {
             <app-current-draft-team-view [draftVm]="draftVm" />
           } @else if (getActiveView(draftVm.draft.DraftKey) === 'review' && reviewFor(draftVm.draft.DraftKey); as review) {
-            <app-current-draft-review-view [draftVm]="draftVm" [review]="review" />
+            <app-current-draft-review-view [draftVm]="draftVm" [review]="review" [asOf]="asOf" />
           } @else if (getActiveView(draftVm.draft.DraftKey) === 'profile' && reviewFor(draftVm.draft.DraftKey); as review) {
             <app-current-draft-profile-view [review]="review" />
           } @else if (getActiveView(draftVm.draft.DraftKey) === 'hitRates' && reviewFor(draftVm.draft.DraftKey); as review) {

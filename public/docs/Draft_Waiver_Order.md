@@ -100,6 +100,12 @@ Ein ausgewogenes, leicht verständliches System ohne strategische Exploits.
 
 ---
 
+## 📊 Draft-Auswertung
+
+Starter PAR (Points Above Replacement) vergleicht die tatsächlich erzielten Fantasy-Punkte eines gedrafteten Spielers mit dem wöchentlichen Ersatzniveau der bestmöglichen ligaweiten Aufstellung. Dabei werden auch die FLEX-Plätze berücksichtigt. Positive Werte stehen für eine Leistung über dem Ersatzniveau, negative Werte für eine Leistung darunter. Der Wochenwert berücksichtigt auch belegte Wochen ohne Einsatz, während Bye Weeks ausgenommen werden. Fehlende Daten werden nicht als null Punkte gewertet. Die Kennzahl beschreibt rückblickend die sportliche Leistung unabhängig vom Fantasy-Team. Sie bewertet weder die Qualität der damaligen Entscheidung noch den Gehaltswert des Spielers oder seine Verfügbarkeit auf dem Free-Agent-Markt.
+
+---
+
 ## 🧩 Gesamtlogik
 
 Die drei Systeme greifen bewusst ineinander:

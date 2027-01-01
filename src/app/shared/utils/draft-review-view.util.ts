@@ -9,6 +9,8 @@ import type {
 
 /** Presentation mapping of the persisted draft review. No marks, ranks or points are computed here. */
 export interface DraftReviewRow {
+  par: ParDisplay;
+  parYears: ParYearDisplay[];
   pickKey: string;
   mark: DraftReviewMark;
   /** Chip text; null when the pick carries no mark. */
@@ -36,6 +38,18 @@ export interface DraftReviewRow {
   tiers: DraftTierEntry[];
   /** Latest finished season, only when it was a hit or elite season. */
   tierChip: DraftTierEntry | null;
+}
+
+export interface ParValue { text: string; tone: 'positive' | 'negative' | 'neutral' | 'unknown'; }
+export interface ParDisplay { total: ParValue; perWeek: ParValue; weeks: number | null; provisional: boolean; status: string; }
+export interface ParYearDisplay extends ParDisplay { season: number; }
+
+function parValue(value: number | null | undefined, digits: number): ParValue {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return { text: '–', tone: 'unknown' };
+  const formatted = value.toLocaleString('en-US', { minimumFractionDigits: digits, maximumFractionDigits: digits });
+  const rounded = Number(value.toFixed(digits));
+  return { text: rounded === 0 ? (0).toFixed(digits) : (value > 0 ? '+' : '') + formatted,
+    tone: rounded === 0 ? 'neutral' : value > 0 ? 'positive' : 'negative' };
 }
 
 export interface DraftTierEntry {
@@ -97,10 +111,27 @@ export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
   const review = pick.Review;
   const points = review.Points;
   const marked = review.State === 'marked';
+  const windows = [...(pick.StarterPAR ?? [])].sort((a, b) => a.Season - b.Season);
+  const latest = windows[windows.length - 1];
+  const par: ParDisplay = {
+    total: parValue(latest?.CumulativeStatus !== 'complete' && latest?.CumulativeStatus !== 'provisional' ? null : latest?.CumulativeStarterPAR, 1),
+    perWeek: parValue(latest?.CumulativeStatus !== 'complete' && latest?.CumulativeStatus !== 'provisional' ? null : latest?.CumulativeStarterPARPerWeek, 2),
+    weeks: latest?.CumulativeComparedWeeks ?? null,
+    provisional: latest?.CumulativeStatus === 'provisional',
+    status: !latest ? 'No data' : latest.CumulativeStatus === 'unknown' ? 'Incomplete historical data' : latest.CumulativeStatus === 'provisional' ? 'In progress' : latest.CumulativeStatus === 'complete' ? 'Complete' : 'No data'
+  };
+  const parYears: ParYearDisplay[] = windows.map(w => ({
+    season: w.Season, total: parValue(w.Status !== 'complete' && w.Status !== 'provisional' ? null : w.StarterPAR, 1),
+    perWeek: parValue(w.Status !== 'complete' && w.Status !== 'provisional' ? null : w.StarterPARPerWeek, 2),
+    weeks: w.ComparedWeeks ?? null, provisional: w.Status === 'provisional',
+    status: w.Status === 'unknown' ? 'Incomplete historical data' : w.Status === 'provisional' ? 'In progress' : w.Status === 'complete' ? 'Complete' : 'No data'
+  }));
   const gamesText = points && points.GamesPlayed != null && points.PotentialGames != null
     ? `${points.GamesPlayed} of ${points.PotentialGames} games`
     : null;
   return {
+    par,
+    parYears,
     pickKey: pick.PickKey,
     mark: marked ? review.Mark : null,
     markLabel: markText(review.Mark, review.State),

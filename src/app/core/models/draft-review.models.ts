@@ -71,6 +71,19 @@ export interface DraftReviewHitRate {
   };
 }
 
+export type StarterParStatus = 'complete' | 'provisional' | 'unknown';
+export interface DraftStarterPar {
+  Season: number;
+  Status: StarterParStatus | null;
+  ComparedWeeks: number | null;
+  StarterPAR: number | null;
+  StarterPARPerWeek?: number | null;
+  CumulativeStarterPAR: number | null;
+  CumulativeStarterPARPerWeek?: number | null;
+  CumulativeComparedWeeks?: number | null;
+  CumulativeStatus?: StarterParStatus | null;
+}
+
 export interface DraftReviewPick {
   PickKey: string;
   OverallPick: number;
@@ -83,6 +96,7 @@ export interface DraftReviewPick {
   Review: DraftReviewPickReview;
   ForDraftingTeam: DraftReviewDraftingTeam;
   StarterTiers?: DraftReviewStarterTier[];
+  StarterPAR?: DraftStarterPar[];
 }
 
 export interface DraftReviewDraft {
@@ -97,6 +111,7 @@ export interface DraftReviewReadModel {
   SchemaVersion: number;
   Product: string;
   CanonicalLeagueID: string;
+  AsOf?: { LeagueScoredWeek?: Record<string, number> | null; ThroughWeek?: { Season?: number | string; Week?: number } | null } | null;
   Drafts: DraftReviewDraft[];
   HitRates?: DraftReviewHitRate[];
 }
