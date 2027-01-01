@@ -50,7 +50,7 @@ KNOWN_MODEL_IDS: dict[str, frozenset[str]] = {
     "PlayoffOdds": frozenset({"playoff-odds-v1", "playoff-odds-v2", "playoff-odds-v3", "playoff-odds-v4"}),
     "InjuryImpact": frozenset({"injury-impact-v1"}),
     "TradeReview": frozenset({"trade-review-v1"}),
-    "DraftReview": frozenset({"draft-review-v1", "draft-review-v2"}),
+    "DraftReview": frozenset({"draft-review-v1", "draft-review-v2", "draft-review-v3"}),
     "LeagueFormats": frozenset({"league-formats-v1"}),
     "PlayoffReplay": frozenset({"playoff-replay-v1"}),
     "PlayerContribution": frozenset({"player-contribution-v1"}),

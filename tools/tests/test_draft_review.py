@@ -308,6 +308,8 @@ class AppPublisher(unittest.TestCase):
         annual = {"Season": 2030, "Total": 1.0, "StarterReference": {"Position": "RB", "Tier": "elite", "Provisional": False}}
         pick = {key: f"{key}-value" for key in publisher.PICK_FIELDS}
         pick["Analytics"] = {"PreDraft": {"Years": []}, "PostDraft": [{"Annual": annual}, {"Annual": {"Season": 2031}}]}
+        facts = {"Status": "complete", "ComparedWeeks": 3, "StarterPAR": 1.5, "MarketPAR": -2.0, "MarketReplacementPoints": 4.0}
+        pick["Replacement"] = {"Seasons": [{"Season": 2030, "Annual": facts, "Cumulative": facts}]}
         group = {"DraftType": "Rookie", "DraftKey": "d", "Position": None, "Round": None, "OverallPick": None, "Window": "Annual",
                  "YearSinceDraft": 1, "Metrics": {"Total": {}}, "StarterHits": {"HitCount": 1}}
         product = {"SchemaVersion": 1, "Drafts": [{"DraftKey": "d", "Profile": {}, "Analytics": {}, "Picks": [pick]}],
@@ -326,6 +328,10 @@ class AppPublisher(unittest.TestCase):
         self.assertNotIn("Analytics", shaped)
         self.assertEqual(shaped["Review"], "Review-value")
         self.assertEqual(shaped["StarterTiers"], [{"Season": 2030, "Tier": "elite", "Provisional": False}])
+        self.assertEqual(shaped["StarterPAR"], [{"Season": 2030, "Status": "complete", "ComparedWeeks": 3, "StarterPAR": 1.5,
+                                                 "CumulativeStarterPAR": 1.5}])
+        self.assertNotIn("Market", str(document))
+        self.assertNotIn("Replacement", shaped)
         self.assertEqual([(row["Position"], row["Round"]) for row in document["HitRates"]], [(None, None), ("RB", None)])
         self.assertNotIn("Metrics", document["HitRates"][0])
 
@@ -472,6 +478,7 @@ class HistoricalAnalyticsReplay(unittest.TestCase):
                     draft_baselines = 0
                     for pick in draft["Picks"]:
                         analytics = pick.pop("Analytics")
+                        pick.pop("Replacement", None)  # additive v3 analytics, not part of the v1 review
                         summary["picks"] += 1
                         evaluable = int(analytics["PreDraft"]["Baseline"]["PerPotentialGame"] is not None)
                         summary["pre_baseline"] += evaluable

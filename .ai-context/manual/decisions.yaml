@@ -4221,3 +4221,22 @@ decisions:
       negative:
         - Rookie priors are a documented model assumption, not a calibrated forecast.
         - Live path rookie priors need a position source in the matchup projection (not part of this step).
+
+  - id: ADR-133
+    title: Replacement Value of draft picks is part of draft-review-v3
+    status: accepted
+    amends: [ADR-115, ADR-122, ADR-125]
+    context: >-
+      Issue #2148 WP2b.3: the draft review compares picks with each other and with starter demand, but not with what a league-wide replacement would have scored.
+    decision: >-
+      Robert chose on 2027-01-01 to add it as the new immutable model draft-review-v3 (v2 rules plus Replacement), not as a separate model kind.
+      The product gets per pick Starter PAR (leave-one-out over the optimal league-wide lineup of all configured starting slots) and, product only, Market PAR
+      (best unrostered player for the marginal slot types), from the existing central optimizer, PlayerPerformance V2, PlayerWeekFantasy and matchup rosters.
+      All seasons choose v3 in data-meta by hand (ADR-127). The App file carries only a Starter PAR projection. Existing update-history writer and prefix;
+      no new writer, workflow or permission. Rollback: data-meta back to draft-review-v2 and regenerate.
+    consequences:
+      positive:
+        - One central replacement comparison for App, Fantasy Management and chat analyses; review marks and pick identities unchanged.
+      negative:
+        - The product grows (about 1.2 MB) and the materialization takes longer (about 1.5 minutes locally).
+        - The rosters are weekly snapshots and picks without PlayerPerformance evidence stay unknown.
