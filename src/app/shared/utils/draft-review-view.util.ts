@@ -121,8 +121,8 @@ export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
     status: !latest ? 'No data' : latest.CumulativeStatus === 'unknown' ? 'Incomplete historical data' : latest.CumulativeStatus === 'provisional' ? 'In progress' : latest.CumulativeStatus === 'complete' ? 'Complete' : 'No data'
   };
   const parYears: ParYearDisplay[] = windows.map(w => ({
-    season: w.Season, total: parValue(w.Status === 'unknown' ? null : w.StarterPAR, 1),
-    perWeek: parValue(w.Status === 'unknown' ? null : w.StarterPARPerWeek, 2),
+    season: w.Season, total: parValue(w.Status !== 'complete' && w.Status !== 'provisional' ? null : w.StarterPAR, 1),
+    perWeek: parValue(w.Status !== 'complete' && w.Status !== 'provisional' ? null : w.StarterPARPerWeek, 2),
     weeks: w.ComparedWeeks ?? null, provisional: w.Status === 'provisional',
     status: w.Status === 'unknown' ? 'Incomplete historical data' : w.Status === 'provisional' ? 'In progress' : w.Status === 'complete' ? 'Complete' : 'No data'
   }));
