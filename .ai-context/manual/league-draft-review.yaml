@@ -2,7 +2,7 @@ schemaVersion: 1
 status: accepted-contract-v1
 trackingIssue: 2030
 architectureDecision: ADR-115
-implementationState: 'Issue #2065 PP5 (2026-12-31): data-meta selects draft-review-v2 for all seasons; marks use the qualified PlayerPerformance V2 facts (points of fantasy-relevant games, per game played by fantasy games, per potential game by season window games; cancelled games and byes excluded) instead of the NFL-participation arithmetic of v1. Rules, thresholds and pick identities are unchanged; Analytics blocks keep their own evidence basis in this step. Rollback: data-meta back to draft-review-v1 and regenerate. Earlier: Issue #2030 PR 1 (2026-12-25): model draft-review-v1, pure function, materializer and Fast tests. PR 2 (2026-12-25, awaiting the owner targeted approval): update-history.yml writes the product (new prefix data-derived/league-draft-review) and tools/draft_review_app_publish.py renders public/data/DraftReview.json (fail-soft, semantic no-op).'
+implementationState: 'Issue #2148 WP2b.3 (2027-01-01): data-meta selects draft-review-v3 for all seasons (v2 rules plus Replacement Value, section replacementValue; marks unchanged). Rollback: data-meta back to draft-review-v2 and regenerate. Earlier: Issue #2065 PP5 (2026-12-31): data-meta selects draft-review-v2 for all seasons; marks use the qualified PlayerPerformance V2 facts (points of fantasy-relevant games, per game played by fantasy games, per potential game by season window games; cancelled games and byes excluded) instead of the NFL-participation arithmetic of v1. Rules, thresholds and pick identities are unchanged; Analytics blocks keep their own evidence basis in this step. Rollback: data-meta back to draft-review-v1 and regenerate. Earlier: Issue #2030 PR 1 (2026-12-25): model draft-review-v1, pure function, materializer and Fast tests. PR 2 (2026-12-25, awaiting the owner targeted approval): update-history.yml writes the product (new prefix data-derived/league-draft-review) and tools/draft_review_app_publish.py renders public/data/DraftReview.json (fail-soft, semantic no-op).'
 
 purpose: >
   Define the Shared Derived Data product LeagueDraftReview: for one league the neutral review of every completed draft. Each picked player is compared with
@@ -13,18 +13,19 @@ architecture:
   decisionBasis: [ADR-037, ADR-038, ADR-054, ADR-055, ADR-057, ADR-071, ADR-106, ADR-115, ADR-122, ADR-125]
   logicalLayer: Shared Derived Data
   physicalStorage: data-derived/league-draft-review/<CanonicalLeagueID>.json
-  models: .ai-context/manual/derived-models.yaml (draft-review-v1, draft-review-v2)
+  models: .ai-context/manual/derived-models.yaml (draft-review-v1, draft-review-v2, draft-review-v3)
   owner:
     function: tools/derived_data_lib/draft_review.py compute(Inputs, model) and resolve(repo_root, CanonicalLeagueID, derived_root)
-    model: tools/derived_data_lib/models/draft_review/v1.py and v2.py (v2 = PlayerPerformance V2 basis, PP5)
+    model: tools/derived_data_lib/models/draft_review/v1.py, v2.py and v3.py (v2 = PlayerPerformance V2 basis, PP5; v3 = v2 plus Replacement Value)
+    replacement: tools/derived_data_lib/draft_replacement.py (pure) and draft_replacement_sources.py (inputs), ADR-133
     performanceCore: tools/derived_data_lib/draft_performance.py (ADR-122; Review and Analytics share the arithmetic)
     tenureLibrary: tools/derived_data_lib/roster_tenure.py (basis B)
     rankingHelpers: tools/derived_data_lib/ranking.py (competition ranks and the combined rank, same rules as the player ranking)
     materializer: tools/derived_data.py materialize --product league-draft-review
-    tests: tools/tests/test_draft_review.py
+    tests: tools/tests/test_draft_review.py, tools/tests/test_draft_replacement.py
   rules:
     - The product is consumer-neutral. The App file public/data/DraftReview.json is a delivery joined by PickKey that carries only the fields the App displays (picks with their starter tiers and the annual hit-rate groups; field lists in tools/draft_review_app_publish.py, Issue #2148 WP2b.4); other consumers read the complete product. Consumer shapes never feed back.
-    - 'Inputs are only the persisted products of the same derived root (league-drafts, league-transactions, player-week-fantasy, nfl-player-availability), the canonical NFL schedule (byes, through the existing helper), the canonical matchup rosters (through tools/league_matchup_roster_sources.py only), the week finality (ADR-071) and data-meta. WP2b starter reference additionally reads persisted player-season-points and finalized canonical NFL weekly rosters (matching PWF and matchup provenance); missing or stale reference evidence is isolated from Review. No public/data file is an input.'
+    - 'Inputs are only the persisted products of the same derived root (league-drafts, league-transactions, player-week-fantasy, nfl-player-availability), the canonical NFL schedule (byes, through the existing helper), the canonical matchup rosters (through tools/league_matchup_roster_sources.py only), the week finality (ADR-071), the PlayerPerformance V2 product (v2/v3 basis and WP2b.3 candidates), the player ID bridge (rostered players), the canonical league season settings (team count and RosterPositions) and data-meta. WP2b starter reference additionally reads persisted player-season-points and finalized canonical NFL weekly rosters (matching PWF and matchup provenance); missing or stale reference evidence is isolated from Review. No public/data file is an input.'
     - The rules are central and league-independent (immutable draft-review-v1). The league selects a model ID per season in data-meta (Models.DraftReview); the product aggregates all seasons with one model and fails closed when they choose different ones.
     - Missing evidence is null, never 0. Pick identity is PickKey; player identity is the Sleeper ID of the pick plus the CanonicalPlayerID of the PlayerRef.
     - The product is outside the restore probe (it depends on the current PlayerWeekFantasy and availability partitions, like league-trade-review).
@@ -104,4 +105,21 @@ starterReference:
     - Conflicting or missing natural positions stay unknown. Contract version 2: a player who is missing from the season view, position-ambiguous (not ranked, counted as AmbiguousPositionCount) or has incomplete evidence is unknown; only a player with complete evidence and no positive rate is a miss. A defective PlayerPerformance product aborts the run, only a missing window is unknown. Do not equate missing to zero. A fully observed zero is a valid miss. No rank or tier from unavailable reference data.
     - Each annual pick carries StarterReference with season-correct position, tier (elite, hit, miss, unknown), and provisional flag. Annual group hit counts include elite in hits, denominators only evaluated picks with unknown counts explicit. No lifetime/cumulative hit or Steal/Bust change. Current incomplete season is provisional; equal age with different completeness/cutoff is not pooled in Cohorts.
     - Existing weekly history publishes the additive fields in the same product and App path. PlayerSeasonPoints historical generation already precedes DraftReview; current or stale/unavailable evidence returns explicit unknown instead of stopping Review, and no new writer or permissions are added.
-    - Replacement Value, salary and prognostic pick prices are outside this contract (WP2b.3 and WP4).
+    - Replacement Value is its own section below (replacementValue); salary and prognostic pick prices are outside this contract (WP4).
+
+replacementValue:
+  status: additive-contract-v1
+  trackingIssue: 2148
+  architectureDecision: ADR-133
+  owner: tools/derived_data_lib/draft_replacement.py and draft_replacement_sources.py
+  model: draft-review-v3 (PARAMS.Replacement); models without that parameter publish no Replacement fields
+  dataShape: 'Pick.Replacement {AvailabilityEvidence, Seasons[{Season, YearSinceDraft, ScoringSettingsHash, Closed, CumulativeClosed, Annual, Cumulative}]}; Analytics.ReplacementContractVersion, ReplacementAggregates, ReplacementSources (teams, starting slots, ThroughWeek, scoring hash per season).'
+  rules:
+    - 'Per league-scored week (regular season and playoffs, every team slot demand) the league-wide lineup is all configured starting slots of all teams (season RosterPositions times Settings.num_teams, checked against the weekly matchup rosters, contradiction fails closed). The only optimizer is tools/weekly_lineup_optimizer (fill_slots).'
+    - 'Starter replacement of a pick in a week: the value lost when one slot the pick could fill is removed from the optimal lineup without the pick (smallest score of the starters whose removal frees such a slot). StarterPAR = own points minus that value, signed.'
+    - 'Market replacement: the best score of a qualified player on no weekly roster (bench, IR and Taxi count as rostered) who can fill one of the marginal slot types. Product only, never in the App file or UI.'
+    - 'Candidates are PlayerPerformance V2 weekly rows (position, final evidence, fantasy relevance) with PlayerWeekFantasy Actual points under the same scoring hash; no current-profile fallback. A candidate with missing evidence makes a week unknown only when it could change the value.'
+    - 'Own return follows PlayerPerformance V2: bye weeks of the team of that week are not compared (a traded player can therefore have one compared week more than the season-window reference), proven absence is 0, unknown stays unknown. No draft season before the draft for in-season drafts.'
+    - 'A season without any PlayerPerformance row of the player stays unknown (no-evidence), never 0, even if every week is proven absent; this matches Analytics, which reports such a season as unavailable.'
+    - 'PAR is null while any week of the window is unknown; Known* fields keep the evaluated part. Sums are exact and rounded once; PAR per week divides by ComparedWeeks; cumulative sums are not built across different scoring profiles. Aggregates count unknown picks and leave them out of sums.'
+    - 'AvailabilityEvidence is weekly-roster-snapshot: rosters are the weekly matchup snapshot, not a transaction-accurate availability at kickoff.'

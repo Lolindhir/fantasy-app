@@ -288,6 +288,7 @@ def _product_stat_provider(root: Path, league_id: str) -> Callable[[int, str, st
         return 0 if r is None else r.through_week
 
     stat.through_week = through_week  # type: ignore[attr-defined]
+    stat.reader = reader  # type: ignore[attr-defined]
     return stat
 
 
@@ -295,6 +296,27 @@ def _read_json(path: Path) -> Any:
     if not path.is_file():
         raise DraftReviewError(f"Missing input: {path}")
     return json.loads(path.read_text(encoding="utf-8"))
+
+
+def _attach_replacement(repo_root: Path, league_id: str, model: Any, inputs: Inputs, result: list, byes, lookup, scored_by_season,
+                        last_weeks, settings_hash, points) -> dict[str, Any]:
+    """Pick-level ``Replacement`` (WP2b.3) for models that declare it; empty for the earlier models."""
+    if not model.PARAMS.get("Replacement"):
+        return {}
+    from .draft_replacement_sources import CONTRACT_VERSION, Replacement, aggregates as replacement_aggregates
+
+    calculator = Replacement(repo_root, league_id, reader=inputs.performance_stat.reader, points=points, byes=byes, lookup=lookup,
+                             scored=scored_by_season, last_weeks=last_weeks, settings_hash=settings_hash, model=model)
+    used: set[int] = set()
+    for draft in result:
+        draft_season = int(draft["Season"])
+        seasons = [s for s in sorted(inputs.seasons) if s >= draft_season and inputs.seasons[s].window >= 1]
+        used.update(seasons)
+        preseason = inputs.analytics["PreseasonDrafts"].get(draft["DraftKey"])
+        for pick in draft["Picks"]:
+            pick["Replacement"] = calculator.pick(pick["CanonicalPlayerID"], seasons, draft_season, preseason)
+    return {"ReplacementContractVersion": CONTRACT_VERSION, "ReplacementAggregates": replacement_aggregates(result),
+            "ReplacementSources": calculator.receipts(sorted(used))}
 
 
 def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *, include_analytics: bool = True) -> dict[str, Any]:
@@ -414,7 +436,8 @@ def resolve(repo_root: Path, league_id: str, derived_root: Path | None = None, *
                     position = positions.get(year, {}).get(pick["CanonicalPlayerID"])
                     state = tier(facts, position, references.get(year), year_ranks.get(year), pick["CanonicalPlayerID"])
                     facts["StarterReference"] = {"Position": position, "Tier": state, "Provisional": not facts["Complete"]}
-        analytics = {"ContractVersion": 1, "Aggregates": aggregates(result),
+        replacement_block = _attach_replacement(repo_root, league_id, model, inputs, result, byes, lookup, scored_by_season, last_weeks, settings_hash, points)
+        analytics = {**replacement_block, "ContractVersion": 1, "Aggregates": aggregates(result),
                      "CohortContractVersion": 1, "Cohorts": cohort_aggregates(result),
                      "StarterReferenceContractVersion": 2, "StarterReferences": list(references.values())}
     last = scored[-1] if scored else None

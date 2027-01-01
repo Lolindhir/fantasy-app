@@ -55,6 +55,13 @@ def starter_tiers(pick: dict) -> list[dict]:
     return tiers
 
 
+def starter_par(pick: dict) -> list[dict]:
+    """Starter PAR per season (WP2b.3); the market comparison stays in the product only."""
+    return [{"Season": window["Season"], "Status": window["Annual"]["Status"], "ComparedWeeks": window["Annual"]["ComparedWeeks"],
+             "StarterPAR": window["Annual"]["StarterPAR"], "CumulativeStarterPAR": window["Cumulative"]["StarterPAR"]}
+            for window in (pick.get("Replacement") or {}).get("Seasons") or []]
+
+
 def is_hit_rate_group(aggregate: dict) -> bool:
     """Annual groups by draft (or draft type), optionally by position or round; finer groups are not displayed."""
     return (aggregate.get("Window") == "Annual" and aggregate.get("OverallPick") is None
@@ -65,7 +72,7 @@ def app_document(product: dict) -> dict:
     document = {key: value for key, value in product.items() if key not in ("Drafts", "Analytics")}
     document["Drafts"] = [
         {**{key: draft.get(key) for key in DRAFT_FIELDS},
-         "Picks": [{**{key: pick.get(key) for key in PICK_FIELDS}, "StarterTiers": starter_tiers(pick)} for pick in draft.get("Picks") or []]}
+         "Picks": [{**{key: pick.get(key) for key in PICK_FIELDS}, "StarterTiers": starter_tiers(pick), "StarterPAR": starter_par(pick)} for pick in draft.get("Picks") or []]}
         for draft in product.get("Drafts") or []
     ]
     aggregates = (product.get("Analytics") or {}).get("Aggregates") or []
