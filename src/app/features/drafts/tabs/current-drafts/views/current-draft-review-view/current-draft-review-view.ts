@@ -33,11 +33,13 @@ export class CurrentDraftReviewViewComponent implements OnChanges {
   isOpen(key: string): boolean { return this.openKeys.has(key); }
   toggle(key: string): void { if (!this.openKeys.delete(key)) this.openKeys.add(key); }
   hasEarly = false;
+  hasProvisionalPar = false;
 
   ngOnChanges(): void {
     const index = indexDraftReviewRows(this.review);
     this.items = this.draftVm.orderedPicks.map(item => ({ item, row: index.get(item.pick.PickKey)?.row ?? null }));
     this.hasEarly = this.items.some(entry => entry.row?.early);
+    this.hasProvisionalPar = this.items.some(entry => entry.row?.par.provisional || entry.row?.parYears.some(year => year.provisional));
   }
 
   tradeLink(row: DraftReviewRow): Record<string, string> {
