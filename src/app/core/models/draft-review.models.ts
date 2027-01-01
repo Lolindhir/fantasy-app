@@ -111,7 +111,7 @@ export interface DraftReviewReadModel {
   SchemaVersion: number;
   Product: string;
   CanonicalLeagueID: string;
-  AsOf?: { LeagueScoredWeek?: number | null; ThroughWeek?: { Season?: number | string; Week?: number } | null } | null;
+  AsOf?: { LeagueScoredWeek?: Record<string, number> | null; ThroughWeek?: { Season?: number | string; Week?: number } | null } | null;
   Drafts: DraftReviewDraft[];
   HitRates?: DraftReviewHitRate[];
 }
