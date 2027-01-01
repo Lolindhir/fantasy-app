@@ -32,7 +32,8 @@
 }
 
 .total-cell {
-  display: none;
+  display: flex;
+  flex-direction: column;
   color: #111827;
   font-size: 0.95rem;
   font-weight: 900;
@@ -205,10 +206,24 @@
 
 @media (min-width: 701px) {
   .review-head { grid-template-columns: 56px minmax(0, 1fr) 90px auto 24px; }
-  .total-cell { display: block; }
+  .total-cell { display: flex; }
   .owner-name { display: inline; }
 }
 
 @media (max-width: 700px) {
   .review-body { padding-left: 0; }
+  .review-head { grid-template-columns: 56px minmax(0, 1fr) auto 24px; }
+  .total-cell { grid-row: 2; grid-column: 1 / -1; flex-direction: row; justify-content: space-between; }
 }
+
+.par-section h3 { margin: 0 0 6px; font-size: .82rem; }
+.par-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.par-status { margin: 5px 0; color: #6b7280; font-size: .72rem; }
+.par-table { width: 100%; border-collapse: collapse; font-size: .72rem; font-variant-numeric: tabular-nums; }
+.par-table th, .par-table td { padding: 5px 3px; text-align: left; border-bottom: 1px solid #e5e7eb; }
+.par-table td:not(:last-child) { white-space: nowrap; }
+.positive { color: #166534; }
+.negative { color: #991b1b; }
+.neutral { color: #1f2937; }
+.unknown { color: #6b7280; }
+sup { color: #6b7280; }
