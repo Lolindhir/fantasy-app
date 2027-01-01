@@ -1,7 +1,7 @@
 {
   "schema_version": 2,
   "dataset_id": "source-freshness-gate",
-  "generated_at": "2027-01-01T03:46:48.541886Z",
+  "generated_at": "2027-01-01T04:23:59.890374Z",
   "berlin_date": "2027-01-01",
   "timezone": "Europe/Berlin",
   "domain_context": {
@@ -61,8 +61,8 @@
   },
   "population": {
     "source_count": 6,
-    "fresh_count": 0,
-    "stale_count": 6,
+    "fresh_count": 4,
+    "stale_count": 2,
     "missing_count": 0,
     "failed_count": 0,
     "invalid_count": 0,
@@ -74,28 +74,15 @@
     "allowed": true,
     "no_event_conclusion_allowed": false,
     "unfresh_source_ids": [
-      "fantasypros",
-      "fantasycalc",
       "fantasy-football-calculator",
-      "fftoday",
-      "cbs-sports",
-      "sleeper-trending"
+      "cbs-sports"
     ],
     "blocking_source_ids": [],
     "no_event_blocking_source_ids": [
-      "fantasypros",
-      "fantasycalc",
-      "fftoday",
-      "cbs-sports",
-      "sleeper-trending"
+      "cbs-sports"
     ],
     "affected_signal_families": [
-      "dynasty_market",
-      "dynasty_ranking",
-      "external_activity",
       "redraft_adp",
-      "redraft_market",
-      "redraft_ranking",
       "season_projection"
     ]
   },
@@ -111,10 +98,10 @@
         "dynasty_ranking",
         "redraft_ranking"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-31T04:22:28.455330Z",
-      "age_minutes": 1404.33,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2027-01-01T04:22:11.707005Z",
+      "age_minutes": 1.8,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -129,10 +116,10 @@
         "dynasty_market",
         "redraft_market"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-31T04:22:21.723410Z",
-      "age_minutes": 1404.45,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2027-01-01T04:22:27.135751Z",
+      "age_minutes": 1.55,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -147,9 +134,9 @@
         "redraft_adp"
       ],
       "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
+      "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-12-31T04:22:23.305473Z",
-      "age_minutes": 1404.42,
+      "age_minutes": 1441.61,
       "content_changed": false,
       "trigger": "repository_dispatch",
       "quality_observation": {
@@ -169,10 +156,10 @@
       "affected_signal_families": [
         "season_projection"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-31T04:22:30.937383Z",
-      "age_minutes": 1404.29,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2027-01-01T04:22:26.508738Z",
+      "age_minutes": 1.56,
       "content_changed": false,
       "trigger": "repository_dispatch"
     },
@@ -187,9 +174,9 @@
         "season_projection"
       ],
       "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
+      "reason": "heartbeat_exceeds_max_age",
       "checked_at": "2026-12-31T04:22:35.979639Z",
-      "age_minutes": 1404.21,
+      "age_minutes": 1441.4,
       "content_changed": true,
       "trigger": "repository_dispatch"
     },
@@ -203,10 +190,10 @@
       "affected_signal_families": [
         "external_activity"
       ],
-      "status": "stale",
-      "reason": "heartbeat_not_from_current_berlin_date",
-      "checked_at": "2026-12-31T04:22:25.360811Z",
-      "age_minutes": 1404.39,
+      "status": "fresh",
+      "reason": "successful_refresh_confirmed_for_current_morning_cycle",
+      "checked_at": "2027-01-01T04:22:11.784750Z",
+      "age_minutes": 1.8,
       "content_changed": true,
       "trigger": "repository_dispatch"
     }
