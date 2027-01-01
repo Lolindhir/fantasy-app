@@ -152,3 +152,32 @@ decisions:
       - Research and internal-only metrics do not become app-visible merely because Stats exists. Existing data-delivery and model contracts remain authoritative, including Market PAR's internal-only boundary.
       - "This is an accepted target architecture, not a claim that existing pages already conform. Issue #2152 owns the later inventory, gap analysis and rollout planning. No changes to league rules, published products, current routes or UI are implied by this decision."
     references: ["#2152", "#1621", "#1919", "#1948", "#2065", "#2147", "#2148"]
+  - id: FD-008
+    status: accepted
+    date: "2027-01-01"
+    title: Provide analytical evidence without replacing manager judgment
+    decision: >-
+      The app's shared analytical surfaces support independent fantasy-football
+      decisions through neutral, transparent and contextual evidence. They do
+      not decide on behalf of managers, prescribe a universal winning strategy,
+      or turn incomplete observations into definitive evaluations of a manager
+      or coach. Each manager retains the responsibility and freedom to draw
+      conclusions, weigh uncertain and qualitative factors, choose a strategy
+      and make roster, lineup, draft and trade decisions.
+    rationale: >-
+      Fantasy outcomes are uncertain and depend on many changing quantitative
+      and qualitative factors, imperfectly observed opportunities, different
+      planning horizons and legitimate strategic preferences. A measured outcome
+      is not necessarily evidence of decision quality. An observed draft miss
+      at a given horizon can be consistent with a deliberately long-term
+      developmental investment. The app should encourage learning and informed
+      competition, not public shaming or convergence on one prescribed strategy.
+    consequences:
+      - Stats prioritizes league-level distributions, trends and context. Meaningful team and manager comparisons are allowed where they answer a specific analytical question; individual diagnostic drilldown belongs primarily in the relevant feature or team detail.
+      - Present observations, measured outcomes, projections, hypothetical optima and model-defined classifications as distinct evidence types. Explain material assumptions, evaluation horizon, cohort, coverage, denominators, and uncertainty. A Hit or Miss is a status under the defined evaluation model and time window, not a final verdict on a player, pick, or manager.
+      - Do not introduce a universal Manager or Coach quality score, a purported perfect roster or lineup score, a prescriptive decision engine, or automated lineup/roster/draft/trade decisions through the Stats surface. Specific descriptive metrics, transparent model-defined ratings and rankings, simulations and optimization benchmarks may remain useful evidence; do not present them as compulsory choices or definitive judgment.
+      - Avoid negative competency labels, public worst-manager or worst-coach leaderboards, and presentation designed to shame. Neutral negative facts, existing lineup efficiency, comparisons, losses, injury impacts, qualified records and improvement opportunities can be shown when analytically useful, with context distinguishing outcomes, opportunity, luck and strategy.
+      - Hall of Fame emphasizes positive recognition and historical significance. New awards and records require separate, transparent criteria and a meaningful purpose; historical record values need not imply merit or blame. Existing approved award models, records, Draft Review and other metrics are not silently changed by this decision.
+      - This principle governs shared app analytical presentation and does not invalidate separately authorized personal Fantasy Management analysis, projections, recommendations or contextual tools. No new recommendation or automated action feature is implied.
+      - Each new analytical view or award must be considered separately for the question answered, interpretation limits, audience, fairness across strategies, data coverage and appropriate detail level before implementation. Candidate listings and package priorities in Issue #2152 remain discovery and planning, not approval of individual metrics, UI or automated actions.
+    references: ["#2152", "#2100", "#2147", "#2148"]
