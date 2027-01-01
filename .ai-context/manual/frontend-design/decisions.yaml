@@ -124,3 +124,63 @@ decisions:
       - Use FDS-005 and FD-005 tokens for neutral Upcoming, blue Live, green Final and amber Unknown.
       - Keep the resolver as the single presentation boundary for a future verified live feed.
     references: ["#1760", "#1827"]
+  - id: FD-007
+    status: accepted
+    date: "2027-01-01"
+    title: Separate historical recognition, cross-cutting analytics and contextual action
+    decision: >-
+      Organize the app's information architecture around the user's purpose rather
+      than the age of the data or its technical storage. Hall of Fame answers what
+      was achieved and celebrates league history; Stats answers what managers and
+      the league can learn to improve decisions and evaluate structures; contextual
+      feature pages answer what the user needs to understand, compare or act on in
+      the current task. Historical and current evidence may serve all three.
+    rationale: >-
+      Recognition, learning and action are distinct user intentions. An analytical
+      hub enables cross-season and cross-domain comparisons without forcing users
+      to browse many unrelated pages, while contextual information makes concrete
+      tasks possible without leaving the relevant feature. The same canonical
+      facts can support different questions without duplicating domain logic.
+    consequences:
+      - Hall of Fame owns the recognition-oriented presentation of awards, records, achievements, championships, milestones and legacy; contextual award summaries may also be shown where relevant.
+      - Stats is the central league-wide analytical layer for trends, distributions, comparisons, context, performance factors, planning and evaluation of league design. It organizes analyses by user questions and supports relevant season, team, manager, position or other group comparisons, not exhaustive individual player detail.
+      - Drafts retains contextual Draft Review, Profile and Hit Rates; Stats may present corresponding multi-season draft outcomes and strategy comparisons. Standings retains current standings and Season Archive; Stats presents cross-season competition and performance analysis. Individual player evidence belongs in Player Detail; Players is the natural exploration and comparison layer for concrete player groups and candidates.
+      - Roster, lineup, salary and other task-specific surfaces retain the detail and actions needed in that context. Link from high-level analysis to the appropriate feature, preserving useful filter/selection context when practical.
+      - Deliberate overlap between surfaces is allowed when each serves its purpose. Reuse the canonical metric definitions, shared data products and validated display primitives; no independent domain calculation or competing source of truth in Angular. Different permitted scopes, filters and levels of aggregation must be explicit, not silently change a metric's meaning.
+      - Show relevant context and evidence limits, including comparable season/rule/scoring scope, sample size or denominator and missing data where materially relevant. Distinguish observed lineup usage, hindsight-optimal outcomes and ex-ante decision evidence; observed usage alone does not establish positional value, and hindsight alone does not establish decision quality.
+      - "The initial candidate analytical domains are League & Competition, Manager & Roster, Coach & Lineup, Draft Analytics, Player & Positional Analytics, and Salary & Market Analytics. They guide discovery, not a binding tab layout, exhaustive feature list or immediate implementation mandate."
+      - Research and internal-only metrics do not become app-visible merely because Stats exists. Existing data-delivery and model contracts remain authoritative, including Market PAR's internal-only boundary.
+      - "This is an accepted target architecture, not a claim that existing pages already conform. Issue #2152 owns the later inventory, gap analysis and rollout planning. No changes to league rules, published products, current routes or UI are implied by this decision."
+    references: ["#2152", "#1621", "#1919", "#1948", "#2065", "#2147", "#2148"]
+  - id: FD-008
+    status: accepted
+    date: "2027-01-01"
+    title: Provide analytical evidence without replacing manager judgment
+    decision: >-
+      The app's shared analytical surfaces support independent fantasy-football
+      decisions through neutral, transparent and contextual evidence. They do
+      not decide on behalf of managers, prescribe a universal winning strategy,
+      or turn incomplete observations into definitive evaluations of a manager
+      or coach. Each manager retains the responsibility and freedom to draw
+      conclusions, weigh uncertain and qualitative factors, choose a strategy
+      and make roster, lineup, draft and trade decisions.
+    rationale: >-
+      Fantasy outcomes are uncertain and depend on many changing quantitative
+      and qualitative factors, imperfectly observed opportunities, different
+      planning horizons and legitimate strategic preferences. A measured outcome
+      is not necessarily evidence of decision quality. An observed draft miss
+      at a given horizon can be consistent with a deliberately long-term
+      developmental investment. The app should encourage learning and informed
+      competition, not public shaming or convergence on one prescribed strategy.
+    consequences:
+      - Stats prioritizes league-level distributions, trends and context. Meaningful team and manager comparisons are allowed where they answer a specific analytical question; individual diagnostic drilldown belongs primarily in the relevant feature or team detail.
+      - Present observations, measured outcomes, projections, hypothetical optima and model-defined classifications as distinct evidence types. Explain material assumptions, evaluation horizon, cohort, coverage, denominators, and uncertainty. A Hit or Miss is a status under the defined evaluation model and time window, not a final verdict on a player, pick, or manager.
+      - "Judge the process, not the outcome: separate hindsight from foresight; evidence, not verdicts; context before judgment; support decisions, do not replace them."
+      - Distinguish Outcome Regret (an ex-ante defensible decision produced a worse realized outcome because of later events, uncertainty or variance) from Decision Regret (a different decision was plausibly preferable under the same information actually available at the time and a better application of the process). A hindsight gap to an optimized result is not proof of avoidable regret or a process error.
+      - Assess process quality only to the extent that contemporary information, feasible alternatives, constraints, timing and the manager's objectives are known. Do not infer private deliberations, retroactively use later information or label unproven Decision Regret as zero or as a confirmed fault; leave the interpretation unresolved when evidence is insufficient. This is a presentation and interpretation principle, not authorization for a new regret or process-quality metric or a change to existing Fantasy Management definitions.
+      - Do not introduce a universal Manager or Coach quality score, a purported perfect roster or lineup score, a prescriptive decision engine, or automated lineup/roster/draft/trade decisions through the Stats surface. Specific descriptive metrics, transparent model-defined ratings and rankings, simulations and optimization benchmarks may remain useful evidence; do not present them as compulsory choices or definitive judgment.
+      - Avoid negative competency labels, public worst-manager or worst-coach leaderboards, and presentation designed to shame. Neutral negative facts, existing lineup efficiency, comparisons, losses, injury impacts, qualified records and improvement opportunities can be shown when analytically useful, with context distinguishing outcomes, opportunity, luck and strategy.
+      - Hall of Fame emphasizes positive recognition and historical significance. New awards and records require separate, transparent criteria and a meaningful purpose; historical record values need not imply merit or blame. Existing approved award models, records, Draft Review and other metrics are not silently changed by this decision.
+      - This principle governs shared app analytical presentation and does not invalidate separately authorized personal Fantasy Management analysis, projections, recommendations or contextual tools. No new recommendation or automated action feature is implied.
+      - Each new analytical view or award must be considered separately for the question answered, interpretation limits, audience, fairness across strategies, data coverage and appropriate detail level before implementation. Candidate listings and package priorities in Issue #2152 remain discovery and planning, not approval of individual metrics, UI or automated actions.
+    references: ["#2152", "#2100", "#2147", "#2148"]
