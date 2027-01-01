@@ -619,13 +619,13 @@
         {
           "FantasyTeamID": 2,
           "AffectedRosteredPlayerCount": 17,
-          "AffectedStarterCount": 8,
+          "AffectedStarterCount": 7,
           "Players": [
             {
               "PlayerID": "10236",
               "NFLTeamID": "BUF",
               "GameID": "20270103_BUF@MIA",
-              "IsStarter": true
+              "IsStarter": false
             },
             {
               "PlayerID": "11435",
@@ -1199,7 +1199,7 @@
         {
           "FantasyTeamID": 2,
           "AffectedRosteredPlayerCount": 2,
-          "AffectedStarterCount": 0,
+          "AffectedStarterCount": 1,
           "Players": [
             {
               "PlayerID": "13297",
@@ -1211,7 +1211,7 @@
               "PlayerID": "13670",
               "NFLTeamID": "ARI",
               "GameID": "20270103_LV@ARI",
-              "IsStarter": false
+              "IsStarter": true
             }
           ]
         },
@@ -2185,7 +2185,7 @@
       "GameID": "20270103_BUF@MIA",
       "DecisionWindowID": "2027-01-03T18:00:00Z",
       "StartsAtUtc": "2027-01-03T18:00:00Z",
-      "IsStarter": true
+      "IsStarter": false
     },
     {
       "FantasyTeamID": 2,
@@ -2305,7 +2305,7 @@
       "GameID": "20270103_LV@ARI",
       "DecisionWindowID": "2027-01-03T21:05:00Z",
       "StartsAtUtc": "2027-01-03T21:05:00Z",
-      "IsStarter": false
+      "IsStarter": true
     },
     {
       "FantasyTeamID": 2,
@@ -5367,17 +5367,17 @@
             "SlotType": "FLEX",
             "SlotOrdinal": 1,
             "SlotIndex": 8,
-            "CurrentStarterID": "10236",
+            "CurrentStarterID": "13670",
             "State": "unlocked",
-            "GameID": "20270103_BUF@MIA",
-            "DecisionWindowID": "2027-01-03T18:00:00Z",
-            "StartsAtUtc": "2027-01-03T18:00:00Z",
+            "GameID": "20270103_LV@ARI",
+            "DecisionWindowID": "2027-01-03T21:05:00Z",
+            "StartsAtUtc": "2027-01-03T21:05:00Z",
             "ScoringAvailability": {
-              "State": "uncertain",
-              "ProviderStatus": "QUESTIONABLE",
+              "State": "available",
+              "ProviderStatus": "ACTIVE",
               "Source": "ESPN",
-              "FirstObservedAtUtc": "2026-12-26T05:41:05Z",
-              "ObservedAtUtc": "2026-12-26T05:41:05Z"
+              "FirstObservedAtUtc": "2026-12-04T22:01:11Z",
+              "ObservedAtUtc": "2026-12-04T22:01:11Z"
             },
             "Repairability": null
           },
@@ -5459,6 +5459,35 @@
           }
         ],
         "Players": [
+          {
+            "PlayerID": "10236",
+            "Placement": "bench",
+            "Position": "TE",
+            "GameState": "unlocked",
+            "GameID": "20270103_BUF@MIA",
+            "DecisionWindowID": "2027-01-03T18:00:00Z",
+            "StartsAtUtc": "2027-01-03T18:00:00Z",
+            "LineupSlotID": null,
+            "LineupSlotType": null,
+            "EligibleUnlockedSlotIDs": [
+              "TE-1",
+              "TE-2",
+              "FLEX-1",
+              "FLEX-2",
+              "FLEX-3",
+              "FLEX-4"
+            ],
+            "IsBenchCandidate": true,
+            "HasDirectScoringPath": false,
+            "HasAlternativePath": true,
+            "ScoringAvailability": {
+              "State": "unknown",
+              "ProviderStatus": null,
+              "Source": "ESPN",
+              "FirstObservedAtUtc": null,
+              "ObservedAtUtc": null
+            }
+          },
           {
             "PlayerID": "11435",
             "Placement": "bench",
@@ -5641,35 +5670,6 @@
             "EligibleUnlockedSlotIDs": [
               "TE-1",
               "TE-2",
-              "FLEX-1",
-              "FLEX-2",
-              "FLEX-3",
-              "FLEX-4"
-            ],
-            "IsBenchCandidate": true,
-            "HasDirectScoringPath": false,
-            "HasAlternativePath": true,
-            "ScoringAvailability": {
-              "State": "unknown",
-              "ProviderStatus": null,
-              "Source": "ESPN",
-              "FirstObservedAtUtc": null,
-              "ObservedAtUtc": null
-            }
-          },
-          {
-            "PlayerID": "13670",
-            "Placement": "bench",
-            "Position": "WR",
-            "GameState": "unlocked",
-            "GameID": "20270103_LV@ARI",
-            "DecisionWindowID": "2027-01-03T21:05:00Z",
-            "StartsAtUtc": "2027-01-03T21:05:00Z",
-            "LineupSlotID": null,
-            "LineupSlotType": null,
-            "EligibleUnlockedSlotIDs": [
-              "WR-1",
-              "WR-2",
               "FLEX-1",
               "FLEX-2",
               "FLEX-3",
@@ -6003,28 +6003,6 @@
             }
           },
           {
-            "PlayerID": "10236",
-            "Placement": "starter",
-            "Position": "TE",
-            "GameState": "unlocked",
-            "GameID": "20270103_BUF@MIA",
-            "DecisionWindowID": "2027-01-03T18:00:00Z",
-            "StartsAtUtc": "2027-01-03T18:00:00Z",
-            "LineupSlotID": "FLEX-1",
-            "LineupSlotType": "FLEX",
-            "EligibleUnlockedSlotIDs": [],
-            "IsBenchCandidate": false,
-            "HasDirectScoringPath": true,
-            "HasAlternativePath": false,
-            "ScoringAvailability": {
-              "State": "uncertain",
-              "ProviderStatus": "QUESTIONABLE",
-              "Source": "ESPN",
-              "FirstObservedAtUtc": "2026-12-26T05:41:05Z",
-              "ObservedAtUtc": "2026-12-26T05:41:05Z"
-            }
-          },
-          {
             "PlayerID": "11562",
             "Placement": "starter",
             "Position": "QB",
@@ -6088,6 +6066,28 @@
               "Source": "ESPN",
               "FirstObservedAtUtc": "2026-10-06T21:33:37Z",
               "ObservedAtUtc": "2026-10-06T21:33:37Z"
+            }
+          },
+          {
+            "PlayerID": "13670",
+            "Placement": "starter",
+            "Position": "WR",
+            "GameState": "unlocked",
+            "GameID": "20270103_LV@ARI",
+            "DecisionWindowID": "2027-01-03T21:05:00Z",
+            "StartsAtUtc": "2027-01-03T21:05:00Z",
+            "LineupSlotID": "FLEX-1",
+            "LineupSlotType": "FLEX",
+            "EligibleUnlockedSlotIDs": [],
+            "IsBenchCandidate": false,
+            "HasDirectScoringPath": true,
+            "HasAlternativePath": false,
+            "ScoringAvailability": {
+              "State": "available",
+              "ProviderStatus": "ACTIVE",
+              "Source": "ESPN",
+              "FirstObservedAtUtc": "2026-12-04T22:01:11Z",
+              "ObservedAtUtc": "2026-12-04T22:01:11Z"
             }
           },
           {
@@ -11100,15 +11100,6 @@
       "ObservedAtUtc": "2026-12-04T19:51:22Z"
     },
     {
-      "PlayerID": "10236",
-      "ESPNPlayerID": "4385690",
-      "State": "uncertain",
-      "ProviderStatus": "QUESTIONABLE",
-      "Source": "ESPN",
-      "FirstObservedAtUtc": "2026-12-26T05:41:05Z",
-      "ObservedAtUtc": "2026-12-26T05:41:05Z"
-    },
-    {
       "PlayerID": "11563",
       "ESPNPlayerID": "4426338",
       "State": "available",
@@ -11386,6 +11377,15 @@
       "Source": "ESPN",
       "FirstObservedAtUtc": "2026-12-27T16:41:56Z",
       "ObservedAtUtc": "2026-12-27T16:41:56Z"
+    },
+    {
+      "PlayerID": "13670",
+      "ESPNPlayerID": "4699354",
+      "State": "available",
+      "ProviderStatus": "ACTIVE",
+      "Source": "ESPN",
+      "FirstObservedAtUtc": "2026-12-04T22:01:11Z",
+      "ObservedAtUtc": "2026-12-04T22:01:11Z"
     },
     {
       "PlayerID": "12501",
