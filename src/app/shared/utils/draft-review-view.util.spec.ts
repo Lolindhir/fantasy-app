@@ -69,6 +69,20 @@ describe('draft review view util', () => {
     expect(row.parYears[0].perWeek.text).toBe('–');
   });
 
+  it('hides annual numeric values when the annual evidence status is absent', () => {
+    const base = { Season: 2030, Status: null, ComparedWeeks: 5, StarterPAR: 12, StarterPARPerWeek: 2.4,
+      CumulativeStarterPAR: null };
+    const missingStatus = { ...base, Season: 2031 };
+    delete (missingStatus as { Status?: unknown }).Status;
+    const row = buildDraftReviewRow({ ...pick(), StarterPAR: [base, missingStatus] });
+    for (const year of row.parYears) {
+      expect(year.total.text).toBe('–');
+      expect(year.perWeek.text).toBe('–');
+      expect(year.status).toBe('No data');
+      expect(year.weeks).toBe(5);
+    }
+  });
+
   function draft(picks: DraftReviewPick[]): DraftReviewDraft {
     return {
       DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'InProgress', Picks: picks
