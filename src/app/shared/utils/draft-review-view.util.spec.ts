@@ -83,6 +83,32 @@ describe('draft review view util', () => {
     }
   });
 
+  it('keeps complete and provisional PAR numbers in the same format', () => {
+    const row = buildDraftReviewRow({ ...pick(), StarterPAR: [
+      { Season: 2030, Status: 'complete', ComparedWeeks: 4, StarterPAR: -2, StarterPARPerWeek: -0.5,
+        CumulativeStatus: 'complete', CumulativeStarterPAR: -2, CumulativeStarterPARPerWeek: -0.5 },
+      { Season: 2031, Status: 'provisional', ComparedWeeks: 2, StarterPAR: 0, StarterPARPerWeek: 0,
+        CumulativeStatus: 'provisional', CumulativeStarterPAR: 3, CumulativeStarterPARPerWeek: 0.5 }
+    ] });
+    expect(row.par.total.text).toBe('+3.0');
+    expect(row.par.perWeek.text).toBe('+0.50');
+    expect(row.par.status).toBe('In progress');
+    expect(row.parYears.map(y => [y.total.text, y.perWeek.text, y.status])).toEqual([
+      ['-2.0', '-0.50', 'Complete'], ['0.0', '0.00', 'In progress']
+    ]);
+  });
+
+  it('keeps unavailable provisional values as dashes', () => {
+    const row = buildDraftReviewRow({ ...pick(), StarterPAR: [
+      { Season: 2031, Status: 'provisional', ComparedWeeks: 0, StarterPAR: null, StarterPARPerWeek: null,
+        CumulativeStatus: 'provisional', CumulativeStarterPAR: null, CumulativeStarterPARPerWeek: null }
+    ] });
+    expect(row.par.total.text).toBe('–');
+    expect(row.par.perWeek.text).toBe('–');
+    expect(row.par.status).toBe('In progress');
+    expect(row.parYears[0].total.text).toBe('–');
+  });
+
   function draft(picks: DraftReviewPick[]): DraftReviewDraft {
     return {
       DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'InProgress', Picks: picks
