@@ -2,7 +2,14 @@
   Each pick is compared with the other picks of the same position in this draft, by points since the draft.
   Hit and Elite mark seasons in which the player ranked among the starters or the best starters at the position.
 </p>
-<p class="review-note">Starter PAR (Points Above Replacement) measures points above or below the weekly league-wide starter replacement level, including FLEX. It uses actual results, not projections or free-agent availability. * Season in progress. A dash indicates missing data.</p>
+<p class="review-note">Starter PAR (Points Above Replacement) measures points above or below the weekly league-wide starter replacement level, including FLEX. It uses actual results, not projections or free-agent availability. A dash indicates missing data.</p>
+@if (hasProvisionalPar) {
+  @if (asOf?.ThroughWeek; as cutoff) {
+    <p class="review-note">Results include the current season through week {{ cutoff.Week }}, {{ cutoff.Season }}.</p>
+  } @else {
+    <p class="review-note">Results include the current season.</p>
+  }
+}
 @if (hasEarly) {
   <p class="early-note"><mat-icon aria-hidden="true">info</mat-icon> Early results: the first season of this draft is not complete yet.</p>
 }
@@ -24,7 +31,7 @@
           }
         </div>
         @if (entry.row; as row) {
-          <div class="total-cell"><span>{{ row.totalPoints ?? '–' }} <small>pts</small></span><span><b [class]="row.par.total.tone">{{ row.par.total.text }}</b>@if (row.par.provisional) {<sup>*</sup>} <small>PAR</small></span></div>
+          <div class="total-cell"><span>{{ row.totalPoints ?? '–' }} <small>pts</small></span><span><b [class]="row.par.total.tone">{{ row.par.total.text }}</b> <small>PAR</small></span></div>
         }
         <div class="review-side">
           <span class="chip-row">
@@ -76,23 +83,22 @@
             <section class="par-section" aria-label="Starter PAR">
               <h3>Starter PAR</h3>
               <div class="stat-grid par-grid">
-                <div class="stat"><strong [class]="row.par.total.tone">{{ row.par.total.text }}@if (row.par.provisional) {<sup>*</sup>}</strong><span>PAR since draft</span></div>
-                <div class="stat"><strong [class]="row.par.perWeek.tone">{{ row.par.perWeek.text }}@if (row.par.provisional) {<sup>*</sup>}</strong><span>PAR per week</span></div>
+                <div class="stat"><strong [class]="row.par.total.tone">{{ row.par.total.text }}</strong><span>PAR since draft</span></div>
+                <div class="stat"><strong [class]="row.par.perWeek.tone">{{ row.par.perWeek.text }}</strong><span>PAR per week</span></div>
               </div>
               <p class="par-status">{{ row.par.status }} · {{ row.par.weeks ?? '–' }} compared weeks
-                @if (row.par.provisional && asOf?.ThroughWeek; as cutoff) { · Through week {{ cutoff.Week }}, {{ cutoff.Season }} }
               </p>
               @if (row.parYears.length) {
                 <table class="par-table">
                   <thead><tr><th>Season</th><th>PAR</th><th>PAR/wk</th><th>Weeks</th><th>Status</th></tr></thead>
                   <tbody>
                     @for (year of row.parYears; track year.season) {
-                      <tr><th scope="row">{{ year.season }}</th><td><span [class]="year.total.tone">{{ year.total.text }}</span>@if (year.provisional) {<sup>*</sup>}</td><td><span [class]="year.perWeek.tone">{{ year.perWeek.text }}</span>@if (year.provisional) {<sup>*</sup>}</td><td>{{ year.weeks ?? '–' }}</td><td>{{ year.status }}</td></tr>
+                      <tr><th scope="row">{{ year.season }}</th><td><span [class]="year.total.tone">{{ year.total.text }}</span></td><td><span [class]="year.perWeek.tone">{{ year.perWeek.text }}</span></td><td>{{ year.weeks ?? '–' }}</td><td>{{ year.status }}</td></tr>
                     }
                   </tbody>
                 </table>
               }
-              <p class="par-status">* Season in progress. A dash indicates missing data.</p>
+              <p class="par-status">A dash indicates missing data.</p>
             </section>
             @if (row.tiers.length > 0) {
               <div class="season-chips">
