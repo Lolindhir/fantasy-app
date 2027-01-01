@@ -2,7 +2,7 @@
 """Consumer generator: renders the App file from the persisted league-draft-review product (Issue #2030, ADR-115).
 
   data-derived/league-draft-review/<CanonicalLeagueID>.json   Shared Derived product, one file per league over every season (materialized beforehand)
-  public/data/DraftReview.json                                the product document unchanged (App delivery; a consumer joins the picks by PickKey)
+  public/data/DraftReview.json                                App delivery: the fields the App displays, copied from the product (joined by PickKey)
 
 Usage:
   draft_review_app_publish.py write [--league ID] [--fail-on-error]
@@ -38,11 +38,46 @@ def leagues(requested: str | None) -> list[str]:
     return ids
 
 
+PICK_FIELDS = ("PickKey", "OverallPick", "Round", "RosterID", "PlayerID", "CanonicalPlayerID", "Name", "Position", "Review", "ForDraftingTeam")
+DRAFT_FIELDS = ("DraftKey", "Season", "DraftType", "DraftStatus")
+HIT_RATE_FIELDS = ("DraftType", "DraftKey", "Position", "Round", "YearSinceDraft", "ScoringSettingsHash", "Complete", "ThroughWeek", "PickCount",
+                   "StarterHits")
+
+
+def starter_tiers(pick: dict) -> list[dict]:
+    """The persisted StarterReference of every annual window, oldest season first; windows without one are left out."""
+    tiers = []
+    for window in (pick.get("Analytics") or {}).get("PostDraft") or []:
+        annual = window.get("Annual") or {}
+        reference = annual.get("StarterReference")
+        if reference:
+            tiers.append({"Season": annual.get("Season"), "Tier": reference.get("Tier"), "Provisional": reference.get("Provisional")})
+    return tiers
+
+
+def is_hit_rate_group(aggregate: dict) -> bool:
+    """Annual groups by draft (or draft type), optionally by position or round; finer groups are not displayed."""
+    return (aggregate.get("Window") == "Annual" and aggregate.get("OverallPick") is None
+            and (aggregate.get("Position") is None or aggregate.get("Round") is None))
+
+
+def app_document(product: dict) -> dict:
+    document = {key: value for key, value in product.items() if key not in ("Drafts", "Analytics")}
+    document["Drafts"] = [
+        {**{key: draft.get(key) for key in DRAFT_FIELDS},
+         "Picks": [{**{key: pick.get(key) for key in PICK_FIELDS}, "StarterTiers": starter_tiers(pick)} for pick in draft.get("Picks") or []]}
+        for draft in product.get("Drafts") or []
+    ]
+    aggregates = (product.get("Analytics") or {}).get("Aggregates") or []
+    document["HitRates"] = [{key: item.get(key) for key in HIT_RATE_FIELDS} for item in aggregates if is_hit_rate_group(item)]
+    return document
+
+
 def publish(repo_root: Path, league_id: str, writer: Writer) -> None:
     path = league_draft_review_path(data_derived_dir(repo_root), league_id)
     if not path.is_file():
         raise DraftReviewError(f"league-draft-review product missing for {league_id}; materialize it first")
-    writer.put("DraftReview.json", load_json(path), "DraftReview")
+    writer.put("DraftReview.json", app_document(load_json(path)), "DraftReview")
     stamps = writer.data / "Timestamps.json"
     if "DraftReview" not in writer._stamped and stamps.is_file() and "DraftReview" not in load_json(stamps):
         writer._stamped.append("DraftReview")  # first publication: the file may already equal the product, the freshness key must exist

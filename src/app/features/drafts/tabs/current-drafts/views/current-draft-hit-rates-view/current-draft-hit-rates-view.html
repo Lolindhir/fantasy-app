@@ -1,0 +1,88 @@
+@if (data.overall; as overall) {
+  <section class="hit-card" aria-label="Draft hit rates">
+    <p class="note">How often picks turned into a starter (hit) or one of the best starters (elite) at their position. Hit includes elite.</p>
+    @if (data.years.length > 1) {
+      <div class="year-tabs" role="group" aria-label="Season after the draft">
+        @for (year of data.years; track year) {
+          <button type="button" [class.active]="year === data.year" [attr.aria-pressed]="year === data.year" (click)="selectYear(year)">Year {{ year }}</button>
+        }
+      </div>
+    }
+
+    <div class="stat-grid">
+      <div class="stat"><strong>{{ overall.hit ?? '–' }}</strong><span>hit rate</span></div>
+      <div class="stat elite"><strong>{{ overall.elite ?? '–' }}</strong><span>elite rate</span></div>
+      <div class="stat"><strong>{{ overall.countText }}</strong><span>{{ overall.hit ? 'picks hit' : 'status' }}</span></div>
+    </div>
+    @if (data.unknownText) {
+      <p class="note small">{{ data.unknownText }}</p>
+    }
+
+    @if (data.positions.length > 0) {
+      <h3>By position</h3>
+      <div class="rate-list">
+        @for (row of data.positions; track row.key) {
+          <div class="rate-row" [class.current]="row.current">
+            <span class="position-chip" [style]="row.label | positionStyle">{{ row.label }}</span>
+            <span class="bar" aria-hidden="true">
+              <span class="bar-hit" [style.width.%]="row.hitShare"></span>
+              <span class="bar-elite" [style.width.%]="row.eliteShare"></span>
+            </span>
+            <span class="rate">{{ row.hit ?? '–' }}@if (row.elite) { <small>{{ row.elite }} elite</small> }</span>
+            <span class="count">{{ row.countText }}</span>
+          </div>
+        }
+      </div>
+    }
+    @if (data.rounds.length > 0) {
+      <h3>By round</h3>
+      <div class="rate-list">
+        @for (row of data.rounds; track row.key) {
+          <div class="rate-row" [class.current]="row.current">
+            <span class="row-label">{{ row.label }}</span>
+            <span class="bar" aria-hidden="true">
+              <span class="bar-hit" [style.width.%]="row.hitShare"></span>
+              <span class="bar-elite" [style.width.%]="row.eliteShare"></span>
+            </span>
+            <span class="rate">{{ row.hit ?? '–' }}@if (row.elite) { <small>{{ row.elite }} elite</small> }</span>
+            <span class="count">{{ row.countText }}</span>
+          </div>
+        }
+      </div>
+    }
+    @if (data.drafts.length > 0) {
+      <h3>All drafts, same year</h3>
+      <div class="rate-list">
+        @for (row of data.drafts; track row.key) {
+          <div class="rate-row" [class.current]="row.current">
+            <span class="row-label">{{ row.label }}</span>
+            <span class="bar" aria-hidden="true">
+              <span class="bar-hit" [style.width.%]="row.hitShare"></span>
+              <span class="bar-elite" [style.width.%]="row.eliteShare"></span>
+            </span>
+            <span class="rate">{{ row.hit ?? '–' }}@if (row.elite) { <small>{{ row.elite }} elite</small> }</span>
+            <span class="count">{{ row.countText }}</span>
+          </div>
+        }
+      </div>
+    }
+    @if (data.types.length > 0) {
+      <h3>By draft type, same year</h3>
+      <div class="rate-list">
+        @for (row of data.types; track row.key) {
+          <div class="rate-row" [class.current]="row.current">
+            <span class="row-label">{{ row.label }}</span>
+            <span class="bar" aria-hidden="true">
+              <span class="bar-hit" [style.width.%]="row.hitShare"></span>
+              <span class="bar-elite" [style.width.%]="row.eliteShare"></span>
+            </span>
+            <span class="rate">{{ row.hit ?? '–' }}@if (row.elite) { <small>{{ row.elite }} elite</small> }</span>
+            <span class="count">{{ row.countText }}</span>
+          </div>
+        }
+      </div>
+    }
+  </section>
+} @else {
+  <p class="note">No hit rates for this draft yet.</p>
+}

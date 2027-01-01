@@ -23,7 +23,7 @@ architecture:
     materializer: tools/derived_data.py materialize --product league-draft-review
     tests: tools/tests/test_draft_review.py
   rules:
-    - The product is consumer-neutral. A consumer file (public/data/DraftReview.json, PR 2) is a later delivery joined by PickKey; consumer shapes never feed back.
+    - The product is consumer-neutral. The App file public/data/DraftReview.json is a delivery joined by PickKey that carries only the fields the App displays (picks with their starter tiers and the annual hit-rate groups; field lists in tools/draft_review_app_publish.py, Issue #2148 WP2b.4); other consumers read the complete product. Consumer shapes never feed back.
     - 'Inputs are only the persisted products of the same derived root (league-drafts, league-transactions, player-week-fantasy, nfl-player-availability), the canonical NFL schedule (byes, through the existing helper), the canonical matchup rosters (through tools/league_matchup_roster_sources.py only), the week finality (ADR-071) and data-meta. WP2b starter reference additionally reads persisted player-season-points and finalized canonical NFL weekly rosters (matching PWF and matchup provenance); missing or stale reference evidence is isolated from Review. No public/data file is an input.'
     - The rules are central and league-independent (immutable draft-review-v1). The league selects a model ID per season in data-meta (Models.DraftReview); the product aggregates all seasons with one model and fails closed when they choose different ones.
     - Missing evidence is null, never 0. Pick identity is PickKey; player identity is the Sleeper ID of the pick plus the CanonicalPlayerID of the PlayerRef.

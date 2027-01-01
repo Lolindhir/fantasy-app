@@ -1,5 +1,6 @@
 <p class="review-note">
   Each pick is compared with the other picks of the same position in this draft, by points since the draft.
+  Hit and Elite mark seasons in which the player ranked among the starters or the best starters at the position.
   @if (hasEarly) {
     <span class="hint-icon" title="“Early” means the first full season is not complete yet."><mat-icon aria-hidden="true">info</mat-icon> Early</span>
   }
@@ -25,11 +26,16 @@
           <span class="total-cell">{{ row.totalPoints ?? '–' }}<small>pts</small></span>
         }
         <div class="review-side">
-          @if (entry.row?.markLabel; as label) {
-            <span class="mark-chip" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">{{ label }}</span>
-          } @else if (entry.row?.early) {
-            <span class="hint-chip">Early</span>
-          }
+          <span class="chip-row">
+            @if (entry.row?.markLabel; as label) {
+              <span class="mark-chip" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">{{ label }}</span>
+            } @else if (entry.row?.early) {
+              <span class="hint-chip">Early</span>
+            }
+            @if (entry.row?.tierChip; as tier) {
+              <span class="tier-chip" [class.elite]="tier.tier === 'elite'">{{ tier.text }} {{ tier.season }}</span>
+            }
+          </span>
           @if (entry.row?.slotText; as slot) {
             <span class="slot-text">{{ slot }}</span>
           } @else if (entry.row?.note; as note) {
@@ -67,6 +73,14 @@
               <div class="fact-row">
                 <span class="fact">{{ row.note }}</span>
                 <span class="fact">{{ row.overallText }}</span>
+              </div>
+            }
+            @if (row.tiers.length > 0) {
+              <div class="season-chips">
+                <span class="season-label">Starter tier</span>
+                @for (t of row.tiers; track t.season) {
+                  <span class="season-chip tier" [class.hit]="t.tier === 'hit'" [class.elite]="t.tier === 'elite'">{{ t.season }} {{ t.text }}</span>
+                }
               </div>
             }
             <div class="team-line">

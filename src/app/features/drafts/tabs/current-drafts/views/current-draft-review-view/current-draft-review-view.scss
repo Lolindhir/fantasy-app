@@ -62,6 +62,17 @@
   gap: 2px;
 }
 
+.chip-row {
+  display: flex;
+  gap: 4px;
+
+  &:empty { display: none; }
+}
+
+@media (max-width: 700px) {
+  .chip-row { flex-direction: column; align-items: flex-end; }
+}
+
 .slot-text {
   color: #1f2937;
   font-size: 0.78rem;
@@ -77,6 +88,19 @@
   font-size: 0.72rem;
   font-weight: 900;
   white-space: nowrap;
+}
+
+/* Starter tiers use violet so they are not read as the green/red Steal/Bust mark. */
+.tier-chip {
+  padding: 1px 8px;
+  border: 1px solid #7c3aed;
+  border-radius: 999px;
+  color: #6d28d9;
+  font-size: 0.7rem;
+  font-weight: 900;
+  white-space: nowrap;
+
+  &.elite { background: #7c3aed; color: #fff; }
 }
 
 .mark-chip.steal { background: #16a34a; color: #fff; }
@@ -155,6 +179,9 @@
   &.steal { background: #e7f6ec; color: #166534; }
   &.bust { background: #fdecec; color: #991b1b; }
 }
+
+.season-chip.tier.hit { background: #ede9fe; color: #5b21b6; }
+.season-chip.tier.elite { background: #7c3aed; color: #fff; }
 
 .owner-badge {
   display: inline-flex;
