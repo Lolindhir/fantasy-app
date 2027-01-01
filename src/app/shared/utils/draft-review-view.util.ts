@@ -114,8 +114,8 @@ export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
   const windows = [...(pick.StarterPAR ?? [])].sort((a, b) => a.Season - b.Season);
   const latest = windows[windows.length - 1];
   const par: ParDisplay = {
-    total: parValue(latest?.CumulativeStatus === 'unknown' ? null : latest?.CumulativeStarterPAR, 1),
-    perWeek: parValue(latest?.CumulativeStatus === 'unknown' ? null : latest?.CumulativeStarterPARPerWeek, 2),
+    total: parValue(latest?.CumulativeStatus !== 'complete' && latest?.CumulativeStatus !== 'provisional' ? null : latest?.CumulativeStarterPAR, 1),
+    perWeek: parValue(latest?.CumulativeStatus !== 'complete' && latest?.CumulativeStatus !== 'provisional' ? null : latest?.CumulativeStarterPARPerWeek, 2),
     weeks: latest?.CumulativeComparedWeeks ?? null,
     provisional: latest?.CumulativeStatus === 'provisional',
     status: !latest ? 'No data' : latest.CumulativeStatus === 'unknown' ? 'Incomplete historical data' : latest.CumulativeStatus === 'provisional' ? 'In progress' : latest.CumulativeStatus === 'complete' ? 'Complete' : 'No data'
