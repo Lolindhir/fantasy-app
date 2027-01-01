@@ -312,6 +312,44 @@ class PairingTests(unittest.TestCase):
         fx.write_week(1, [fx.team1, fx.team2, row(1, "NFLP-1", 5.0, matchup=9, clmup="clmup-malformed")])
         self.assertEqual("unknown", fx.model()["Weeks"][0]["CompletionState"])
 
+    def test_idle_teams_do_not_block_finality_or_rollover(self):
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        idle = row(3, "NFLP-3", 4.0)
+        idle["ProviderMappings"][0]["ProviderMatchupID"] = None
+        idle["CanonicalLeagueMatchupID"] = None
+        fx.write_week(1, [fx.team1, fx.team2, idle])
+        fx.league["Settings"]["leg"] = 2
+        fx.write_league()
+        model = fx.model("2030-09-18T18:00:00Z")
+        self.assertEqual("final", model["Weeks"][0]["CompletionState"])
+        self.assertEqual({"LastCompletedWeek": 1, "ActiveOrNextWeek": 2}, model["Summary"])
+        self.assertEqual(1, len(model["Weeks"][0]["Matchups"]))
+
+    def test_idle_team_does_not_hide_open_or_unknown_matchup(self):
+        for facts, expected in ((decision_facts(team1_path=True), "open"),
+                                (decision_facts(omit_team2_evaluation=True), "unknown")):
+            with self.subTest(expected=expected):
+                fx = Fixture()
+                try:
+                    idle = row(3, "NFLP-3", 4.0)
+                    idle["ProviderMappings"][0]["ProviderMatchupID"] = None
+                    idle["CanonicalLeagueMatchupID"] = None
+                    fx.write_week(1, [fx.team1, fx.team2, idle])
+                    self.assertEqual(expected, fx.model("2030-09-13T18:00:00Z", facts, LIVE, 1)["Weeks"][0]["CompletionState"])
+                finally:
+                    fx.close()
+
+    def test_only_idle_teams_do_not_create_a_final_week(self):
+        fx = Fixture()
+        self.addCleanup(fx.close)
+        idle = row(1, "NFLP-1", 10.0)
+        idle["ProviderMappings"][0]["ProviderMatchupID"] = None
+        idle["CanonicalLeagueMatchupID"] = None
+        fx.write_week(1, [idle])
+        week = fx.model()["Weeks"][0]
+        self.assertEqual(("unknown", []), (week["CompletionState"], week["Matchups"]))
+
     def test_effective_score_prefers_a_custom_score_including_zero(self):
         self.assertEqual({"Points": 3.0, "ScoreKind": "adjusted"}, mc.effective_score(row(1, "N", 12.0, custom=3)))
         self.assertEqual({"Points": 0.0, "ScoreKind": "adjusted"}, mc.effective_score(row(1, "N", 12.0, custom=0.0)))

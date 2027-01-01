@@ -113,6 +113,9 @@ weekAndSummary:
     weeks are emitted; once playoffs begin, generation is bounded to the current
     playoff round (respecting one- vs two-week round structure), and only actual
     two-team pairings are materialized.
+  idleTeamBoundary: >
+    Teams without any matchup ID are idle and do not block week completion when
+    actual pairings exist; a week without any pairings remains unknown.
   malformedPairingBoundary: >
     Known grouping evidence that cannot resolve to exactly two unique ordered TeamIDs
     never creates a speculative matchup. It forces the Week away from final (unknown

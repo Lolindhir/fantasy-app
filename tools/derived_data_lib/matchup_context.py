@@ -743,7 +743,7 @@ def build_matchups_model(
         else:
             rows = []
         week_live_rows = live_rows if (week == active_week and week == live_week) else []
-        pairings, malformed = canonical_pairings(season, week, rows, participant_order, week_live_rows)
+        pairings, malformed, _idle_team_ids = canonical_pairings_detailed(season, week, rows, participant_order, week_live_rows)
         if week == active_week and not active_score_evidence_available:
             for pairing in pairings:
                 pairing["ScoreEvidenceUnknown"] = True
