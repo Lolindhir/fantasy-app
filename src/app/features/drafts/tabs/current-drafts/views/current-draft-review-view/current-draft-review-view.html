@@ -1,10 +1,10 @@
 <p class="review-note">
   Each pick is compared with the other picks of the same position in this draft, by points since the draft.
   Hit and Elite mark seasons in which the player ranked among the starters or the best starters at the position.
-  @if (hasEarly) {
-    <span class="hint-icon" title="“Early” means the first full season is not complete yet."><mat-icon aria-hidden="true">info</mat-icon> Early</span>
-  }
 </p>
+@if (hasEarly) {
+  <p class="early-note"><mat-icon aria-hidden="true">info</mat-icon> Early results: the first season of this draft is not complete yet.</p>
+}
 
 <div class="review-list">
   @for (entry of items; track entry.item.pick.PickKey) {
@@ -29,8 +29,6 @@
           <span class="chip-row">
             @if (entry.row?.markLabel; as label) {
               <span class="mark-chip" [class.steal]="entry.row?.mark === 'steal'" [class.bust]="entry.row?.mark === 'bust'">{{ label }}</span>
-            } @else if (entry.row?.early) {
-              <span class="hint-chip">Early</span>
             }
             @if (entry.row?.tierChip; as tier) {
               <span class="tier-chip" [class.elite]="tier.tier === 'elite'">{{ tier.text }} {{ tier.season }}</span>
@@ -67,7 +65,6 @@
                 @if (row.gamesText) { <span class="fact">{{ row.gamesText }}</span> }
                 @if (row.horizon) { <span class="fact">{{ row.horizon }}</span> }
                 <span class="fact">{{ row.overallText }}</span>
-                @if (row.early) { <span class="fact">early</span> }
               </div>
             } @else {
               <div class="fact-row">
