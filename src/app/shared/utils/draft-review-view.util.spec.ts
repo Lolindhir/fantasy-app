@@ -1,5 +1,5 @@
-import type { DraftReviewDraft, DraftReviewPick } from '../../core/models/draft-review.models';
-import { buildDraftReviewProfile, buildDraftReviewRow } from './draft-review-view.util';
+import type { DraftReviewDraft, DraftReviewHitRate, DraftReviewPick } from '../../core/models/draft-review.models';
+import { buildDraftHitRates, buildDraftReviewProfile, buildDraftReviewRow } from './draft-review-view.util';
 
 function pick(overrides: Partial<DraftReviewPick['Review']> = {}, team: Partial<DraftReviewPick['ForDraftingTeam']> = {}): DraftReviewPick {
   return {
@@ -41,8 +41,7 @@ describe('draft review view util', () => {
 
   function draft(picks: DraftReviewPick[]): DraftReviewDraft {
     return {
-      DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'InProgress', Picks: picks,
-      Profile: { Positions: [], PositionRounds: [] }
+      DraftKey: 'd', Season: '2026', DraftType: 'Rookie', DraftStatus: 'InProgress', Picks: picks
     };
   }
 
@@ -79,5 +78,37 @@ describe('draft review view util', () => {
   it('handles an empty draft without producing invalid percentages', () => {
     expect(buildDraftReviewProfile(draft([]))).toEqual({ total: 0, positions: [], rounds: [] });
     expect(buildDraftReviewProfile(null)).toEqual({ total: 0, positions: [], rounds: [] });
+  });
+
+  it('shows the latest finished hit or elite season and keeps open seasons apart', () => {
+    const row = buildDraftReviewRow({
+      ...pick(),
+      StarterTiers: [
+        { Season: 2030, Tier: 'miss', Provisional: false },
+        { Season: 2031, Tier: 'elite', Provisional: false },
+        { Season: 2032, Tier: 'unknown', Provisional: true }
+      ]
+    });
+    expect(row.tierChip?.text).toBe('Elite');
+    expect(row.tierChip?.season).toBe(2031);
+    expect(row.tiers.map(entry => entry.text)).toEqual(['Miss', 'Elite', 'In progress']);
+    expect(buildDraftReviewRow({ ...pick(), StarterTiers: [{ Season: 2030, Tier: 'miss', Provisional: false }] }).tierChip).toBeNull();
+  });
+
+  it('selects the latest rated year and prefers the finished draft-type group', () => {
+    const group = (over: Partial<DraftReviewHitRate>, rate: number | null): DraftReviewHitRate => ({
+      DraftType: 'Rookie', DraftKey: 'd', Position: null, Round: null, YearSinceDraft: 1, Complete: rate != null, ThroughWeek: null,
+      PickCount: 10,
+      StarterHits: { EvaluableCount: rate == null ? 0 : 10, HitCount: rate == null ? 0 : rate * 10, EliteCount: 0, MissCount: 0,
+        UnknownCount: rate == null ? 10 : 0, HitRate: rate, EliteHitRate: rate == null ? null : 0 },
+      ...over
+    });
+    const groups = [group({}, 0.3), group({ YearSinceDraft: 2 }, null), group({ DraftKey: null }, null), group({ DraftKey: null, Complete: true }, 0.3)];
+    const result = buildDraftHitRates(groups, [draft([])], 'd');
+    expect(result.years).toEqual([1, 2]);
+    expect(result.year).toBe(1);
+    expect(result.overall?.hit).toBe('30%');
+    expect(result.types.map(row => row.hit)).toEqual(['30%']);
+    expect(buildDraftHitRates(groups, [draft([])], 'd', 2).overall?.countText).toBe('In progress');
   });
 });

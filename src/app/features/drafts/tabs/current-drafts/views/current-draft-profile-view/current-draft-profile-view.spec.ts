@@ -17,7 +17,7 @@ function pick(overall: number, round: number, position: string): DraftReviewPick
 function draft(key: string, picks: DraftReviewPick[]): DraftReviewDraft {
   return {
     DraftKey: key, Season: '2026', DraftType: 'Rookie', DraftStatus: 'Complete',
-    Picks: picks, Profile: { Positions: [], PositionRounds: [] }
+    Picks: picks
   };
 }
 

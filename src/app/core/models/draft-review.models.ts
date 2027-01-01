@@ -41,6 +41,36 @@ export interface DraftReviewDraftingTeam {
   UnknownPointsWeeks: number | null;
 }
 
+export type DraftReviewTier = 'elite' | 'hit' | 'miss' | 'unknown';
+
+/** Persisted starter tier of one annual window after the draft; provisional while that season is open. */
+export interface DraftReviewStarterTier {
+  Season: number;
+  Tier: DraftReviewTier;
+  Provisional: boolean;
+}
+
+/** Persisted group hit rates of one annual window; DraftKey null means all drafts of that type. */
+export interface DraftReviewHitRate {
+  DraftType: string;
+  DraftKey: string | null;
+  Position: string | null;
+  Round: number | null;
+  YearSinceDraft: number;
+  Complete: boolean;
+  ThroughWeek: number | null;
+  PickCount: number;
+  StarterHits: {
+    EvaluableCount: number;
+    HitCount: number;
+    EliteCount: number;
+    MissCount: number;
+    UnknownCount: number;
+    HitRate: number | null;
+    EliteHitRate: number | null;
+  };
+}
+
 export interface DraftReviewPick {
   PickKey: string;
   OverallPick: number;
@@ -52,22 +82,7 @@ export interface DraftReviewPick {
   Position: string | null;
   Review: DraftReviewPickReview;
   ForDraftingTeam: DraftReviewDraftingTeam;
-}
-
-export interface DraftReviewProfilePosition {
-  Position: string;
-  Count: number;
-  EarliestPick: number | null;
-  MedianPick: number | null;
-  LatestPick: number | null;
-}
-
-export interface DraftReviewProfileRound {
-  Position: string;
-  Round: number;
-  Count: number;
-  AvgPerPotentialGame: number | null;
-  AvgPerGamePlayed: number | null;
+  StarterTiers?: DraftReviewStarterTier[];
 }
 
 export interface DraftReviewDraft {
@@ -76,7 +91,6 @@ export interface DraftReviewDraft {
   DraftType: string;
   DraftStatus: string;
   Picks: DraftReviewPick[];
-  Profile: { Positions: DraftReviewProfilePosition[]; PositionRounds: DraftReviewProfileRound[] };
 }
 
 export interface DraftReviewReadModel {
@@ -84,6 +98,7 @@ export interface DraftReviewReadModel {
   Product: string;
   CanonicalLeagueID: string;
   Drafts: DraftReviewDraft[];
+  HitRates?: DraftReviewHitRate[];
 }
 
 export const DRAFT_REVIEW_SCHEMA_VERSIONS: readonly number[] = [1];

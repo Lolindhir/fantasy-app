@@ -1,7 +1,10 @@
 import type {
   DraftReviewDraft,
+  DraftReviewHitRate,
   DraftReviewMark,
-  DraftReviewPick
+  DraftReviewPick,
+  DraftReviewStarterTier,
+  DraftReviewTier
 } from '../../core/models/draft-review.models';
 
 /** Presentation mapping of the persisted draft review. No marks, ranks or points are computed here. */
@@ -29,6 +32,16 @@ export interface DraftReviewRow {
   fateText: string;
   tradedTransactionId: string | null;
   history: { season: string; text: string; mark: DraftReviewMark }[];
+  /** Starter tier per season since the draft, oldest first. */
+  tiers: DraftTierEntry[];
+  /** Latest finished season, only when it was a hit or elite season. */
+  tierChip: DraftTierEntry | null;
+}
+
+export interface DraftTierEntry {
+  season: number;
+  tier: DraftReviewTier;
+  text: string;
 }
 
 const NO_VALUE = '–';
@@ -67,6 +80,19 @@ function fateText(pick: DraftReviewPick): string {
   }
 }
 
+const TIER_TEXT: Record<DraftReviewTier, string> = { elite: 'Elite', hit: 'Hit', miss: 'Miss', unknown: 'No data' };
+
+function tierEntry(entry: DraftReviewStarterTier): DraftTierEntry {
+  const open = entry.Provisional && entry.Tier === 'unknown';
+  return { season: entry.Season, tier: entry.Tier, text: open ? 'In progress' : TIER_TEXT[entry.Tier] };
+}
+
+function latestTierChip(tiers: DraftReviewStarterTier[]): DraftTierEntry | null {
+  const finished = tiers.filter(entry => !entry.Provisional && entry.Tier !== 'unknown');
+  const latest = finished[finished.length - 1];
+  return latest && latest.Tier !== 'miss' ? tierEntry(latest) : null;
+}
+
 export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
   const review = pick.Review;
   const points = review.Points;
@@ -102,7 +128,9 @@ export function buildDraftReviewRow(pick: DraftReviewPick): DraftReviewRow {
         ? `${pick.Position}${entry.PerformanceRank}`
         : stateNote(entry.State) ?? 'No mark',
       mark: entry.State === 'marked' ? entry.Mark : null
-    }))
+    })),
+    tiers: (pick.StarterTiers ?? []).map(tierEntry),
+    tierChip: latestTierChip(pick.StarterTiers ?? [])
   };
 }
 
@@ -178,6 +206,120 @@ export function buildDraftReviewProfile(draft: DraftReviewDraft | null | undefin
   });
 
   return { total: picks.length, positions, rounds };
+}
+
+export interface DraftHitRateRow {
+  key: string;
+  label: string;
+  /** "39%"; null while the window has no evaluated pick. */
+  hit: string | null;
+  elite: string | null;
+  /** Bar widths in percent of the evaluated picks. */
+  hitShare: number;
+  eliteShare: number;
+  /** "63 of 161", or why there is no rate. */
+  countText: string;
+  current: boolean;
+}
+
+export interface DraftHitRates {
+  years: number[];
+  year: number | null;
+  overall: DraftHitRateRow | null;
+  /** "1 pick without data"; null when every pick was evaluated. */
+  unknownText: string | null;
+  positions: DraftHitRateRow[];
+  rounds: DraftHitRateRow[];
+  drafts: DraftHitRateRow[];
+  types: DraftHitRateRow[];
+}
+
+const DRAFT_TYPE_TEXT: Record<string, string> = { Initial: 'Initial drafts', Rookie: 'Rookie drafts', Free_Agent: 'Free agent drafts' };
+
+function percent(value: number | null): string | null {
+  return typeof value === 'number' ? `${Math.round(value * 100)}%` : null;
+}
+
+function inProgressText(group: DraftReviewHitRate): string {
+  if (group.Complete) return 'No data';
+  return group.ThroughWeek ? `In progress, week ${group.ThroughWeek}` : 'In progress';
+}
+
+function hitRateRow(group: DraftReviewHitRate, key: string, label: string, current = false): DraftHitRateRow {
+  const hits = group.StarterHits;
+  const rated = hits.HitRate != null;
+  return {
+    key,
+    label,
+    current,
+    hit: percent(hits.HitRate),
+    elite: percent(hits.EliteHitRate),
+    hitShare: (hits.HitRate ?? 0) * 100,
+    eliteShare: (hits.EliteHitRate ?? 0) * 100,
+    countText: rated ? `${hits.HitCount} of ${hits.EvaluableCount}` : inProgressText(group)
+  };
+}
+
+/**
+ * Picks the persisted hit-rate groups for one draft and year after the draft. No rate is computed here.
+ * Without an explicit year the latest finished one is shown, otherwise the first.
+ */
+export function buildDraftHitRates(
+  groups: readonly DraftReviewHitRate[],
+  drafts: readonly DraftReviewDraft[],
+  draftKey: string,
+  selectedYear: number | null = null
+): DraftHitRates {
+  const own = groups.filter(group => group.DraftKey === draftKey);
+  const ownTotals = own.filter(group => group.Position == null && group.Round == null).sort((a, b) => a.YearSinceDraft - b.YearSinceDraft);
+  const years = ownTotals.map(group => group.YearSinceDraft);
+  const rated = ownTotals.filter(group => group.StarterHits.HitRate != null);
+  const year = selectedYear != null && years.includes(selectedYear)
+    ? selectedYear
+    : rated[rated.length - 1]?.YearSinceDraft ?? years[0] ?? null;
+  const inYear = own.filter(group => group.YearSinceDraft === year);
+  const total = ownTotals.find(group => group.YearSinceDraft === year);
+  const unknown = total && total.StarterHits.HitRate != null ? total.StarterHits.UnknownCount : 0;
+
+  const order = (position: string): number => {
+    const index = POSITION_ORDER.indexOf(position);
+    return index < 0 ? POSITION_ORDER.length : index;
+  };
+  const positions = inYear
+    .filter(group => group.Position != null)
+    .sort((a, b) => order(a.Position!) - order(b.Position!))
+    .map(group => hitRateRow(group, group.Position!, group.Position!));
+  const rounds = inYear
+    .filter(group => group.Round != null)
+    .sort((a, b) => a.Round! - b.Round!)
+    .map(group => hitRateRow(group, `R${group.Round}`, `R${group.Round}`));
+
+  const draftRows = drafts.flatMap(draft => {
+    const group = groups.find(candidate => candidate.DraftKey === draft.DraftKey && candidate.Position == null
+      && candidate.Round == null && candidate.YearSinceDraft === year);
+    const label = `${draft.Season} ${draft.DraftType.replace(/_/g, ' ')}`;
+    return group ? [hitRateRow(group, draft.DraftKey, label, draft.DraftKey === draftKey)] : [];
+  });
+
+  // A type can have a finished and an open group for the same year (older and newer drafts); the finished one is shown.
+  const byType = new Map<string, DraftReviewHitRate>();
+  for (const group of groups) {
+    if (group.DraftKey != null || group.Position != null || group.Round != null || group.YearSinceDraft !== year) continue;
+    if (!byType.has(group.DraftType) || group.Complete) byType.set(group.DraftType, group);
+  }
+  const types = [...byType.values()].map(group =>
+    hitRateRow(group, group.DraftType, DRAFT_TYPE_TEXT[group.DraftType] ?? group.DraftType.replace(/_/g, ' '), group.DraftType === total?.DraftType));
+
+  return {
+    years,
+    year,
+    overall: total ? hitRateRow(total, draftKey, 'All picks') : null,
+    unknownText: unknown ? `${unknown} ${unknown === 1 ? 'pick' : 'picks'} without data` : null,
+    positions,
+    rounds,
+    drafts: draftRows,
+    types
+  };
 }
 
 export const DRAFT_REVIEW_NO_VALUE = NO_VALUE;

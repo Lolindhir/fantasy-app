@@ -44,6 +44,13 @@
                 (click)="selectView(draftVm.draft.DraftKey, 'profile')">
                 Positions
               </button>
+              <button
+                class="current-view-tab"
+                type="button"
+                [class.active]="getActiveView(draftVm.draft.DraftKey) === 'hitRates'"
+                (click)="selectView(draftVm.draft.DraftKey, 'hitRates')">
+                Hit Rates
+              </button>
             }
           </div>
 
@@ -55,6 +62,8 @@
             <app-current-draft-review-view [draftVm]="draftVm" [review]="review" />
           } @else if (getActiveView(draftVm.draft.DraftKey) === 'profile' && reviewFor(draftVm.draft.DraftKey); as review) {
             <app-current-draft-profile-view [review]="review" />
+          } @else if (getActiveView(draftVm.draft.DraftKey) === 'hitRates' && reviewFor(draftVm.draft.DraftKey); as review) {
+            <app-current-draft-hit-rates-view [review]="review" [drafts]="reviewDrafts" [hitRates]="hitRates" />
           } @else {
             <app-current-draft-list-view [draftVm]="draftVm" />
           }

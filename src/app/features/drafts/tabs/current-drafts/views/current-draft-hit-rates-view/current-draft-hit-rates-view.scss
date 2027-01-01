@@ -1,0 +1,132 @@
+:host {
+  display: block;
+  min-width: 0;
+}
+
+.hit-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px;
+  border-radius: 12px;
+  background: #f8fafc;
+  color: #1f2937;
+}
+
+.note {
+  margin: 0;
+  color: #6b7280;
+  font-size: 0.8rem;
+  line-height: 1.4;
+
+  &.small { font-size: 0.72rem; }
+}
+
+h3 {
+  margin: 4px 0 0;
+  padding-top: 10px;
+  border-top: 1px solid #e2e8f0;
+  font-size: 0.82rem;
+  font-weight: 800;
+}
+
+.year-tabs {
+  display: flex;
+  gap: 6px;
+
+  button {
+    padding: 5px 12px;
+    border: 1px solid #d6d8df;
+    border-radius: 999px;
+    background: #fff;
+    color: #4b5563;
+    font: inherit;
+    font-size: 0.76rem;
+    font-weight: 900;
+    cursor: pointer;
+
+    &.active { border-color: #3b82f6; background: #3b82f6; color: #fff; }
+    &:focus-visible { outline: 2px solid #1d4ed8; outline-offset: 2px; }
+  }
+}
+
+.stat-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+
+.stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: #fff;
+
+  strong { font-size: 1.05rem; font-weight: 900; font-variant-numeric: tabular-nums; }
+  span { color: #6b7280; font-size: 0.68rem; font-weight: 700; line-height: 1.2; }
+  &.elite strong { color: #6d28d9; }
+}
+
+.rate-list { display: flex; flex-direction: column; gap: 5px; }
+
+.rate-row {
+  display: grid;
+  grid-template-columns: minmax(96px, 150px) minmax(0, 1fr) 104px 140px;
+  align-items: center;
+  gap: 8px;
+  padding: 3px 6px;
+  border-radius: 8px;
+  font-size: 0.78rem;
+  font-variant-numeric: tabular-nums;
+
+  &.current { background: #e8eef5; }
+}
+
+.row-label { font-weight: 800; }
+
+.position-chip {
+  justify-self: start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 900;
+}
+
+.bar {
+  position: relative;
+  height: 10px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+
+.bar-hit, .bar-elite {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+.bar-hit { background: #c4b5fd; }
+.bar-elite { background: #7c3aed; }
+
+.rate {
+  font-weight: 900;
+
+  small { margin-left: 5px; color: #6d28d9; font-size: 0.68rem; font-weight: 800; }
+}
+
+.count {
+  color: #6b7280;
+  font-size: 0.72rem;
+  font-weight: 700;
+  text-align: right;
+}
+
+@media (max-width: 700px) {
+  .rate-row {
+    grid-template-columns: 78px minmax(0, 1fr) auto;
+    row-gap: 2px;
+  }
+
+  .count {
+    grid-column: 2 / -1;
+    text-align: left;
+  }
+}

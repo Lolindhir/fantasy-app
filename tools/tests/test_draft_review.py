@@ -277,9 +277,9 @@ class DraftReviewV2PerformanceBasis(unittest.TestCase):
 
 
 class AppPublisher(unittest.TestCase):
-    """tools/draft_review_app_publish.py renders the persisted product unchanged and only on a semantic difference."""
+    """tools/draft_review_app_publish.py renders the App projection of the persisted product and only on a semantic difference."""
 
-    def test_writes_unchanged_document_once_then_no_op(self) -> None:
+    def test_writes_projection_once_then_no_op(self) -> None:
         import json
         import tempfile
         from pathlib import Path
@@ -287,6 +287,7 @@ class AppPublisher(unittest.TestCase):
         import draft_review_app_publish as publisher
 
         document = {"SchemaVersion": 1, "Product": "league-draft-review", "CanonicalLeagueID": "x", "Drafts": []}
+        expected = {**document, "HitRates": []}
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             product = root / "data-derived" / "league-draft-review"
@@ -295,11 +296,38 @@ class AppPublisher(unittest.TestCase):
             (root / "public" / "data").mkdir(parents=True)
             args = publisher.parse_args(["--repo-root", str(root), "write", "--league", "x"])
             self.assertEqual(publisher.run_write(args), 0)
-            self.assertEqual(json.loads((root / "public/data/DraftReview.json").read_text(encoding="utf-8")), document)
+            self.assertEqual(json.loads((root / "public/data/DraftReview.json").read_text(encoding="utf-8")), expected)
             self.assertIn("DraftReview", json.loads((root / "public/data/Timestamps.json").read_text(encoding="utf-8")))
             before = (root / "public/data/Timestamps.json").read_text(encoding="utf-8")
             self.assertEqual(publisher.run_write(args), 0)
             self.assertEqual((root / "public/data/Timestamps.json").read_text(encoding="utf-8"), before)
+
+    def test_app_document_keeps_displayed_fields_only(self) -> None:
+        import draft_review_app_publish as publisher
+
+        annual = {"Season": 2030, "Total": 1.0, "StarterReference": {"Position": "RB", "Tier": "elite", "Provisional": False}}
+        pick = {key: f"{key}-value" for key in publisher.PICK_FIELDS}
+        pick["Analytics"] = {"PreDraft": {"Years": []}, "PostDraft": [{"Annual": annual}, {"Annual": {"Season": 2031}}]}
+        group = {"DraftType": "Rookie", "DraftKey": "d", "Position": None, "Round": None, "OverallPick": None, "Window": "Annual",
+                 "YearSinceDraft": 1, "Metrics": {"Total": {}}, "StarterHits": {"HitCount": 1}}
+        product = {"SchemaVersion": 1, "Drafts": [{"DraftKey": "d", "Profile": {}, "Analytics": {}, "Picks": [pick]}],
+                   "Analytics": {"Cohorts": [{}], "Aggregates": [
+                       group,
+                       {**group, "Window": "Cumulative"},
+                       {**group, "OverallPick": 1},
+                       {**group, "Position": "RB", "Round": 1},
+                       {**group, "Position": "RB"},
+                   ]}}
+        document = publisher.app_document(product)
+        self.assertNotIn("Analytics", document)
+        draft = document["Drafts"][0]
+        self.assertNotIn("Profile", draft)
+        shaped = draft["Picks"][0]
+        self.assertNotIn("Analytics", shaped)
+        self.assertEqual(shaped["Review"], "Review-value")
+        self.assertEqual(shaped["StarterTiers"], [{"Season": 2030, "Tier": "elite", "Provisional": False}])
+        self.assertEqual([(row["Position"], row["Round"]) for row in document["HitRates"]], [(None, None), ("RB", None)])
+        self.assertNotIn("Metrics", document["HitRates"][0])
 
     def test_missing_product_warns_and_fails_only_on_request(self) -> None:
         import tempfile

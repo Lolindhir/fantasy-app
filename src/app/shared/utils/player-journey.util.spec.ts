@@ -54,7 +54,7 @@ describe('buildPlayerJourney', () => {
       SchemaVersion: 1, Product: 'league-draft-review', CanonicalLeagueID: 'x',
       Drafts: [{
         DraftKey: 'd', Season: '2025', DraftType: 'Rookie', DraftStatus: 'Complete',
-        Profile: { Positions: [], PositionRounds: [] },
+
         Picks: [{
           PickKey: key, OverallPick: 1, Round: 1, RosterID: 1, PlayerID: 'p1', CanonicalPlayerID: null, Name: 'P', Position: 'RB',
           Review: { State: 'marked', Mark: 'steal', GroupSize: 5, PickRank: 3, PerformanceRank: 1, Value: 50, SeasonsEvaluated: 2, Early: false, Points: null, History: [] },
