@@ -1,0 +1,178 @@
+{
+  "schemaVersion": 1,
+  "targets": {
+    "league-transaction-source": {
+      "dueAt": "2026-10-11T04:35:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2026-10-11T04:35:40.870Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": null,
+      "circuitReason": null,
+      "lastFailureRunId": null,
+      "lastFailureConclusion": null
+    },
+    "league-draft-source": {
+      "dueAt": "2026-10-11T04:28:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2026-10-11T04:35:40.870Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": null,
+      "circuitReason": null,
+      "lastFailureRunId": null,
+      "lastFailureConclusion": null
+    },
+    "league": {
+      "dueAt": "2026-10-11T04:40:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2026-10-11T04:40:43.404Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": null,
+      "circuitReason": null,
+      "lastFailureRunId": null,
+      "lastFailureConclusion": null
+    },
+    "league-core-source": {
+      "dueAt": "2026-10-11T04:22:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2026-10-11T04:40:43.404Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": null,
+      "circuitReason": null,
+      "lastFailureRunId": null,
+      "lastFailureConclusion": null
+    },
+    "nfl-game-finality": {
+      "dueAt": "2026-10-11T05:00:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2026-10-11T05:00:49.862Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": null,
+      "circuitReason": null,
+      "lastFailureRunId": null,
+      "lastFailureConclusion": null
+    },
+    "ci-full-audit": {
+      "dueAt": "2026-12-31T01:15:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2026-12-31T01:16:11.976Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": "2026-12-31T03:03:17.000Z",
+      "circuitReason": "retry-exhausted",
+      "lastFailureRunId": 52877285710,
+      "lastFailureConclusion": "failure"
+    },
+    "fm-daily": {
+      "dueAt": "2027-01-02T04:20:00.000Z",
+      "attemptsDispatched": 3,
+      "lastDispatchAt": "2027-01-02T04:45:43.001Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": "2027-01-02T05:49:07.000Z",
+      "circuitReason": "retry-exhausted",
+      "lastFailureRunId": 53250031096,
+      "lastFailureConclusion": "failure"
+    },
+    "workflow-health": {
+      "dueAt": "2027-01-02T12:37:00.000Z",
+      "attemptsDispatched": 1,
+      "lastDispatchAt": "2027-01-02T12:45:28.149Z",
+      "retryNotBefore": null,
+      "circuitOpenUntil": null,
+      "circuitReason": null,
+      "lastFailureRunId": null,
+      "lastFailureConclusion": null
+    }
+  },
+  "satisfiedSlots": {
+    "players": {
+      "dueAt": "2027-01-02T06:15:00.000Z",
+      "runId": 53258979935,
+      "recordedAt": "2027-01-02T06:20:41.548Z"
+    },
+    "standings": {
+      "dueAt": "2026-12-30T08:35:00.000Z",
+      "runId": 53022069719,
+      "recordedAt": "2026-12-31T19:20:48.676Z"
+    },
+    "transactions": {
+      "dueAt": "2026-12-30T09:05:00.000Z",
+      "runId": 52717810906,
+      "recordedAt": "2026-12-30T09:10:55.220Z",
+      "scopeProof": "{\"update\":[\"Rebuild and publish historical League Derived and Transaction data\"]}",
+      "satisfyingEvent": "repository_dispatch"
+    },
+    "teams": {
+      "dueAt": "2026-12-30T09:35:00.000Z",
+      "runId": 52722604822,
+      "recordedAt": "2026-12-30T09:40:57.612Z"
+    },
+    "nfl-source": {
+      "dueAt": "2027-01-02T03:00:00.000Z",
+      "runId": 53239267832,
+      "recordedAt": "2027-01-02T03:50:44.532Z",
+      "scopeProof": "{\"daily\":{\"sync\":[\"Sync, validate and publish NFL source data\",\"Record completed full daily NFL Source scope\"],\"Publish global NFL Game Shared Derived\":[\"Rebuild and publish only NFL Game Derived seasons\",\"Rebuild and publish current-season NFL GameDetails\"],\"Publish isolated NFL Injury Shared Derived\":[\"Rebuild and publish NFL Player Availability Derived (Issue #1590)\"]},\"monday\":{\"sync\":[\"Record completed historical NFL Injury Source scope\"],\"Publish isolated NFL Injury Shared Derived\":[\"Rebuild and publish all accepted historical Injury Derived\",\"Audit frozen original Injury release revisions without repair\"]}}",
+      "scopeObligation": "daily",
+      "satisfyingEvent": "repository_dispatch"
+    },
+    "league-source": {
+      "dueAt": "2027-01-02T03:30:00.000Z",
+      "runId": 53242427703,
+      "recordedAt": "2027-01-02T03:40:41.821Z",
+      "scopeProof": "{\"validate\":[\"Validate League data-source registry and bootstrap\"],\"sync\":[\"Sync, materialize and publish League source data\",\"Witness full League Source scope\"]}",
+      "satisfyingEvent": "repository_dispatch"
+    },
+    "source-data-readiness": {
+      "dueAt": "2027-01-02T04:00:00.000Z",
+      "runId": 53245455701,
+      "recordedAt": "2027-01-02T04:10:43.996Z"
+    },
+    "backup-cleanup": {
+      "dueAt": "2026-12-30T16:00:00.000Z",
+      "runId": 52786974349,
+      "recordedAt": "2026-12-30T16:05:54.446Z"
+    },
+    "workflow-health": {
+      "dueAt": "2027-01-02T12:07:00.000Z",
+      "runId": 53296036398,
+      "recordedAt": "2027-01-02T12:20:25.867Z"
+    },
+    "nfl-player-availability": {
+      "dueAt": "2027-01-02T12:39:00.000Z",
+      "runId": 53298781810,
+      "recordedAt": "2027-01-02T12:45:28.149Z"
+    },
+    "nfl-live": {
+      "dueAt": "2027-01-02T11:07:00.000Z",
+      "runId": 53289137364,
+      "recordedAt": "2027-01-02T11:15:26.521Z"
+    },
+    "fm-daily": {
+      "dueAt": "2026-12-31T04:20:00.000Z",
+      "runId": 52900616416,
+      "recordedAt": "2026-12-31T04:25:56.582Z"
+    },
+    "league-live": {
+      "dueAt": "2027-01-02T12:40:00.000Z",
+      "runId": 53298781217,
+      "recordedAt": "2027-01-02T12:45:28.149Z",
+      "scopeProof": "{\"source / validate\":[\"Validate League data-source registry and bootstrap\"],\"source / sync\":[\"Sync, materialize and publish League source data\"],\"standings\":[\"Rebuild and publish Standings data\"],\"league\":[\"Rebuild and publish League, PlayerWeekFantasy, MatchupProjections and current-season Derived\"]}",
+      "satisfyingEvent": "repository_dispatch"
+    },
+    "ci-full-audit": {
+      "dueAt": "2026-12-24T01:15:00.000Z",
+      "runId": 51480749061,
+      "recordedAt": "2026-12-24T02:00:35.690Z",
+      "scopeProof": "{\"CI • Selection\":[\"Validate complete PR diff and select Fast blocks\"],\"CI Core • Contracts & Publication Safety\":[\"Validate workflow, publisher and repository contracts\"],\"CI Fast • NFL Source & Identity\":[],\"CI Fast • League, Scoring & PWF/TWP\":[],\"CI Fast • External Market Sources\":[],\"CI Fast • Shared Derived & Consumers\":[],\"CI Fast • PowerShell Data Regressions\":[],\"CI Fast • Scheduler\":[],\"CI Fast • Angular Tests & Build\":[],\"CI Deep • NFL Identity Replay\":[],\"CI Deep • League PWF & TWP\":[],\"CI Deep • Market Restore\":[],\"CI Deep • Consumer Restore\":[],\"CI Audit • Derived Restore Gate\":[],\"CI / Merge Gate\":[\"Validate Core, selected Fast and audit results\"]}",
+      "satisfyingEvent": "repository_dispatch"
+    },
+    "nfl-odds-refresh": {
+      "dueAt": "2027-01-02T12:40:00.000Z",
+      "runId": 53298781164,
+      "recordedAt": "2027-01-02T12:45:28.149Z"
+    },
+    "nfl-injuries": {
+      "dueAt": "2027-01-02T08:30:00.000Z",
+      "runId": 53272568291,
+      "recordedAt": "2027-01-02T08:40:25.398Z"
+    }
+  }
+}
